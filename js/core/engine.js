@@ -186,7 +186,7 @@
         submittedAt: s.meta.today, clock: { start: null, standard: svc.standard, pauses: [], stoppedAt: null },
         assignedTo: null, priority: 'normal', timeline: [], queries: [], flags: [], docs: (draft.docs[svcId] || []).slice(),
         form: O.clone(draft.data), bundle: draft.id, paymentId: pay.id,
-        planId: draft.planId || null, cafId: draft.id, orgId: svc.agency, formData: (parts[svcId] || {}).fields || {}, docTypes: (parts[svcId] || {}).docTypes || [] };
+        planId: draft.planId || null, cafId: draft.id, orgId: svc.agency, formData: (parts[svcId] || {}).fields || {}, docTypes: (parts[svcId] || {}).docTypes || [], docMap: (parts[svcId] || {}).docMap || {} };
       if (parts[svcId] && parts[svcId].docs.length) a.docs = parts[svcId].docs.slice();
       s.applications.unshift(a);
       O.workflow.transition(s, a, 'submitted', { by: user && user.id, note: 'Submitted through the OSSC single window; ' + (pay.amount ? 'fee paid (' + pay.ref + ')' : 'no fee payable') });

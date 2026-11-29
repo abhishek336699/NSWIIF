@@ -6,7 +6,7 @@
 (function (O) {
   'use strict';
 
-  O.SEED_VERSION = 'p1-3';
+  O.SEED_VERSION = 'p4-1';
   var TODAY = '2026-11-30'; // Monday — demo start date
 
   /* Working days back from TODAY (weekends skipped), for seeding dates */
@@ -46,17 +46,17 @@
       ['OCR', [['b-kgs', 'OCR-REG', 'submitted', 1], ['b-hpp', 'OCR-SHARE', 'scrutiny', 3], ['b-ktd', 'OCR-AMEND', 'approved', 9], ['b-smx', 'OCR-NAME', 'approved', 4], ['b-dmc', 'OCR-COPY', 'scrutiny', 1], ['b-bdp', 'OCR-AMEND', 'query', 6]]],
       ['DOC', [['b-bdp', 'DOC-EXEMPT', 'scrutiny', 4], ['b-ktd', 'DOC-EXEMPT', 'approved', 12], ['b-kgs', 'DOC-EXIM', 'submitted', 1]]],
       ['DOIMM', [['b-ktd', 'IMM-BIZ', 'scrutiny', 3], ['b-dmc', 'IMM-PROJ', 'approved', 8], ['b-hpp', 'IMM-RES', 'replied', 9], ['b-kgs', 'IMM-BIZ', 'submitted', 0]]],
-      ['NTA', [['b-ktd', 'NTA-LIC', 'scrutiny', 8, { incomplete: ['Spectrum requirements'] }], ['b-ktd', 'NTA-SPEC', 'submitted', 2]]],
+      ['NTA', [['b-ktd', 'NTA-LIC', 'scrutiny', 8, { missingDocs: ['spectrum-requirements'] }], ['b-ktd', 'NTA-SPEC', 'submitted', 2]]],
       ['DOI', [['b-hpp', 'DOI-IND', 'submitted', 1], ['b-dmc', 'DOI-RENEW', 'approved', 7], ['b-kgs', 'DOI-FDI', 'replied', 11]]],
-      ['DOLOS', [['b-dmc', 'DOLOS-WP', 'scrutiny', 6], ['b-bdp', 'DOLOS-WP', 'query', 9], ['b-ktd', 'DOLOS-WPR', 'approved', 5], ['b-hpp', 'DOLOS-WP', 'submitted', 1], ['b-thp', 'DOLOS-WP', 'escalated', 14]]],
+      ['DOLOS', [['b-dmc', 'DOLOS-WP', 'scrutiny', 6, { expiredDocs: ['passport'] }], ['b-bdp', 'DOLOS-WP', 'query', 9], ['b-ktd', 'DOLOS-WPR', 'approved', 5], ['b-hpp', 'DOLOS-WP', 'submitted', 1], ['b-thp', 'DOLOS-WP', 'escalated', 14]]],
       ['IRD', [['b-kgs', 'IRD-PAN', 'scrutiny', 2], ['b-smx', 'IRD-TCC', 'approved', 4], ['b-bdp', 'IRD-VAT', 'submitted', 1]]],
-      ['MOFE', [['b-hpp', 'MOFE-EIA', 'scrutiny', 40, { incomplete: ['Public hearing records'] }], ['b-smx', 'MOFE-IEE', 'query', 25], ['b-kgs', 'MOFE-FOREST', 'referred', 30]]],
-      ['MOLMCPA', [['b-kgs', 'LAND-LEASE', 'scrutiny', 45], ['b-smx', 'LAND-LEASE', 'escalated', 75]]],
+      ['MOFE', [['b-hpp', 'MOFE-EIA', 'scrutiny', 40, { missingDocs: ['public-hearing'], inconsistent: [{ title: 'Installed capacity differs', why: 'EIA report: 25 MW (p. 14) · application: 32 MW.', query: 'The EIA report assesses a 25 MW plant (page 14) but the application states 32 MW. Please confirm the capacity, or submit a supplementary EIA for the revised capacity.', dpr: 'EIA report assesses 25 MW; application states 32 MW' }] }], ['b-smx', 'MOFE-IEE', 'query', 25], ['b-kgs', 'MOFE-FOREST', 'referred', 30]]],
+      ['MOLMCPA', [['b-kgs', 'LAND-LEASE', 'scrutiny', 45, { missingFields: ['Lease period (years)'] }], ['b-smx', 'LAND-LEASE', 'escalated', 75]]],
       ['MOPIT', [['b-bdp', 'MOPIT-REVIEW', 'scrutiny', 12], ['b-ktd', 'MOPIT-REVIEW', 'submitted', 2]]],
       ['DOED', [['b-kgs', 'DOED-SURVEY', 'scrutiny', 18], ['b-kgs', 'DOED-GRID', 'submitted', 3]]],
       ['NEA', [['b-ktd', 'NEA-PERM', 'scrutiny', 9], ['b-dmc', 'NEA-PERM', 'approved', 15], ['b-hpp', 'NEA-TEMP', 'replied', 6]]],
-      ['DOMG', [['b-smx', 'DOMG-MINE', 'scrutiny', 4, { incomplete: ['Approved mining scheme'] }]]],
-      ['NRB', [['b-kgs', 'NRB-FDI', 'scrutiny', 7], ['b-ktd', 'NRB-LOAN', 'query', 16], ['b-dmc', 'NRB-REPAT', 'approved', 14], ['b-hpp', 'NRB-FX', 'submitted', 1]]]
+      ['DOMG', [['b-smx', 'DOMG-MINE', 'scrutiny', 4, { missingDocs: ['mining-scheme'] }]]],
+      ['NRB', [['b-kgs', 'NRB-FDI', 'scrutiny', 7, { checkFail: [{ item: 'Inflow amount matches the FDI approval', why: 'SWIFT message: USD 4.2 million · FDI approval: USD 5.0 million.', query: 'The SWIFT inflow (USD 4.2 million) is less than the approved FDI (USD 5.0 million). Please confirm whether the balance will follow, and attach the bank certificate for each tranche.' }] }], ['b-ktd', 'NRB-LOAN', 'query', 16], ['b-dmc', 'NRB-REPAT', 'approved', 14], ['b-hpp', 'NRB-FX', 'submitted', 1]]]
     ];
     T.forEach(function (o) {
       o[1].forEach(function (r) {
@@ -77,6 +77,8 @@
   }
 
   O.seed = function () {
+    var QUEUES = orgQueues();
+    var byS = function (b, svc) { return (QUEUES.find(function (a) { return a.businessId === b && a.serviceId === svc; }) || {}).id; };
     var journeyB = app('OSSC-2026-004812', 'b-nsc', 'DOI-IND', 'scrutiny', 10, {
       assignedTo: 'u-desk', priority: 'high',
       docs: ['d-nsc-inc', 'd-nsc-pan', 'd-nsc-moa', 'd-nsc-lease', 'd-nsc-report', 'd-nsc-iee', 'd-nsc-board'],
@@ -158,7 +160,7 @@
         app('OSSC-2026-004701', 'b-avr', 'OCR-REG', 'approved', 18, { planId: 'PLAN-AVR-1', cafId: 'CAF-004700' }),
         app('OSSC-2026-004702', 'b-avr', 'IRD-PAN', 'approved', 15, { planId: 'PLAN-AVR-1', cafId: 'CAF-004700' }),
         app('OSSC-2026-004703', 'b-avr', 'DOI-FDI', 'scrutiny', 6, { planId: 'PLAN-AVR-1', cafId: 'CAF-004700', assignedTo: 'u-desk' })
-      ].concat(orgQueues()),
+      ].concat(QUEUES),
 
       documents: [
         { id: 'd-haf-inc', businessId: 'b-haf', type: 'incorporation', title: 'Certificate of Incorporation', issuer: 'Office of the Company Registrar', number: '187654/074/075', issued: '2017-09-12', expiry: null, status: 'issued', kind: 'issued' },
@@ -201,6 +203,15 @@
         { id: 'nt-1', to: 'u-cons', type: 'expiry', icon: 'calendar-x', title: 'Licence expiring in 58 days', body: 'Industry registration certificate DOI-IR-2074-1182 expires soon. Renew now to avoid penalties.', link: '#/M14-01', channels: ['app', 'sms', 'email'], at: TODAY + 'T08:00', read: false },
         { id: 'nt-2', to: 'role:agency', type: 'sla_risk', icon: 'timer', title: '3 cases due today', body: 'Three applications in your queue reach their time standard today.', link: '#/M11-02', channels: ['app'], at: TODAY + 'T08:05', read: false },
         { id: 'nt-3', to: 'u-cons', type: 'query', icon: 'message-circle-question', title: 'Query raised', body: 'OSSC-2026-004870 — Industrial incentives: please attach audited statements and tax clearance.', link: '#/M10-02/OSSC-2026-004870', channels: ['app', 'sms', 'email'], at: wdAgo(3) + 'T14:21', read: false }
+      ],
+      /* Inter-agency consultations, different for each organisation (spec §19.7) */
+      consultations: [
+        { id: 'ic-1', appId: byS('b-kgs', 'MOFE-FOREST'), from: 'MOFE', to: 'DOED', question: 'Please confirm the survey licence boundary for the forest area requested (14.2 ha).', due: addWd(wdAgo(5), 5), at: wdAgo(5), reply: null },
+        { id: 'ic-2', appId: byS('b-kgs', 'MOFE-FOREST'), from: 'MOFE', to: 'MOLMCPA', question: 'Is any part of the requested area private or guthi land?', due: addWd(wdAgo(5), 5), at: wdAgo(5), reply: 'No. All 14.2 ha are national forest; no private or guthi land is included.' },
+        { id: 'ic-3', appId: byS('b-kgs', 'NRB-FDI'), from: 'NRB', to: 'DOI', question: 'Please confirm the approved FDI amount and the date of the FDI approval.', due: addWd(wdAgo(2), 5), at: wdAgo(2), reply: null },
+        { id: 'ic-4', appId: byS('b-ktd', 'NTA-LIC'), from: 'NTA', to: 'DOC', question: 'Has the import permission for the listed network equipment been applied for?', due: addWd(wdAgo(3), 3), at: wdAgo(3), reply: 'Yes, DOC-EXIM is in process for the same company.' },
+        { id: 'ic-5', appId: byS('b-dmc', 'DOLOS-WP'), from: 'DOLOS', to: 'DOIMM', question: 'Please confirm the current visa status of the foreign employee.', due: addWd(wdAgo(1), 3), at: wdAgo(1), reply: null },
+        { id: 'ic-6', appId: byS('b-ktd', 'NEA-PERM'), from: 'NEA', to: 'DOED', question: 'Please share the approved capacity in the generation licence.', due: addWd(wdAgo(4), 5), at: wdAgo(4), reply: null }
       ],
       grievances: [],
       /* Journey C: three agencies ask to inspect the same construction site */

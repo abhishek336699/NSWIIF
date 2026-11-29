@@ -515,3 +515,28 @@ mark.hl-warn { background: #fff0cc; color: #7a4800; font-weight: 700; }
 .plan-card.sel { border-left-color: var(--shade-2); background: var(--tint-1); }
 .conv { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-height: 360px; overflow: auto; font-size: 13.5px; }
 .conv-m { padding: 6px 10px; border-radius: 8px; background: var(--surface-2); } .conv-m.user { background: var(--tint-1); }
+
+/* ---------- Phase 4: Agency workspace and OSSC AI scrutiny ---------- */
+.off-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.org-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 52px; height: 36px; padding: 0 8px; border-radius: var(--r-md); background: var(--blue-50, #eef4fc); color: var(--blue-800, #1d4f91); font-weight: 800; font-size: 13px; }
+.org-card p { line-height: 1.5; }
+.ai-list { list-style: none; padding: 0; margin: 0; }
+.ai-list li { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-bottom: 1px solid var(--line, #e5e9f0); }
+.ai-list li:last-child { border-bottom: 0; }
+.ai-list li .chip { flex: none; }
+.rev-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.rev-cols h5 { margin: 0 0 6px; display: flex; gap: 6px; align-items: center; }
+.ai-panel .rev-cols { grid-template-columns: 1fr; }
+.ai-bubble-plain { background: #f6f3ff; border-radius: var(--r-md); padding: 10px 12px; margin-bottom: 6px; line-height: 1.5; }
+.ai-run-box { background: #f8f9fc; border: 1px dashed #c9c2f0; border-radius: var(--r-md); padding: 10px 12px; margin: 10px 0; }
+.ai-sq, .ai-q-thread { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line, #e5e9f0); }
+.ai-sq h5, .ai-q-thread h5 { margin: 0 0 4px; display: flex; gap: 6px; align-items: center; }
+.sq { border: 1px solid var(--line, #e5e9f0); border-radius: var(--r-md); padding: 8px; margin-bottom: 8px; background: #fff; }
+.sq .textarea { margin-top: 6px; font-size: 13px; }
+.btn-link { background: none; border: 0; color: var(--bad); cursor: pointer; padding: 0; }
+.doc-li.missing { opacity: .85; border: 1px dashed #f5c2c0; background: #fff8f8; cursor: default; }
+.rep-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--sp-4); align-items: start; }
+.rep-main { display: grid; gap: var(--sp-4); }
+.rep-sec h4 { margin-top: 0; }
+@media (max-width: 1200px) { .off-tiles { grid-template-columns: repeat(3, 1fr); } .rep-grid { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .off-tiles { grid-template-columns: repeat(2, 1fr); } .rev-cols { grid-template-columns: 1fr; } }

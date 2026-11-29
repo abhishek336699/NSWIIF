@@ -90,7 +90,8 @@
       var m = META(id), fields = {};
       m.common.forEach(function (cid) { var def = O.data.CAF_FIELDS[cid]; if (def) fields[def.label] = value(d, pf, cid); });
       m.fields.forEach(function (fd) { var full = Object.assign({ svc: id }, fd); if (visible(full, d, pf)) fields[fd.label] = value(d, pf, id + '.' + fd.fieldId); });
-      out[id] = { fields: fields, docs: m.docs.map(function (t) { return d.docs['type:' + t]; }).filter(Boolean), docTypes: m.docs.slice() };
+      var docMap = {}; m.docs.forEach(function (t) { if (d.docs['type:' + t]) docMap[t] = d.docs['type:' + t]; });
+      out[id] = { fields: fields, docs: m.docs.map(function (t) { return d.docs['type:' + t]; }).filter(Boolean), docTypes: m.docs.slice(), docMap: docMap };
     });
     return out;
   }

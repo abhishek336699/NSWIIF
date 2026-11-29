@@ -67,12 +67,13 @@
     ],
     manager: [
       { label: 'Single window', items: [
-        { icon: 'layout-dashboard', label: 'Single window dashboard', href: '#/M17-01' },
+        { icon: 'layout-dashboard', label: 'Single window overview', href: '#/manager' },
         { icon: 'files', label: 'All applications', href: '#/M11-02', count: 'queue' },
         { icon: 'headset', label: 'Helpdesk and grievances', href: '#/M13-04' },
         { icon: 'calendar-clock', label: 'Joint inspections', href: '#/M12-01' },
         { icon: 'scale', label: 'Payment reconciliation', href: '#/M8-06' } ] },
       { label: 'Oversight and monitoring', items: [
+        { icon: 'chart-column', label: 'MIS dashboard', href: '#/M17-01' },
         { icon: 'hourglass', label: 'Time and bottlenecks', href: '#/M17-02' },
         { icon: 'users', label: 'Workload', href: '#/M17-03' },
         { icon: 'gauge', label: 'Quality', href: '#/M17-04' },
@@ -177,7 +178,7 @@
 
   /* ---------- App (workspace) shell ---------- */
   function homeFor(p) {
-    return { investor: '#/M9-01', agency: '#/M11-01', manager: '#/M17-01', admin: '#/M18-01' }[p.role] || '#/home';
+    return { investor: '#/M9-01', agency: '#/M11-01', manager: '#/manager', admin: '#/M18-01' }[p.role] || '#/home';
   }
   O.shell.homeFor = homeFor;
 

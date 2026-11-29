@@ -1,7 +1,7 @@
 /* =====================================================================
    M11 Agency workspace with AI auto-scrutiny — journey B
-   M11-01 Officer home · M11-02 Work queue · M11-03 Case view (core)
-   M11-04 AI scrutiny panel · M11-05 Suggested (consolidated) query
+   M11-01 Agency dashboard (selected organisation) · M11-02 Work queue
+   M11-03 Case view · M11-04 AI scrutiny (overview, full report) · M11-05 Suggested queries
    M11-06 Actions (query, recommend, approve/e-sign, reject, template preview)
    ===================================================================== */
 (function (O) {
@@ -24,73 +24,104 @@
   function biz(s, id) { return s.businesses.find(function (b) { return b.id === id; }) || {}; }
   function who(s, id) { var u = s.users.find(function (x) { return x.id === id; }); return u ? u.name : id === 'system' ? 'System' : (id || '—'); }
 
-  /* ---------------- M11-01 Officer home ---------------- */
+  function aiState(a) { var r = a.aiReport; return !r ? ui.chip('Not run', 'idle') : r.findings ? ui.chip(r.findings + ' finding' + (r.findings > 1 ? 's' : ''), 'warn', 'sparkles') : ui.chip('No findings', 'ok', 'sparkles'); }
+  function orgCard(org) {
+    if (!org.links) return '<div class="card card-pad"><b>' + esc(org.name) + '</b><p class="text-sm mb-0">OSSC Manager view — all ' + O.orgs().length + ' participating organisations. <a href="#/manager">Open the single window overview</a>.</p></div>';
+    var svcs = O.orgServices(org.id);
+    return '<div class="card card-pad org-card"><div class="row gap-2 mb-2"><span class="org-badge">' + esc(org.short) + '</span><div class="grow"><b>' + esc(org.name) + '</b><div class="text-xs text-muted">' + esc(org.type) + ' · ' +
+      ({ digital: 'Fully digitised', semi: 'Semi-digitised', paper: 'Paper-based' }[org.tier] || '') + ' · ' + esc(org.system) + '</div></div></div>' +
+      '<p class="text-sm mb-2">' + esc(org.description) + '</p>' +
+      '<div class="text-xs"><b>Services through the OSSC (' + svcs.length + '):</b> ' + svcs.map(function (x) { return esc(x.name); }).join(' · ') + '</div>' +
+      (org.links.length ? '<div class="text-xs mt-2"><b>Coordinates with:</b> ' + org.links.map(function (l) { return esc(O.agency(l).short); }).join(', ') + '</div>' : '') +
+      (org.concern ? '<div class="text-xs mt-2 text-muted"><b>Key concern (study):</b> ' + esc(org.concern) + '</div>' : '') + '</div>';
+  }
+
+  /* ---------------- M11-01 Agency dashboard (selected organisation) ---------------- */
   O.screen({
-    id: 'M11-01', route: '/M11-01', aliases: ['/officer'], area: 'agency', roles: OFF, title: 'Officer home',
+    id: 'M11-01', route: '/M11-01', aliases: ['/officer'], area: 'agency', roles: OFF, title: 'Agency dashboard',
     render: function (ctx) {
-      var s = ctx.state, p = ctx.persona, q = queue(s, p);
+      var s = ctx.state, p = ctx.persona, q = queue(s, p), org = O.agency(p.agency);
+      var all = s.applications.filter(function (a) { return p.agency === 'OIBN' || a.agency === p.agency; });
       var b = { new: [], today: [], risk: [], breached: [], returned: [], other: [] };
       q.forEach(function (a) { b[bucket(a)].push(a); });
-      var mine = q.filter(function (a) { return a.assignedTo === p.id; }).sort(function (x, y) { return O.clock.evaluate(x.clock).remaining - O.clock.evaluate(y.clock).remaining; });
-      var tiles = [['new', 'New', 'inbox', 'info'], ['today', 'Due today', 'alarm-clock', 'warn'], ['risk', 'At risk', 'clock-alert', 'warn'], ['breached', 'Breached', 'siren', 'bad'], ['returned', 'Replies received', 'message-circle-reply', 'info']];
-      var today = b.today.slice().sort(function (x, y) { return x.submittedAt < y.submittedAt ? -1 : 1; });
-      return O.shell.wsHead('Good morning, ' + p.name.split(' ')[0], esc(p.title) + ' · ' + O.fmt.date(s.meta.today), '<a class="btn btn-primary" href="#/M11-02">' + icon('list-checks') + 'Open work queue</a>') +
-        (today.length ? '<div class="due-banner">' + icon('alarm-clock') + '<div class="grow"><b>' + today.length + ' case' + (today.length > 1 ? 's' : '') + ' due today</b> — the oldest is ' + today[0].id + ' (' + esc(O.service(today[0].serviceId).name) + ', ' + esc(biz(s, today[0].businessId).name) + ').</div><a class="btn btn-accent" href="#/M11-03/' + today[0].id + '">Open the oldest</a></div>' : '') +
+      var mine = q.slice().sort(function (x, y) { return O.clock.evaluate(x.clock).remaining - O.clock.evaluate(y.clock).remaining; });
+      var waiting = q.filter(function (a) { return a.status === 'query'; }).length, approved = all.filter(function (a) { return a.status === 'approved'; }).length;
+      var cons = (s.consultations || []).filter(function (c) { return c.to === p.agency || c.from === p.agency; });
+      var tiles = [['new', 'New', 'inbox', 'info', b.new.length], ['returned', 'Replies received', 'message-circle-reply', 'info', b.returned.length], ['query', 'Waiting for investor', 'hourglass', 'info', waiting],
+        ['risk', 'At risk', 'clock-alert', 'warn', b.risk.length + b.today.length], ['breached', 'Breached', 'siren', 'bad', b.breached.length], ['approved', 'Approved', 'badge-check', 'ok', approved]];
+      var noAi = q.filter(function (a) { return !a.aiReport && ['submitted', 'scrutiny', 'replied'].indexOf(a.status) > -1; });
+      return O.shell.wsHead(org.name, 'Agency workspace · ' + esc(p.name) + ' · ' + O.fmt.date(s.meta.today) + ' · change the organisation with the switcher at the top', '<a class="btn btn-secondary" href="#/M11-04">' + icon('sparkles') + 'AI scrutiny</a><a class="btn btn-primary" href="#/M11-02">' + icon('list-checks') + 'Open work queue</a>') +
         '<div class="grid off-tiles">' + tiles.map(function (t) {
-          return '<a class="card card-link kpi" href="#/M11-02?bucket=' + t[0] + '"><span class="k-label">' + icon(t[2], 'ic-sm') + t[1] + '</span><span class="k-value" style="color:var(--' + (t[3] === 'bad' ? 'bad' : t[3] === 'warn' ? 'warn' : 'blue-800') + ')">' + b[t[0]].length + '</span></a>';
+          var href = t[0] === 'query' ? '#/M11-02?status=query' : t[0] === 'approved' ? '#/M11-02?status=approved' : '#/M11-02?bucket=' + t[0];
+          return '<a class="card card-link kpi" href="' + href + '"><span class="k-label">' + icon(t[2], 'ic-sm') + t[1] + '</span><span class="k-value" style="color:var(--' + (t[3] === 'bad' ? 'bad' : t[3] === 'warn' ? 'warn' : t[3] === 'ok' ? 'ok' : 'blue-800') + ')">' + t[4] + '</span></a>';
         }).join('') + '</div>' +
+        (noAi.length ? '<div class="due-banner mt-4">' + icon('sparkles') + '<div class="grow"><b>' + noAi.length + ' open case' + (noAi.length > 1 ? 's have' : ' has') + ' not been checked by OSSC AI yet.</b> Start AI Scrutiny from the case to get a structured check and suggested queries.</div><a class="btn btn-accent" href="#/M11-03/' + noAi[0].id + '">Open ' + noAi[0].id + '</a></div>' : '') +
         '<div class="grid mt-4" style="grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);align-items:start">' +
-          '<div class="card"><div class="card-head"><h3>My queue</h3><span class="text-sm text-muted">' + mine.length + ' cases assigned to me</span></div>' + ui.table([
+          '<div class="col gap-4"><div class="card"><div class="card-head"><h3>Open cases</h3><span class="text-sm text-muted">' + q.length + ' open · sorted by time left</span></div>' + ui.table([
             { key: 'id', label: 'Case', render: function (a) { return '<b>' + a.id + '</b>' + (a.priority === 'high' ? ' ' + icon('flag', 'ic-sm') : ''); } },
             { key: 'svc', label: 'Service / business', render: function (a) { return esc(O.service(a.serviceId).name) + '<div class="text-xs text-muted">' + esc(biz(s, a.businessId).name) + '</div>'; } },
             { key: 'st', label: 'Status', render: function (a) { return ui.statusChip(a.status); } },
-            { key: 'cl', label: 'Time clock', sort: false, render: function (a) { return ui.timeClock(a.clock, { compact: true }); } }], mine, { rowLink: function (a) { return '#/M11-03/' + a.id; } }) + '</div>' +
-          '<div class="col gap-4"><div class="card"><div class="card-head"><h4>My performance — last 8 weeks</h4></div><div id="perf" class="chart-sm"></div></div>' +
-          '<div class="card"><div class="card-head"><h4>My open cases by time clock</h4></div><div id="clockmix" style="height:170px"></div></div></div></div>';
+            { key: 'ai', label: 'OSSC AI', sort: false, render: aiState },
+            { key: 'cl', label: 'Time clock', sort: false, render: function (a) { return ui.timeClock(a.clock, { compact: true }); } }], mine, { rowLink: function (a) { return '#/M11-03/' + a.id; }, emptyTitle: 'No open cases', empty: 'This organisation has no open applications.' }) + '</div>' +
+          O.charts.card('svcmix', 'Applications by service', 'All applications received by ' + esc(org.short) + ' through the OSSC', O.charts.simpleTable(['Service', 'Open', 'Decided'], O.orgServices(p.agency).map(function (x) { var l = all.filter(function (a) { return a.serviceId === x.id; }); return [x.name, l.filter(function (a) { return O.workflow.isOpen(a.status); }).length, l.length - l.filter(function (a) { return O.workflow.isOpen(a.status); }).length]; }).filter(function (r) { return r[1] + r[2]; })), { h: 220 }) + '</div>' +
+          '<div class="col gap-4">' + orgCard(org) +
+            O.charts.card('clockmix', 'Open cases by time clock', 'Count of open cases', O.charts.simpleTable(['Time clock', 'Cases'], clockCounts(q).map(function (r) { return [r[0], r[1]]; })), { h: 170 }) +
+            '<div class="card"><div class="card-head"><h4>' + icon('messages-square') + ' Consultations</h4><a class="text-sm" href="#/M11-07">Open</a></div><div class="card-body">' + (cons.length ? cons.slice(0, 4).map(function (c) {
+              var out = c.from === p.agency;
+              return '<div class="text-sm mb-2">' + (out ? 'Asked ' : 'From ') + '<b>' + esc(O.agency(out ? c.to : c.from).short) + '</b> · ' + (c.reply ? ui.chip('Replied', 'ok') : ui.chip('Due ' + O.fmt.date(c.due), 'warn')) + '<div class="text-xs text-muted">' + esc(c.question) + '</div></div>';
+            }).join('') : '<p class="text-sm text-muted mb-0">No consultations with other organisations.</p>') + '</div></div></div></div>';
     },
     mount: function (ctx) {
-      var q = queue(ctx.state, ctx.persona);
-      O.charts.make('#perf', { tooltip: { trigger: 'axis' }, legend: { bottom: 0 }, grid: { left: 36, right: 40, top: 16, bottom: 44 },
-        xAxis: { type: 'category', data: ['W40', 'W41', 'W42', 'W43', 'W44', 'W45', 'W46', 'W47'] },
-        /* One axis (cases): decided within vs beyond the time standard, stacked */
-        yAxis: { type: 'value', name: 'cases decided', nameTextStyle: { color: O.charts.MUTED } },
-        series: [{ name: 'Within time standard', type: 'bar', stack: 'd', data: [7, 9, 6, 10, 9, 12, 10, 11], itemStyle: { color: O.charts.PALETTE[0], borderRadius: 0, borderColor: '#fff', borderWidth: 1 } },
-          { name: 'Beyond standard', type: 'bar', stack: 'd', data: [2, 2, 2, 2, 1, 1, 1, 1], itemStyle: { color: O.charts.STATUS.critical, borderColor: '#fff', borderWidth: 1 } }] });
-      var cnt = { green: 0, amber: 0, red: 0, paused: 0 };
-      q.forEach(function (a) { var st = O.clock.evaluate(a.clock).state; if (cnt[st] != null) cnt[st]++; });
-      O.charts.make('#clockmix', { tooltip: {}, grid: { left: 70, right: 20, top: 10, bottom: 20 }, xAxis: { type: 'value', minInterval: 1 }, yAxis: { type: 'category', data: ['Paused', 'Breached', 'At risk (≥75%)', 'On track'] },
-        series: [{ type: 'bar', barWidth: 16, data: [{ value: cnt.paused, itemStyle: { color: '#9aa3af' } }, { value: cnt.red, itemStyle: { color: '#c62828' } }, { value: cnt.amber, itemStyle: { color: '#f29900' } }, { value: cnt.green, itemStyle: { color: '#1e8e3e' } }], label: { show: true, position: 'right' } }] });
+      var s = ctx.state, p = ctx.persona, all = s.applications.filter(function (a) { return p.agency === 'OIBN' || a.agency === p.agency; });
+      var rows = O.orgServices(p.agency).map(function (x) { var l = all.filter(function (a) { return a.serviceId === x.id; }); var open = l.filter(function (a) { return O.workflow.isOpen(a.status); }).length; return { n: x.name, open: open, done: l.length - open }; }).filter(function (r) { return r.open + r.done; });
+      O.charts.make('#svcmix', { tooltip: { trigger: 'axis' }, legend: { bottom: 0 }, grid: { left: 170, right: 24, top: 8, bottom: 40 }, xAxis: { type: 'value', minInterval: 1, name: 'applications' },
+        yAxis: { type: 'category', data: rows.map(function (r) { return r.n; }), axisLabel: { width: 160, overflow: 'truncate' } },
+        series: [{ name: 'Open', type: 'bar', stack: 'a', barWidth: 14, data: rows.map(function (r) { return r.open; }), itemStyle: { color: O.charts.PALETTE[0], borderColor: '#fff', borderWidth: 2 } },
+          { name: 'Decided', type: 'bar', stack: 'a', data: rows.map(function (r) { return r.done; }), itemStyle: { color: O.charts.PALETTE[1], borderColor: '#fff', borderWidth: 2, borderRadius: [0, 4, 4, 0] } }] });
+      var cc = clockCounts(queue(s, p));
+      O.charts.make('#clockmix', { tooltip: {}, grid: { left: 90, right: 30, top: 10, bottom: 20 }, xAxis: { type: 'value', minInterval: 1 }, yAxis: { type: 'category', data: cc.map(function (r) { return r[0]; }) },
+        series: [{ type: 'bar', barWidth: 14, data: cc.map(function (r) { return { value: r[1], itemStyle: { color: r[2], borderRadius: [0, 4, 4, 0] } }; }), label: { show: true, position: 'right' } }] });
     }
   });
+  function clockCounts(q) {
+    var cnt = { green: 0, amber: 0, red: 0, paused: 0 };
+    q.forEach(function (a) { var st = O.clock.evaluate(a.clock).state; if (cnt[st] != null) cnt[st]++; });
+    var S = O.charts.STATUS;
+    return [['Paused (query)', cnt.paused, S.neutral], ['Breached', cnt.red, S.critical], ['At risk (≥75%)', cnt.amber, S.warning], ['On track', cnt.green, S.good]];
+  }
 
-  /* ---------------- M11-02 Work queue ---------------- */
+  /* ---------------- M11-02 Work queue (organisation; all organisations for the OSSC Manager) ---------------- */
   O.screen({
     id: 'M11-02', route: '/M11-02', aliases: ['/queue'], area: 'agency', roles: OFF, title: 'Work queue',
     render: function (ctx) {
-      var s = ctx.state, p = ctx.persona, f = ctx.query;
-      var list = queue(s, p).filter(function (a) { return (!f.bucket || bucket(a) === f.bucket) && (!f.status || a.status === f.status) && (!f.svc || a.serviceId === f.svc); })
+      var s = ctx.state, p = ctx.persona, f = ctx.query, mgr = p.agency === 'OIBN';
+      var base = f.status === 'approved' ? s.applications.filter(function (a) { return (mgr || a.agency === p.agency) && a.status === 'approved'; }) : queue(s, p);
+      var list = base.filter(function (a) { return (!f.bucket || bucket(a) === f.bucket || (f.bucket === 'risk' && bucket(a) === 'today')) && (!f.status || a.status === f.status) && (!f.svc || a.serviceId === f.svc) && (!f.org || a.agency === f.org) && (!f.ai || (f.ai === 'none' ? !a.aiReport : !!a.aiReport)); })
         .sort(function (x, y) { return O.clock.evaluate(x.clock).remaining - O.clock.evaluate(y.clock).remaining; });
       var all = queue(s, p);
       var uniq = function (arr) { return arr.filter(function (v, i) { return arr.indexOf(v) === i; }); };
       var sel = function (k, label, opts) { return '<select class="select" data-f="' + k + '" style="max-width:220px"><option value="">' + label + ': all</option>' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (f[k] === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>'; };
-      return O.shell.wsHead('Work queue', esc(O.agency(p.agency).name) + ' · ' + all.length + ' open cases. Sorted by time left.', null, [{ label: 'Officer home', href: '#/M11-01' }, { label: 'Work queue' }]) +
-        '<div class="row row-wrap gap-2 mb-4">' + sel('bucket', 'Time', [['new', 'New'], ['today', 'Due today'], ['risk', 'At risk'], ['breached', 'Breached'], ['returned', 'Replies received']]) +
-          sel('status', 'Status', uniq(all.map(function (a) { return a.status; })).map(function (k) { return [k, O.workflow.status(k).label]; })) +
-          sel('svc', 'Service', uniq(all.map(function (a) { return a.serviceId; })).map(function (k) { return [k, O.service(k).name]; })) + '</div>' +
-        '<div class="card">' + ui.table([
+      var cols = [
           { key: 'pr', label: '', sort: false, render: function (a) { return a.priority === 'high' ? '<span title="High priority" style="color:var(--bad)">' + icon('flag') + '</span>' : ''; } },
-          { key: 'id', label: 'Case', render: function (a) { return '<b>' + a.id + '</b>'; } },
+          { key: 'id', label: 'Case', render: function (a) { return '<b>' + a.id + '</b>' + (a.cafId ? '<div class="text-xs text-muted">CAF ' + esc(a.cafId) + '</div>' : ''); } }]
+        .concat(mgr ? [{ key: 'org', label: 'Organisation', render: function (a) { return esc(O.agency(a.agency).short); } }] : [])
+        .concat([
           { key: 'biz', label: 'Business', render: function (a) { return esc(biz(s, a.businessId).name); } },
           { key: 'svc', label: 'Service', render: function (a) { return esc(O.service(a.serviceId).name); } },
           { key: 'rec', label: 'Received', render: function (a) { return O.fmt.date(a.submittedAt); } },
           { key: 'st', label: 'Status', render: function (a) { return ui.statusChip(a.status); } },
+          { key: 'ai', label: 'OSSC AI', sort: false, render: aiState },
           { key: 'cl', label: 'Time clock', sort: false, render: function (a) { return ui.timeClock(a.clock, { compact: true }); } },
-          { key: 'as', label: 'Assigned to', render: function (a) { return a.assignedTo ? esc(who(s, a.assignedTo)) : '<button class="btn btn-secondary btn-sm" data-assign="' + a.id + '">Assign to me</button>'; } }],
-          list, { rowLink: function (a) { return '#/M11-03/' + a.id; }, emptyTitle: 'No cases match', empty: 'Clear the filters to see the whole queue.' }) + '</div>';
+          { key: 'as', label: 'Assigned to', render: function (a) { return a.assignedTo ? esc(who(s, a.assignedTo)) : O.workflow.isOpen(a.status) ? '<button class="btn btn-secondary btn-sm" data-assign="' + a.id + '">Assign to me</button>' : '—'; } }]);
+      return O.shell.wsHead(mgr ? 'All applications' : 'Work queue', (mgr ? 'All ' + O.orgs().length + ' participating organisations' : esc(O.agency(p.agency).name)) + ' · ' + all.length + ' open cases. Sorted by time left.', null, [{ label: mgr ? 'Overview' : 'Agency dashboard', href: mgr ? '#/manager' : '#/M11-01' }, { label: mgr ? 'All applications' : 'Work queue' }]) +
+        '<div class="row row-wrap gap-2 mb-4">' + (mgr ? sel('org', 'Organisation', O.orgs().map(function (o) { return [o.id, o.short + ' — ' + o.name]; })) : '') + sel('bucket', 'Time', [['new', 'New'], ['risk', 'At risk'], ['breached', 'Breached'], ['returned', 'Replies received']]) +
+          sel('status', 'Status', uniq(all.map(function (a) { return a.status; }).concat(['approved'])).map(function (k) { return [k, O.workflow.status(k).label]; })) +
+          sel('svc', 'Service', uniq(all.map(function (a) { return a.serviceId; })).map(function (k) { return [k, O.service(k).name]; })) + sel('ai', 'OSSC AI', [['none', 'Not run'], ['run', 'Report available']]) + '</div>' +
+        '<div class="card">' + ui.table(cols, list, { rowLink: function (a) { return '#/M11-03/' + a.id; }, emptyTitle: 'No cases match', empty: 'Clear the filters to see the whole queue.' }) + '</div>';
     },
     mount: function (ctx, root) {
       O.$$('[data-f]', root).forEach(function (el) { el.addEventListener('change', function () { var parts = O.$$('[data-f]', root).filter(function (x) { return x.value; }).map(function (x) { return x.getAttribute('data-f') + '=' + x.value; }); O.go('/M11-02' + (parts.length ? '?' + parts.join('&') : '')); }); });
-      O.on(root, 'click', '[data-assign]', function (e, el) { var id = el.getAttribute('data-assign'); O.store.update(function (s) { var a = E().app(s, id); a.assignedTo = ctx.persona.id; O.workflow.transition(s, a, 'scrutiny', { by: ctx.persona.id, note: 'Picked up by ' + ctx.persona.name }); }, { action: 'Case assigned', target: id }); });
+      O.on(root, 'click', '[data-assign]', function (e, el) { e.preventDefault(); e.stopPropagation(); var id = el.getAttribute('data-assign'); O.store.update(function (s) { var a = E().app(s, id); a.assignedTo = ctx.persona.id; if (a.status === 'submitted') O.workflow.transition(s, a, 'scrutiny', { by: ctx.persona.id, note: 'Picked up by ' + ctx.persona.name }); }, { action: 'Case assigned', target: id }); });
     }
   });
 
@@ -101,8 +132,9 @@
       var s = ctx.state, p = ctx.persona, a = E().app(s, ctx.params.id || ctx.params.rest);
       if (!a) a = queue(s, p).filter(function (x) { return bucket(x) === 'today'; }).sort(function (x, y) { return x.submittedAt < y.submittedAt ? -1 : 1; })[0] || queue(s, p)[0];
       if (!a) return ui.empty({ icon: 'inbox', title: 'No case selected', action: '<a class="btn btn-primary" href="#/M11-02">Work queue</a>' });
+      if (p.role === 'agency' && a.agency !== p.agency) return ui.empty({ icon: 'building-2', title: a.id + ' belongs to ' + O.agency(a.agency).name, text: 'You are working as ' + O.agency(p.agency).short + '. Switch the organisation to open this case.', action: '<button class="btn btn-primary" data-org-to="' + a.agency + '">Switch to ' + esc(O.agency(a.agency).short) + '</button>' });
       var b = biz(s, a.businessId), svc = O.service(a.serviceId), c = O.clock.evaluate(a.clock), tab = ctx.query.tab || 'documents';
-      var sc = E().scrutiny(s, a), docs = sc.docs;
+      var cdocs = E().caseDocs(s, a), docs = cdocs.filter(function (x) { return x.doc; }).map(function (x) { return x.doc; });
       var applicant = s.users.find(function (u) { return (u.businesses || []).indexOf(a.businessId) > -1; }) || {};
       var lastQ = a.queries[a.queries.length - 1];
       var coi = (a.coi || []).indexOf(p.id) > -1;
@@ -110,18 +142,23 @@
 
       /* centre tabs */
       var centre = '';
-      if (tab === 'form') {
+      if (tab === 'form' && a.cafId && a.formData) {
+        centre = ui.alert('info', 'Received from the Common Application Form ' + esc(a.cafId), 'Only the fields this service needs were sent to ' + esc(O.agency(a.agency).short) + ' (spec §9.5).') +
+          '<dl class="kv mt-4">' + Object.keys(a.formData).map(function (k) { return '<dt>' + esc(k) + '</dt><dd>' + (String(a.formData[k] || '').trim() ? esc(a.formData[k]) : '<span style="color:var(--bad)">Not provided</span>') + '</dd>'; }).join('') + '</dl>';
+      } else if (tab === 'form') {
         var f = Object.assign({}, a.form);
         centre = '<dl class="kv">' + [['Business', b.name], ['Activity', b.activity], ['Capacity', f.capacity || (b.profile || {}).capacity], ['Total investment', O.fmt.npr(f.investment || b.investment)], ['Products', f.products || (b.profile || {}).products],
           ['Employment', (f.employmentNepali || ((b.profile || {}).employees || {}).nepali || '—') + ' Nepali, ' + (f.employmentForeign || ((b.profile || {}).employees || {}).foreign || 0) + ' foreign'], ['Land', f.landArea || '—'], ['Location', [b.location.municipality, b.location.district, b.location.province].join(', ')], ['Planned start', f.startDate ? O.fmt.date(f.startDate) : '—']]
           .map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl>';
       }
       if (tab === 'documents') {
-        var view = E().doc(s, ctx.query.doc) || docs[0];
+        var view = docs.find(function (d) { return d.id === ctx.query.doc; }) || docs[0];
         var cmp = ctx.query.compare ? (ctx.query.compare.split(',').map(function (id) { return E().doc(s, id); }).filter(Boolean)) : null;
-        centre = '<div class="doc-split"><div class="doc-list">' + docs.map(function (d) {
+        centre = '<div class="doc-split"><div class="doc-list">' + cdocs.map(function (x) {
+          var d = x.doc;
+          if (!d) return '<div class="doc-li missing">' + icon('file-question', 'ic-sm') + '<span>' + esc(x.label) + '<br>' + ui.chip('Not attached', 'bad') + '</span></div>';
           var exp = d.expiry && O.parseDate(d.expiry) < O.parseDate(s.meta.today);
-          return '<a href="#/M11-03/' + a.id + '?tab=documents&doc=' + d.id + '" class="doc-li' + (view && d.id === view.id && !cmp ? ' active' : '') + '">' + icon(exp ? 'file-x' : 'file-text', 'ic-sm') + '<span>' + esc(d.title) + '<br><span class="text-xs text-muted">' + esc(d.number) + '</span>' + (exp ? '<br>' + ui.chip('Expired', 'bad') : '') + '</span></a>';
+          return '<a href="#/M11-03/' + a.id + '?tab=documents&doc=' + d.id + '" class="doc-li' + (view && d.id === view.id && !cmp ? ' active' : '') + '">' + icon(exp ? 'file-x' : 'file-text', 'ic-sm') + '<span>' + esc(x.extra ? d.title : x.label) + '<br><span class="text-xs text-muted">' + esc(d.number) + (x.extra ? ' · additional' : '') + '</span>' + (exp ? '<br>' + ui.chip('Expired', 'bad') : '') + '</span></a>';
         }).join('') + '</div><div class="doc-viewer">' + (cmp ? compareView(cmp) : view ? docView(view, b) : ui.empty({ icon: 'file', title: 'No documents' })) + '</div></div>';
       }
       if (tab === 'history') centre = '<ul class="timeline">' + a.timeline.slice().reverse().map(function (t) { return '<li class="done"><span class="tl-dot"></span><div class="tl-title">' + esc(O.workflow.status(t.status).label) + (t.note ? ' — ' + esc(t.note) : '') + '</div><div class="tl-meta">' + O.fmt.dateTime(t.at) + ' · ' + esc(who(s, t.by)) + '</div></li>'; }).join('') + '</ul>' +
@@ -129,16 +166,8 @@
       if (tab === 'notes') centre = '<div class="field"><label>Internal note (visible to officers only)</label><textarea class="textarea" data-note rows="3"></textarea></div><button class="btn btn-secondary btn-sm" data-addnote>Add note</button>' +
         '<div class="mt-4">' + (a.notes || []).map(function (n) { return '<div class="msg off"><b>' + esc(who(s, n.by)) + '</b> · ' + O.fmt.dateTime(n.at) + '<p class="mb-0">' + esc(n.text) + '</p></div>'; }).join('') + '</div>';
 
-      /* AI scrutiny panel (M11-04) */
-      var ai = '<div class="ai-panel card"><div class="card-head"><h4>' + icon('sparkles') + ' AI scrutiny</h4><span class="tag tag-sim">Assists — you decide</span></div><div class="card-body">' +
-        (sc.flags.length ? '<div class="ai-sum bad">' + icon('octagon-alert', 'ic-sm') + ' ' + sc.flags.length + ' issue' + (sc.flags.length > 1 ? 's' : '') + ' to check</div>' : '<div class="ai-sum ok">' + icon('circle-check', 'ic-sm') + ' No issues found</div>') +
-        sc.flags.map(function (fl) {
-          var link = fl.docIds ? '#/M11-03/' + a.id + '?tab=documents&compare=' + fl.docIds.join(',') : fl.docId ? '#/M11-03/' + a.id + '?tab=documents&doc=' + fl.docId : '';
-          return '<div class="flag ' + fl.sev + '"><div class="row gap-2">' + icon(fl.kind === 'expired' ? 'calendar-x' : fl.kind === 'mismatch' ? 'git-compare' : 'file-question', 'ic-sm') + '<b>' + esc(fl.title) + '</b></div><div class="text-xs mt-2"><b>Why flagged:</b> ' + esc(fl.why) + '</div>' + (link ? '<a class="text-xs" href="' + link + '">' + (fl.docIds ? 'Compare side by side' : 'Open document') + ' ' + icon('arrow-right', 'ic-sm') + '</a>' : '') + '</div>';
-        }).join('') +
-        '<details class="acc mt-2"' + (sc.flags.length ? '' : ' open') + '><summary>' + sc.passes.length + ' checks passed' + icon('chevron-down') + '</summary><div class="acc-body">' + sc.passes.map(function (x) { return '<div class="text-sm">' + icon('check', 'ic-sm') + ' ' + esc(x) + '</div>'; }).join('') + '</div></details>' +
-        '<details class="acc"><summary>AI summary of the project report' + icon('chevron-down') + '</summary><div class="acc-body text-sm">' + summary(a, b, docs) + '</div></details>' +
-        (sc.flags.length && !closed && a.status !== 'query' ? '<button class="btn btn-primary btn-block mt-4" data-suggest>' + icon('wand-sparkles') + 'Draft one consolidated query</button>' : '') + '</div></div>';
+      /* OSSC AI scrutiny panel (M11-04) — runs only when the officer starts it */
+      var ai = aiPanel(s, a, closed);
 
       /* Actions (M11-06) */
       var isApprover = p.role === 'agency' || (a.serviceId === 'DOI-RENEW' && p.role === 'agency'); /* renewals: delegated to the desk */
@@ -154,13 +183,13 @@
           (isApprover ? '<button class="btn btn-success" data-act="approve"' + (a.status === 'query' ? ' disabled' : '') + '>' + icon('signature') + 'Approve and e-sign' + (p.role === 'agency' ? ' (delegated)' : '') + '</button>'
             : '<button class="btn btn-primary" data-act="recommend"' + (a.status === 'query' || a.recommendation ? ' disabled' : '') + '>' + icon('send') + 'Recommend approval</button>') +
           '<button class="btn btn-danger" data-act="reject"' + (a.status === 'query' ? ' disabled' : '') + '>' + icon('circle-x') + 'Reject</button></div>' +
-        (sc.flags.length && !isApprover ? '<p class="text-xs mt-2" style="color:var(--warn)">' + icon('triangle-alert', 'ic-sm') + ' Open AI flags — resolve them before recommending.</p>' : '') + '</div>';
+        (a.aiReport && a.aiReport.findings && a.status !== 'query' ? '<p class="text-xs mt-2" style="color:var(--warn)">' + icon('triangle-alert', 'ic-sm') + ' OSSC AI reported ' + a.aiReport.findings + ' finding(s). Raise a query or record why they do not apply.</p>' : '') + '</div>';
 
       return O.shell.wsHead(a.id + ' · ' + svc.name, esc(b.name) + ' · received ' + O.fmt.date(a.submittedAt), ui.statusChip(a.status), [{ label: 'Work queue', href: '#/M11-02' }, { label: a.id }]) +
         (!coi && !closed ? '<div class="coi">' + icon('shield-check') + '<span class="grow">Before working on this case, confirm you have no conflict of interest with ' + esc(b.name) + ' or its promoters.</span><button class="btn btn-secondary btn-sm" data-coi>I declare no conflict of interest</button></div>' : '') +
         (c.state === 'red' && !closed ? ui.alert('bad', 'Time standard breached by ' + (c.used - c.standard) + ' working days', 'A reason is needed before any action. The case has been flagged to your supervisor.') : '') +
         '<div class="case">' +
-          '<aside class="col gap-4"><div class="card card-pad"><h4>Application</h4>' + ui.timeClock(a.clock) + '<dl class="kv mt-4"><dt>Service</dt><dd>' + esc(svc.name) + '</dd><dt>Time standard</dt><dd>' + svc.standard + ' days</dd><dt>Assigned</dt><dd>' + esc(who(s, a.assignedTo)) + '</dd><dt>Priority</dt><dd>' + (a.priority === 'high' ? ui.chip('High', 'bad', 'flag') : 'Normal') + '</dd><dt>Payment</dt><dd>' + ui.chip('Fee paid', 'ok', 'circle-check') + '</dd></dl></div>' +
+          '<aside class="col gap-4"><div class="card card-pad"><h4>Application</h4>' + ui.timeClock(a.clock) + '<dl class="kv mt-4"><dt>Organisation</dt><dd>' + esc(O.agency(a.agency).name) + '</dd><dt>Service</dt><dd>' + esc(svc.name) + '</dd>' + (a.cafId ? '<dt>CAF</dt><dd>' + esc(a.cafId) + '</dd>' : '') + (a.planId ? '<dt>Plan</dt><dd>' + esc(a.planId) + '</dd>' : '') + '<dt>Time standard</dt><dd>' + svc.standard + ' days</dd><dt>Assigned</dt><dd>' + esc(who(s, a.assignedTo)) + '</dd><dt>Priority</dt><dd>' + (a.priority === 'high' ? ui.chip('High', 'bad', 'flag') : 'Normal') + '</dd><dt>Payment</dt><dd>' + ui.chip('Fee paid', 'ok', 'circle-check') + '</dd></dl></div>' +
             '<div class="card card-pad"><h4>Business ' + ui.sourceTag('OSSC profile') + '</h4><dl class="kv"><dt>Name</dt><dd>' + esc(b.name) + '</dd><dt>Company no.</dt><dd>' + esc(b.companyNo || '—') + '</dd><dt>PAN</dt><dd>' + esc(b.pan || '—') + '</dd><dt>Investment</dt><dd>' + O.fmt.nprShort(b.investment) + '</dd><dt>Foreign share</dt><dd>' + b.foreignShare + '%</dd><dt>Applicant</dt><dd>' + esc(applicant.name || '—') + '</dd></dl></div></aside>' +
           '<section class="card"><div class="tabs">' + [['form', 'Form data'], ['documents', 'Documents (' + docs.length + ')'], ['history', 'History'], ['notes', 'Notes']].map(function (t) { return '<a href="#/M11-03/' + a.id + '?tab=' + t[0] + '" class="' + (tab === t[0] ? 'active' : '') + '">' + t[1] + '</a>'; }).join('') + '</div><div class="card-body">' + centre + '</div></section>' +
           '<aside class="col gap-4">' + ai + acts + '</aside>' +
@@ -168,6 +197,7 @@
     },
     mount: function (ctx, root) {
       var s = ctx.state, p = ctx.persona;
+      O.on(root, 'click', '[data-org-to]', function (e, el) { var org = el.getAttribute('data-org-to'); O.store.update(function (st) { st.session.orgId = org; }); });
       var a = E().app(s, ctx.params.id || ctx.params.rest) || queue(s, p).filter(function (x) { return bucket(x) === 'today'; }).sort(function (x, y) { return x.submittedAt < y.submittedAt ? -1 : 1; })[0];
       if (!a) return;
       var c = O.clock.evaluate(a.clock);
@@ -193,10 +223,7 @@
           });
         });
       }
-      O.on(root, 'click', '[data-suggest]', function () {
-        O.simulate({ system: 'agency', title: 'AI drafting assistant', subtitle: 'From the flagged items', steps: ['Collecting flagged items…', 'Drafting one consolidated query…'], result: 'Draft ready — please review' })
-          .then(function () { openQuery(E().suggestQuery(E().scrutiny(O.store.get(), E().app(O.store.get(), a.id)).flags)); });
-      });
+      wireAi(root, a.id, p);
       O.on(root, 'click', '[data-act]', function (e, el) {
         var act = el.getAttribute('data-act');
         var b = biz(O.store.get(), a.businessId);
@@ -208,10 +235,10 @@
           return ui.modal({ title: 'Certificate template preview', size: 'lg', body: O.ui.certificate({ title: svc.output.replace(/\s*\(.*\)$/, ''), issuer: O.agency(a.agency).name, number: 'XXXX (assigned on issue)', issued: O.store.today(), expiry: null }, b), foot: '<button class="btn btn-secondary" data-close>Close</button>' });
         }
         if (act === 'recommend') {
-          var flags = E().scrutiny(O.store.get(), E().app(O.store.get(), a.id)).flags;
+          var rep0 = E().app(O.store.get(), a.id).aiReport, flags = rep0 ? new Array(rep0.findings) : [];
           return needReason(function (reason) {
-            var m = ui.modal({ title: 'Recommend approval', body: (flags.length ? ui.alert('warn', flags.length + ' AI flag(s) still open', 'You can still recommend; your reason is recorded.') : ui.alert('ok', 'All checks passed', '')) +
-              '<div class="field mt-4"><label>Note to the approving authority</label><textarea class="textarea" data-n>Scrutiny complete. Lease deed renewed and capital confirmed at NPR 9.8 billion. Recommended for approval.</textarea></div>',
+            var m = ui.modal({ title: 'Recommend approval', body: (flags.length ? ui.alert('warn', 'OSSC AI reported ' + flags.length + ' finding(s)', 'You can still recommend; your reason is recorded.') : rep0 ? ui.alert('ok', 'OSSC AI found no issues', '') : ui.alert('info', 'OSSC AI scrutiny not run', 'Optional — your own review is what counts.')) +
+              '<div class="field mt-4"><label>Note to the approving authority</label><textarea class="textarea" data-n>Scrutiny complete; documents and checklist verified. Recommended for approval.</textarea></div>',
               foot: '<button class="btn btn-secondary" data-close>Cancel</button><button class="btn btn-primary" data-ok>' + icon('send') + 'Send to approving authority</button>' });
             O.$('[data-ok]', m.el).addEventListener('click', function () {
               var n = O.$('[data-n]', m.el).value; m.close();
@@ -241,6 +268,119 @@
   }
   O.agencyApproveFlow = approveFlow;
 
+  /* =================== OSSC AI scrutiny (spec §12) =================== */
+  var justRan = null;
+  function canQuery(a) { return O.workflow.isOpen(a.status) && a.status !== 'query'; }
+  var RES = { ok: ['Confirmed', 'ok', 'circle-check'], fail: ['Not met', 'bad', 'circle-x'], verify: ['Needs verification', 'warn', 'eye'] };
+  function li(list, ic) { return list.length ? '<ul class="ai-list">' + list.map(function (x) { return '<li>' + icon(ic, 'ic-sm') + '<span>' + esc(x) + '</span></li>'; }).join('') + '</ul>' : '<p class="text-sm text-muted mb-0">None.</p>'; }
+
+  /* Report sections (spec §12.7) — compact in the panel, open on the full page */
+  function reportSections(r, full) {
+    var sec = function (title, body, open) { return full ? '<div class="card card-pad rep-sec"><h4>' + title + '</h4>' + body + '</div>' : '<details class="acc"' + (open ? ' open' : '') + '><summary>' + title + icon('chevron-down') + '</summary><div class="acc-body text-sm">' + body + '</div></details>'; };
+    var o = r.overview;
+    return (full ? sec('Overview', '<dl class="kv"><dt>Application</dt><dd>' + esc(o.app) + '</dd><dt>Service</dt><dd>' + esc(o.service) + '</dd><dt>Organisation</dt><dd>' + esc(o.org) + ' (' + esc(o.orgType) + ')</dd><dt>Business</dt><dd>' + esc(o.business) + '</dd><dt>Received</dt><dd>' + O.fmt.date(o.submitted) + '</dd><dt>Status</dt><dd>' + esc(o.status) + '</dd><dt>Time standard</dt><dd>' + esc(o.standard) + '</dd><dt>Source</dt><dd>' + esc(o.source) + '</dd></dl>') +
+        sec('Project summary', '<dl class="kv">' + r.project.map(function (x) { return '<dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd>'; }).join('') + '</dl>') : '') +
+      sec('Field completeness — ' + r.fieldCompleteness.filled + ' of ' + r.fieldCompleteness.required + ' mandatory fields', r.fieldCompleteness.missing.length ? li(r.fieldCompleteness.missing.map(function (x) { return x + ' — blank'; }), 'circle-x') : '<p class="mb-0">' + icon('circle-check', 'ic-sm') + ' All mandatory fields of the service metadata are filled.</p>', r.fieldCompleteness.missing.length) +
+      sec('Document completeness — ' + r.docCompleteness.attached + ' of ' + r.docCompleteness.required + ' required', (full ? '<table class="table"><thead><tr><th>Document</th><th>Status</th></tr></thead><tbody>' + r.docs.map(function (d) { return '<tr><td>' + esc(d.label) + (d.number ? '<div class="text-xs text-muted">' + esc(d.number) + (d.extra ? ' · additional' : '') + '</div>' : '') + '</td><td>' + (!d.present ? ui.chip('Missing', 'bad') : d.expired ? ui.chip('Expired', 'bad') : d.self ? ui.chip('Self-uploaded', 'warn') : ui.chip('Attached', 'ok')) + '</td></tr>'; }).join('') + '</tbody></table>'
+        : r.docCompleteness.missing.length ? li(r.docCompleteness.missing.map(function (x) { return x + ' — not attached'; }), 'circle-x') : '<p class="mb-0">' + icon('circle-check', 'ic-sm') + ' All required documents attached.</p>'), r.docCompleteness.missing.length) +
+      sec('Checklist results (' + r.checklist.length + ')', r.checklist.length ? '<ul class="ai-list">' + r.checklist.map(function (c) { var m = RES[c.r]; return '<li>' + ui.chip(m[0], m[1], m[2]) + '<span><b>' + esc(c.item) + '</b><br><span class="text-xs text-muted">' + esc(c.why) + '</span></span></li>'; }).join('') + '</ul>' : '<p class="mb-0 text-muted">No checklist defined for this service.</p>', full || r.checklist.some(function (c) { return c.r === 'fail'; })) +
+      sec('Inconsistencies (' + r.inconsistencies.length + ')', r.inconsistencies.length ? '<ul class="ai-list">' + r.inconsistencies.map(function (x) { return '<li>' + icon('git-compare', 'ic-sm') + '<span><b>' + esc(x.title) + '</b><br><span class="text-xs text-muted">' + esc(x.why) + '</span></span></li>'; }).join('') + '</ul>' : '<p class="mb-0">' + icon('circle-check', 'ic-sm') + ' No inconsistencies between the documents and the application.</p>', r.inconsistencies.length) +
+      sec('Project report review (DPR / EIA / technical proposal)', r.dpr ? '<p class="mb-2"><b>' + esc(r.dpr.title) + '</b>' + (r.dpr.pages ? ' · ' + r.dpr.pages + ' pages' : '') + '</p>' + li(r.dpr.points, 'chevron-right') + '<p class="text-xs text-muted mb-0 mt-2">Generated from the document text; check the source pages.</p>' : '<p class="mb-0 text-muted">No project report, EIA or technical proposal is required for this service.</p>') +
+      sec('For your review', '<div class="rev-cols"><div><h5 style="color:var(--ok)">' + icon('circle-check', 'ic-sm') + ' Confirmed by the system (' + r.confirmed.length + ')</h5>' + li(r.confirmed, 'check') + '</div><div><h5 style="color:var(--warn)">' + icon('eye', 'ic-sm') + ' Needs your verification (' + r.verify.length + ')</h5>' + li(r.verify, 'eye') + '</div></div>', full);
+  }
+
+  /* Suggested queries — officer selects, edits or discards, then raises (spec §12.8) */
+  function queryEditor(a, r) {
+    var lastQ = a.queries[a.queries.length - 1];
+    var out = '';
+    if (lastQ) {
+      out += '<div class="ai-q-thread"><h5>' + icon('message-circle-question', 'ic-sm') + ' Query round ' + lastQ.round + (r.queryRaised && r.queryRaised.round === lastQ.round ? ' · raised from the AI report' : '') + '</h5><div class="msg off"><p class="mb-0" style="white-space:pre-line">' + esc(lastQ.text) + '</p><div class="text-xs text-muted mt-2">Sent ' + O.fmt.dateTime(lastQ.at) + ' · reply due ' + O.fmt.date(lastQ.due) + '</div></div>' +
+        (lastQ.reply ? '<div class="msg me"><b>Investor reply</b> · ' + O.fmt.dateTime(lastQ.reply.at) + '<p class="mb-0">' + esc(lastQ.reply.text) + '</p>' + ((lastQ.reply.docs || []).length ? '<div class="text-xs mt-2">' + icon('paperclip', 'ic-sm') + ' ' + lastQ.reply.docs.length + ' document(s) attached — see Documents</div>' : '') + '</div>' : '<p class="text-xs text-muted">Waiting for the investor. The time clock is paused.</p>') + '</div>';
+    }
+    if (r.queryRaised) return out + (canQuery(a) ? '<p class="text-xs text-muted mt-2">' + icon('refresh-cw', 'ic-sm') + ' Run OSSC AI again to check the investor\'s reply and the new documents.</p>' : '');
+    if (!canQuery(a) || !r.queries.length) return out;
+    return out + '<div class="ai-sq"><h5>' + icon('wand-sparkles', 'ic-sm') + ' Suggested queries (' + r.queries.length + ')</h5><p class="text-xs text-muted">Tick the points to send, edit the wording, or discard. Nothing is sent until you raise the query.</p>' +
+      r.queries.map(function (q) { return '<div class="sq" data-sq-row="' + esc(q.id) + '"><div class="row gap-2"><label class="check grow"><input type="checkbox" data-sq="' + esc(q.id) + '" checked><span class="text-xs"><b>' + esc(q.kind) + '</b></span></label><button class="btn-link text-xs" data-sq-del="' + esc(q.id) + '">Discard</button></div><textarea class="textarea" rows="3" data-sq-text="' + esc(q.id) + '">' + esc(q.text) + '</textarea></div>'; }).join('') +
+      '<button class="btn btn-primary btn-block" data-ai-raise>' + icon('send') + 'Raise Query</button></div>';
+  }
+
+  function aiPanel(s, a, closed) {
+    var r = a.aiReport, org = O.agency(a.agency), svc = O.service(a.serviceId);
+    var h = '<div class="ai-panel card" data-ai-panel><div class="card-head"><h4>' + icon('sparkles') + ' OSSC AI scrutiny</h4><span class="tag tag-sim">' + icon('flask-conical', 'ic-sm') + 'Simulated AI</span></div><div class="card-body">';
+    if (!r) return h + '<p class="text-sm">Checks this application against the <b>' + esc(org.short) + '</b> checklist and the <b>' + esc(svc.name) + '</b> metadata: mandatory fields, documents, validity dates, consistency and the project report.</p>' +
+      '<p class="text-xs text-muted">Nothing runs until you start it. The result is a recommendation — you decide.</p><div data-ai-run></div>' +
+      (closed ? '' : '<button class="btn btn-primary btn-block" data-ai-start>' + icon('sparkles') + 'Start AI Scrutiny</button>') + '</div></div>';
+    return h + '<div class="ai-sum ' + (r.findings ? 'bad' : 'ok') + '">' + icon(r.findings ? 'octagon-alert' : 'circle-check', 'ic-sm') + ' ' + (r.findings ? r.findings + ' finding' + (r.findings > 1 ? 's' : '') : 'No findings') + ' · ' + r.verify.length + ' to verify · ' + r.confirmed.length + ' confirmed</div>' +
+      '<div class="ai-bubble-plain text-sm" data-ai-summary>' + O.ai.md(r.summary) + '</div>' +
+      '<div class="text-xs text-muted mb-2">' + icon('info', 'ic-sm') + ' AI recommendation, not a decision · run ' + r.run + ' · ' + O.fmt.dateTime(r.at) + '</div>' +
+      reportSections(r, false) + queryEditor(a, r) +
+      '<div class="row gap-2 mt-4"><a class="btn btn-secondary btn-sm grow" href="#/M11-04/' + a.id + '">' + icon('file-text', 'ic-sm') + 'Full report</a>' + (closed ? '' : '<button class="btn btn-secondary btn-sm" data-ai-start>' + icon('refresh-cw', 'ic-sm') + 'Run again</button>') + '</div><div data-ai-run></div></div></div>';
+  }
+
+  function runScrutiny(root, appId, p) {
+    var host = O.$('[data-ai-run]', root); if (!host) return;
+    O.$$('[data-ai-start]', root).forEach(function (b) { b.disabled = true; });
+    host.innerHTML = '<div class="ai-run-box"><div class="text-xs text-muted mb-2">' + icon('sparkles', 'ic-sm') + ' OSSC AI is working…</div><div data-steps></div></div>';
+    host.scrollIntoView({ block: 'nearest' });
+    O.ai.agentSteps(O.$('[data-steps]', host), E().AI_STEPS(E().app(O.store.get(), appId))).then(function () {
+      if (!host.isConnected) return;
+      justRan = appId;
+      O.store.update(function (st) { var x = E().app(st, appId); E().saveAiReport(st, x, E().aiScrutiny(st, x), p.id); }, { action: 'AI scrutiny run (recommendation)', target: appId });
+    });
+  }
+
+  function wireAi(root, appId, p) {
+    O.on(root, 'click', '[data-ai-start]', function () { runScrutiny(root, appId, p); });
+    var sum = O.$('[data-ai-summary]', root);
+    if (sum && justRan === appId) { justRan = null; var t = E().app(O.store.get(), appId).aiReport.summary; O.ai.stream(sum, t); }
+    O.on(root, 'click', '[data-sq-del]', function (e, el) { e.preventDefault(); var row = el.closest('[data-sq-row]'); if (row) row.remove(); });
+    O.on(root, 'click', '[data-ai-raise]', function () {
+      var a = E().app(O.store.get(), appId);
+      var items = O.$$('[data-sq]', root).filter(function (c) { return c.checked; }).map(function (c) { var ta = O.$('[data-sq-text="' + c.getAttribute('data-sq') + '"]', root); return ta ? ta.value.trim() : ''; }).filter(Boolean);
+      if (!items.length) { ui.toast('Nothing selected', 'Tick at least one suggested query, or write your own with "Raise a query".', 'warn'); return; }
+      var text = E().aiQueryText(a, items, p.name + ', ' + (p.role === 'manager' ? 'OSSC Manager' : 'desk officer'));
+      var m = ui.modal({ title: 'Raise query to the investor', size: 'lg', body: ui.alert('info', items.length + ' point' + (items.length > 1 ? 's' : '') + ' in one consolidated query', 'The investor sees it in the Investor Workspace as "Action required", with an app, SMS and email alert. The time clock pauses.') +
+        '<div class="field mt-4"><label>Final wording ' + ui.sourceTag('AI draft — edited by you') + '</label><textarea class="textarea" data-q rows="12">' + esc(text) + '</textarea></div>' +
+        '<div class="field"><label>Reply due in</label><select class="select" data-due style="max-width:200px"><option value="7">7 working days</option><option value="5">5 working days</option><option value="10">10 working days</option></select></div>',
+        foot: '<button class="btn btn-secondary" data-close>Cancel</button><button class="btn btn-primary" data-send>' + icon('send') + 'Confirm and raise query</button>' });
+      O.$('[data-send]', m.el).addEventListener('click', function () {
+        var t = O.$('[data-q]', m.el).value.trim(), due = +O.$('[data-due]', m.el).value; if (!t) return;
+        m.close();
+        O.simulate({ system: 'agency', title: 'Raising query', subtitle: 'To the investor through the OSSC', steps: ['Saving the query to the case…', 'Notifying the investor (app, SMS, email)…'], result: 'Query raised — clock paused' }).then(function () {
+          O.store.update(function (st) { var x = E().app(st, appId); E().raiseQuery(st, x, t, due, p.id); if (x.aiReport) x.aiReport.queryRaised = { at: O.store.now(), round: x.queries.length, points: items.length }; }, { action: 'Query raised from AI report', target: appId });
+          ui.toast('Query raised', 'The investor now sees "Action required" for ' + appId + '.', 'ok');
+        });
+      });
+    });
+  }
+  O.agencyAi = { panel: aiPanel, sections: reportSections, wire: wireAi, run: runScrutiny };
+
+  /* ---------------- M11-04 AI scrutiny — overview (organisation) and full report ---------------- */
+  O.screen({
+    id: 'M11-04', route: '/M11-04', aliases: ['/M11-04/:id'], area: 'agency', roles: OFF, title: 'AI scrutiny',
+    render: function (ctx) {
+      var s = ctx.state, p = ctx.persona, id = ctx.params.id;
+      if (id) {
+        var a = E().app(s, id);
+        if (!a) return ui.empty({ icon: 'search-x', title: 'Application not found', action: '<a class="btn btn-primary" href="#/M11-04">AI scrutiny</a>' });
+        var r = a.aiReport, closed = !O.workflow.isOpen(a.status);
+        return O.shell.wsHead('AI scrutiny report · ' + a.id, esc(O.service(a.serviceId).name) + ' · ' + esc(biz(s, a.businessId).name), '<a class="btn btn-secondary" href="#/M11-03/' + a.id + '">' + icon('folder-open') + 'Open case</a>', [{ label: 'AI scrutiny', href: '#/M11-04' }, { label: a.id }]) +
+          ui.alert('info', 'AI recommendation — not a decision', 'OSSC AI is simulated in this demonstration (rule-based, offline). The officer reviews every finding and decides.') +
+          (r ? '<div class="rep-grid mt-4"><div class="rep-main">' + reportSections(r, true) + '</div><aside class="col gap-4"><div class="ai-panel card"><div class="card-head"><h4>' + icon('sparkles') + ' Summary</h4></div><div class="card-body"><div class="ai-sum ' + (r.findings ? 'bad' : 'ok') + '">' + (r.findings ? r.findings + ' findings' : 'No findings') + '</div><p class="text-sm">' + O.ai.md(r.summary) + '</p><p class="text-xs text-muted">Run ' + r.run + ' · ' + O.fmt.dateTime(r.at) + ' · ' + esc(who(s, r.by)) + '</p>' + queryEditor(a, r) + (closed ? '' : '<button class="btn btn-secondary btn-block mt-2" data-ai-start>' + icon('refresh-cw') + 'Run again</button>') + '<div data-ai-run></div></div></div></aside></div>'
+            : '<div class="card card-pad mt-4" style="max-width:640px">' + aiPanel(s, a, closed) + '</div>');
+      }
+      var q = queue(s, p), run = q.filter(function (a) { return a.aiReport; });
+      return O.shell.wsHead('AI scrutiny', esc(O.agency(p.agency).name) + ' · ' + run.length + ' of ' + q.length + ' open cases checked by OSSC AI. The officer starts every run.', null, [{ label: 'Agency dashboard', href: '#/M11-01' }, { label: 'AI scrutiny' }]) +
+        '<div class="kpi-row">' + ui.kpi({ icon: 'sparkles', label: 'Checked by OSSC AI', value: String(run.length) }) + ui.kpi({ icon: 'octagon-alert', label: 'With findings', value: String(run.filter(function (a) { return a.aiReport.findings; }).length) }) +
+          ui.kpi({ icon: 'send', label: 'Queries raised from reports', value: String(run.filter(function (a) { return a.aiReport.queryRaised; }).length) }) + ui.kpi({ icon: 'circle-dashed', label: 'Not yet checked', value: String(q.length - run.length) }) + '</div>' +
+        '<div class="card mt-4">' + ui.table([
+          { key: 'id', label: 'Case', render: function (a) { return '<b>' + a.id + '</b>'; } }, { key: 'svc', label: 'Service / business', render: function (a) { return esc(O.service(a.serviceId).name) + '<div class="text-xs text-muted">' + esc(biz(s, a.businessId).name) + '</div>'; } },
+          { key: 'st', label: 'Status', render: function (a) { return ui.statusChip(a.status); } }, { key: 'ai', label: 'OSSC AI', sort: false, render: aiState },
+          { key: 'go', label: '', sort: false, render: function (a) { return a.aiReport ? '<a class="btn btn-secondary btn-sm" href="#/M11-04/' + a.id + '">Report</a>' : '<a class="btn btn-primary btn-sm" href="#/M11-03/' + a.id + '">' + icon('sparkles', 'ic-sm') + 'Open to start</a>'; } }], q, { emptyTitle: 'No open cases' }) + '</div>';
+    },
+    mount: function (ctx, root) { if (ctx.params.id && E().app(ctx.state, ctx.params.id)) wireAi(root, ctx.params.id, ctx.persona); }
+  });
+
   function docView(d, b) {
     if (d.kind === 'issued') return O.ui.certificate(d, b);
     var exp = d.expiry && O.parseDate(d.expiry) < O.parseDate(O.store.today());
@@ -254,11 +394,5 @@
     return '<div class="grid grid-2">' + list.map(function (d) {
       return '<div class="doc-page"><div class="dp-head">' + icon('file-text') + ' ' + esc(d.title) + '</div><p class="text-sm">Capital stated: <mark class="hl-warn">' + O.fmt.npr(d.fields.capital) + '</mark></p><p class="text-xs text-muted">Page ' + d.fields.capitalPage + ' of ' + (d.pages || 1) + '</p>' + [1, 2, 3].map(function () { return '<div class="skeleton" style="animation:none;margin:9px 0"></div>'; }).join('') + '</div>';
     }).join('') + '</div>';
-  }
-  function summary(a, b, docs) {
-    var rep = docs.find(function (d) { return d.type === 'project-report'; });
-    if (!rep) return 'No long report attached.';
-    return '<p>' + esc(b.name) + ' proposes a ' + esc(b.activity.toLowerCase()) + ' in ' + esc(b.location.district) + ' (' + esc(b.location.province) + '). Key points from the ' + (rep.pages || 0) + '-page report:</p><ul style="padding-left:18px;margin:0">' +
-      '<li>Total investment ' + O.fmt.nprShort(b.investment) + ', ' + b.foreignShare + '% foreign (p. 12)</li><li>Capital stated in the report: ' + O.fmt.nprShort(rep.fields.capital) + ' (p. ' + rep.fields.capitalPage + ')</li><li>Limestone from a captive mine 4 km from the plant (p. 34)</li><li>Employment: ' + ((b.profile || {}).employees || {}).nepali + ' Nepali, ' + ((b.profile || {}).employees || {}).foreign + ' foreign (p. 71)</li><li>Commercial operation planned in 30 months (p. 98)</li></ul><p class="text-xs text-muted mb-0 mt-2">Generated from the document text; check the source pages.</p>';
   }
 })(window.OSSC);

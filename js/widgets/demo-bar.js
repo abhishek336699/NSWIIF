@@ -20,11 +20,11 @@
       ['u-cons', 'M7-05', 'Upload documents once (Entity Locker); pay all fees in one payment'],
       ['u-cons', 'M9-01', 'Track each application; answer one query; certificates arrive in the locker'] ] },
     { id: 'B', title: 'Agency officer processes an application', steps: [
-      ['u-desk', 'M11-01', 'Officer home: 3 cases due today; open the oldest'],
-      ['u-desk', 'M11-03', 'AI panel flags an expired lease deed and a capital mismatch'],
-      ['u-desk', 'M11-06', 'Send one consolidated query with a 7-day due date; the clock pauses'],
+      ['u-desk', 'M11-01', 'Agency dashboard for the Department of Industry; open the Nilgiri Cement case'],
+      ['u-desk', 'M11-03', 'Start AI Scrutiny: OSSC AI finds an expired lease deed and a capital mismatch'],
+      ['u-desk', 'M11-05', 'Edit the suggested queries and Raise Query; the clock pauses'],
       ['u-cons', 'M10-02', 'Investor replies with a new lease deed from the Entity Locker; clock restarts'],
-      ['u-desk', 'M11-06', 'Approve with e-signature (iPad); certificate goes to the locker'] ] },
+      ['u-desk', 'M11-03', 'Run OSSC AI again on the reply (no findings); approve with e-signature'] ] },
     { id: 'C', title: 'A joint inspection', steps: [
       ['u-case', 'M12-01', 'OSSC case manager combines the DoLOS, DoED and MoFE requests for Trishuli Hydro into one slot'],
       ['u-cons', 'INSP', 'Investor (consultant) confirms the slot from the notification'],
@@ -209,6 +209,8 @@
       e.preventDefault();
       var as = el.getAttribute('data-as');
       if (as !== 'time') choosePersona(as);
+      /* journey B is played in the Department of Industry workspace */
+      if (as === 'u-desk' && /^M11-0[1-6]$/.test(el.getAttribute('data-jump'))) O.store.update(function (s) { s.session.orgId = 'DOI'; });
       navigate(hrefFor(el.getAttribute('data-jump')));
       return;
     }
