@@ -6,7 +6,7 @@
 (function (O) {
   'use strict';
 
-  O.SEED_VERSION = 'p4-1';
+  O.SEED_VERSION = 'p5-1';
   var TODAY = '2026-11-30'; // Monday — demo start date
 
   /* Working days back from TODAY (weekends skipped), for seeding dates */
@@ -85,6 +85,11 @@
       form: { capacity: '3,000 tonnes of clinker per day', investment: 9800000000, products: 'Ordinary Portland Cement, Portland Pozzolana Cement', employmentNepali: 420, employmentForeign: 12, landArea: '42 ropani (lease)', startDate: '2027-04-01' }
     });
     var queried = app('OSSC-2026-004870', 'b-thp', 'DOI-INC', 'query', 12, { assignedTo: 'u-desk' });
+    /* §14: a query the investor has answered (back with the agency) */
+    var answered = app('OSSC-2026-004798', 'b-thp', 'NEA-TEMP', 'replied', 9, { assignedTo: 'u-desk' });
+    answered.queries.push({ id: 'q-seed-2', round: 1, text: 'Please submit the single-line diagram of the construction power connection and the load schedule.', by: 'u-desk', at: wdAgo(5) + 'T11:40', due: addWd(wdAgo(5), 7), reply: { text: 'The single-line diagram and the load schedule (250 kVA) are attached.', at: wdAgo(1) + 'T09:50', docs: [] } });
+    answered.clock.pauses.push({ from: wdAgo(5), to: wdAgo(1), reason: 'Query raised — waiting for investor' });
+    answered.timeline.push({ at: wdAgo(5) + 'T11:40', status: 'query', by: 'u-desk', note: 'Query raised' }, { at: wdAgo(1) + 'T09:50', status: 'replied', by: 'u-cons', note: 'Investor replied' });
     queried.queries.push({ id: 'q-seed-1', round: 1, text: 'Please attach the audited financial statements for FY 2081/82 and the tax clearance certificate.', by: 'u-desk', at: wdAgo(3) + 'T14:20', due: addWd(wdAgo(3), 7), reply: null });
     queried.clock.pauses.push({ from: wdAgo(3), to: null, reason: 'Query raised — waiting for investor' });
     queried.timeline.push({ at: wdAgo(3) + 'T14:20', status: 'query', by: 'u-desk', note: 'Query raised' });
@@ -146,7 +151,7 @@
 
       /* ---------- Applications ---------- */
       applications: [
-        journeyB,
+        journeyB, answered,
         app('OSSC-2026-004833', 'b-thp', 'DOI-AMEND', 'scrutiny', 7, { assignedTo: 'u-desk', docs: ['d-thp-gen'] }),
         app('OSSC-2026-004845', 'b-thp', 'DOI-RENEW', 'scrutiny', 5, { assignedTo: 'u-desk', docs: ['d-thp-gen'] }),
         app('OSSC-2026-004790', 'b-nsc', 'DOI-TTA', 'scrutiny', 13, { assignedTo: 'u-desk', priority: 'high' }),
@@ -193,9 +198,16 @@
       ],
       plans: [
         { id: 'PLAN-AVR-1', projectId: 'PRJ-AVR', businessId: 'b-avr', userId: 'u-cons', title: 'Hotel or resort — Pokhara Metropolitan City', createdAt: wdAgo(22) + 'T16:40', source: 'guided',
-          answers: O.clone(O.data.KYA_SAMPLE), approvals: O.data.KYA_RULES.filter(function (r) { return r.when(O.data.KYA_SAMPLE); }).map(function (r) { return r.svc; }) /* rules applied directly: the engine reads the store, which is being seeded */, conversation: [], locked: true }
+          answers: O.clone(O.data.KYA_SAMPLE), approvals: O.data.KYA_RULES.filter(function (r) { return r.when(O.data.KYA_SAMPLE); }).map(function (r) { return r.svc; }) /* rules applied directly: the engine reads the store, which is being seeded */, conversation: [
+            { from: 'bot', text: 'Namaste! I am OSSC AI. I will work out which approvals your project needs. Shall I ask you a few questions, or would you like to describe the project in your own words?' },
+            { from: 'user', text: 'Ask me questions' }, { from: 'bot', text: 'Who is investing — a Nepali investor, a foreign investor, or a joint venture?' }, { from: 'user', text: 'Joint venture' },
+            { from: 'bot', text: 'Which sector is the project in?' }, { from: 'user', text: 'Tourism — a hotel or resort' }, { from: 'bot', text: 'How many beds will the hotel have?' }, { from: 'user', text: '120 beds' },
+            { from: 'bot', text: 'Where will it be located?' }, { from: 'user', text: 'Pokhara Metropolitan City, Kaski, Gandaki' }, { from: 'bot', text: 'Will you own the land, lease it, or acquire it?' }, { from: 'user', text: 'Lease private land' },
+            { from: 'bot', text: 'Thank you. Your project needs **12 approvals** from **11 organisations**, in three stages. I have saved this plan to your Investor Workspace.' }
+          ], locked: true }
       ],
-      drafts: [],
+      /* §14: an application form saved as a draft (plan PLAN-AVR-1, not yet submitted) */
+      drafts: [{ id: 'CAF-004990-21', businessId: 'b-avr', services: ['NRB-FDI'], source: 'plan', planId: 'PLAN-AVR-1', data: {}, docs: {}, step: 'service', createdAt: wdAgo(2) + 'T16:05', savedAt: wdAgo(2) + 'T16:20', status: 'draft' }],
       payments: [
         { id: 'PAY-77120394', businessId: 'b-nsc', method: 'connectIPS', amount: 25500, status: 'success', at: wdAgo(10) + 'T10:12', ref: 'CIPS-551902', lines: [{ svc: 'DOI-IND', agency: 'DOI', amount: 25000 }] }
       ],
@@ -213,7 +225,21 @@
         { id: 'ic-5', appId: byS('b-dmc', 'DOLOS-WP'), from: 'DOLOS', to: 'DOIMM', question: 'Please confirm the current visa status of the foreign employee.', due: addWd(wdAgo(1), 3), at: wdAgo(1), reply: null },
         { id: 'ic-6', appId: byS('b-ktd', 'NEA-PERM'), from: 'NEA', to: 'DOED', question: 'Please share the approved capacity in the generation licence.', due: addWd(wdAgo(4), 5), at: wdAgo(4), reply: null }
       ],
-      grievances: [],
+      /* §14: grievances at different stages */
+      grievances: [
+        { id: 'GRV-2026-301', userId: 'u-cons', businessId: 'b-thp', appId: byS('b-thp', 'DOLOS-WP'), category: 'Delay in a decision', description: 'The work permit for our foreign hydro-mechanical engineer has been pending for three weeks, beyond the 10-day standard. Commissioning is waiting for him.', priority: 'High', source: 'Portal',
+          level: 1, status: 'in_review', filedAt: wdAgo(3) + 'T10:10', deadline: addWd(wdAgo(3), 5), ack: wdAgo(3) + 'T15:00', resolution: null, rating: null,
+          history: [{ at: wdAgo(3) + 'T10:10', level: 1, by: 'u-cons', text: 'Grievance filed through the portal' }, { at: wdAgo(3) + 'T15:00', level: 1, by: 'u-case', text: 'Acknowledged; DoLOS asked for a decision date' }] },
+        { id: 'GRV-2026-296', userId: 'u-cons', businessId: 'b-haf', appId: 'OSSC-2026-003980', category: 'System or portal problem', description: 'We paid the fee for the tax clearance certificate but the payment did not show for two days.', priority: 'Normal', source: 'OSSC AI chat',
+          level: 1, status: 'resolved', filedAt: wdAgo(14) + 'T09:30', deadline: addWd(wdAgo(14), 5), ack: wdAgo(14) + 'T11:00', resolution: { note: 'The bank reconciliation file had not arrived. Payment matched manually and the receipt issued; the reconciliation job now runs every hour.', by: 'u-case', at: wdAgo(11) + 'T14:20' }, rating: null,
+          history: [{ at: wdAgo(14) + 'T09:30', level: 1, by: 'u-cons', text: 'Grievance filed by the investor from the OSSC AI chat' }, { at: wdAgo(14) + 'T11:00', level: 1, by: 'u-case', text: 'Acknowledged and categorised' }, { at: wdAgo(11) + 'T14:20', level: 1, by: 'u-case', text: 'Resolved — payment matched and receipt issued' }] }
+      ],
+      /* §14: aftercare requests for the established project (Himal Agro Foods) */
+      later: { claims: [], repat: [], exit: {}, tickets: [
+        { id: 'AC-2026-0311', biz: 'b-haf', cat: 'Power, water or road access', cls: 'B', subject: 'Three-phase supply to the new cold store is delayed', detail: 'NEA demand letter paid on 2 Nov.', at: wdAgo(12), status: 'resolved', note: 'NEA crew scheduled; line energised on ' + O.fmt.date(wdAgo(3)) + '.', csat: null },
+        { id: 'AC-2026-0298', biz: 'b-haf', cat: 'Policy question', cls: 'C', subject: 'Can we hire a foreign food technologist on a business visa?', at: wdAgo(5), status: 'in progress', note: 'Checking with the Department of Immigration and DoLOS; a work permit will be needed.', csat: null },
+        { id: 'AC-2026-0327', biz: 'b-haf', cat: 'Customs clearance', cls: 'B', subject: 'Spare parts for the packaging line held at Birgunj customs', detail: 'Bill of entry BRJ-2026-88124.', at: wdAgo(1), status: 'acknowledged', note: 'Received. I have asked the Department of Customs for the reason for the hold.', csat: null }
+      ] },
       /* Journey C: three agencies ask to inspect the same construction site */
       inspections: [
         { id: 'REQ-0091', kind: 'request', businessId: 'b-thp', agency: 'DOLOS', site: 'Headworks and tunnel adit, Bidur-4, Nuwakot', purpose: 'Occupational safety and work permits', by: addWd(TODAY, 8), status: 'requested', fromApp: 'OSSC-2026-004377' },

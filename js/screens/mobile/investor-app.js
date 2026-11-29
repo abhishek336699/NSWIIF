@@ -144,6 +144,12 @@
       O.$('[data-mform]', root).addEventListener('submit', function (e) { e.preventDefault(); send(O.$('[data-min]', root).value); });
       O.on(root, 'click', '[data-mq]', function (e, el) { send(el.getAttribute('data-mq')); });
       O.on(root, 'click', '[data-mlang]', function () { O.store.update(function (s) { var ch = O.chat.get(s); ch.lang = ch.lang === 'ne' ? 'en' : 'ne'; }); O.router.refresh(); });
+      O.on(root, 'click', '[data-chat-act]', function (e, el) {
+        var v = el.getAttribute('data-chat-act');
+        if (v === 'mode:reg') { O.ui.toast('Log in on the app', 'Choose the investor profile in the Demo bar; OSSC AI then knows who you are.', 'info'); return; }
+        O.store.update(function (s) { O.chat.action(s, v); });
+        if (v.indexOf('griev:') === 0) location.href = 'index.html#/M13-01?from=chat'; else O.router.refresh();
+      });
       O.on(root, 'click', '[data-chat-handover]', function () { O.store.update(function (s) { O.chat.handover(s, O.chat.get(s)); }); O.router.refresh(); });
       O.on(root, 'click', '[data-fb]', function (e, el) { var id = el.getAttribute('data-mid'), v = el.getAttribute('data-fb'); O.store.update(function (s) { var m = O.chat.get(s).messages.find(function (x) { return x.id === id; }); if (m) m.fb = v; }); O.router.refresh(); });
     }

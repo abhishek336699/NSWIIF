@@ -540,3 +540,25 @@ mark.hl-warn { background: #fff0cc; color: #7a4800; font-weight: 700; }
 .rep-sec h4 { margin-top: 0; }
 @media (max-width: 1200px) { .off-tiles { grid-template-columns: repeat(3, 1fr); } .rep-grid { grid-template-columns: 1fr; } }
 @media (max-width: 700px) { .off-tiles { grid-template-columns: repeat(2, 1fr); } .rev-cols { grid-template-columns: 1fr; } }
+
+/* ---------- Phase 5: Aftercare (sequential layout) ---------- */
+.aft-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--sp-4); align-items: start; }
+.aft-h { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; }
+.aft-list { display: flex; flex-direction: column; gap: 8px; }
+.aft-row { border: 1px solid var(--border); border-radius: var(--r-md); background: #fff; }
+.aft-row-head { display: flex; gap: 12px; align-items: center; padding: 12px 14px; cursor: default; list-style: none; }
+.aft-req > summary { cursor: pointer; }
+.aft-req > summary::-webkit-details-marker { display: none; }
+.aft-req[open] > summary .ic:last-child { transform: rotate(180deg); }
+.aft-ic { width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; background: #eef4fc; color: #1d4f91; flex: none; }
+.aft-ic.cls-A { background: #fff4e5; color: #b26a00; }
+.aft-ic.cls-C { background: #effaf4; color: #1e7a46; }
+.aft-form { padding: 0 14px 14px 62px; }
+.aft-detail { padding: 4px 14px 14px; border-top: 1px solid var(--border); }
+.aft-gate { max-width: 860px; }
+.aft-gate-ic { width: 48px; height: 48px; border-radius: 12px; background: #f2f4f8; display: inline-flex; align-items: center; justify-content: center; color: var(--ink-3); flex: none; }
+.kpi-mini { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.kpi-mini > div { background: #f7f9fc; border-radius: 10px; padding: 8px 10px; }
+.kpi-mini b { display: block; font-size: 20px; color: var(--shade-1, #1d4f91); }
+.kpi-mini span { font-size: 12px; color: var(--ink-3); }
+@media (max-width: 1000px) { .aft-layout { grid-template-columns: 1fr; } .aft-form { padding-left: 14px; } }

@@ -61,11 +61,71 @@
   function bot(ch, text, extra) { ch.messages.push(Object.assign({ id: O.uid('m'), from: 'bot', text: text, at: O.store.now(), ai: true }, extra || {})); }
   function sys(ch, text) { ch.messages.push({ id: O.uid('m'), from: 'system', text: text, at: O.store.now() }); }
 
+  function loggedInvestor() { var st = O.store.get(), p = O.persona(); return st.session.loggedIn && p && p.role === 'investor' ? p : null; }
+  function profileLine(s, p) {
+    var apps = O.engine.appsFor(s, p), open = apps.filter(function (a) { return O.workflow.isOpen(a.status); }), act = apps.filter(function (a) { return a.status === 'query'; });
+    return L(C.get(s), 'I have loaded your profile: ' + (p.businesses || []).length + ' business' + ((p.businesses || []).length === 1 ? '' : 'es') + ', ' + open.length + ' open application' + (open.length === 1 ? '' : 's') + (act.length ? ' and ' + act.length + ' waiting for your reply' : '') + '. Ask me about any of them, or about approvals in general.',
+      'तपाईंको प्रोफाइल खुल्यो: ' + open.length + ' खुला निवेदन' + (act.length ? ', ' + act.length + ' मा तपाईंको जवाफ बाँकी' : '') + '।');
+  }
+  /* First question (spec §5.1): registered investor or guest */
   C.greet = function (ch) {
     if (ch.messages.length) return;
-    bot(ch, L(ch, 'Namaste! I am the OSSC assistant. I can explain approvals, fees and time standards, check your application status, and connect you to a person. You can write in English or Nepali.',
-      'नमस्ते! म एकल बिन्दु सेवा केन्द्रको सहायक हुँ। स्वीकृति, शुल्क र समयबारे जानकारी दिन, तपाईंको निवेदनको स्थिति हेर्न र कर्मचारीसँग जोड्न सक्छु। अंग्रेजी वा नेपालीमा लेख्न सक्नुहुन्छ।'), { ai: false, suggest: true });
+    var p = loggedInvestor();
+    if (p) { ch.mode = 'registered'; bot(ch, L(ch, 'Namaste ' + p.name.split(' ')[0] + '! I am OSSC AI, the digital assistant of the One Stop Service Centre. ', 'नमस्ते ' + p.name.split(' ')[0] + '! म OSSC AI हुँ। ') + profileLine(O.store.get(), p)); return; }
+    bot(ch, L(ch, 'Namaste! I am OSSC AI, the digital assistant of the One Stop Service Centre. I can explain approvals, fees and time standards, check your applications, help with a grievance and connect you to a person. You can write in English or Nepali.\n\nAre you a registered investor, or would you like to continue as a guest?',
+      'नमस्ते! म OSSC AI, एकल बिन्दु सेवा केन्द्रको डिजिटल सहायक हुँ। तपाईं दर्ता भएको लगानीकर्ता हो कि अतिथिका रूपमा जारी राख्न चाहनुहुन्छ?'),
+      { actions: [[L(ch, 'I am a registered investor', 'म दर्ता भएको लगानीकर्ता हुँ'), 'mode:reg'], [L(ch, 'Continue as a guest', 'अतिथिका रूपमा जारी राख्नुहोस्'), 'mode:guest']] });
   };
+  /* Buttons inside messages that are not links */
+  C.action = function (s, v) {
+    var ch = C.get(s);
+    if (v === 'mode:guest') { ch.mode = 'guest'; ch.messages.push({ id: O.uid('m'), from: 'user', text: L(ch, 'Continue as a guest', 'अतिथिका रूपमा'), at: O.store.now() }); bot(ch, L(ch, 'Fine — ask me anything about investing and approvals. I will not show personal information in guest mode. If you need your applications or want to register a grievance, choose "I am a registered investor" at any time.', 'ठीक छ — लगानी र स्वीकृतिबारे जे पनि सोध्नुहोस्।'), { ai: false }); }
+    if (v === 'handover') C.handover(s, ch);
+    if (v.indexOf('griev:') === 0) { var a = O.engine.app(s, v.slice(6)), c = a && O.clock.evaluate(a.clock); if (a) s.session.grievanceDraft = { category: 'Delay in a decision', appId: a.id, description: 'Application ' + a.id + ' (' + O.service(a.serviceId).name + ') at ' + O.agency(a.agency).short + ' has gone past its time standard: ' + c.used + ' of ' + c.standard + ' working days used.', source: 'OSSC AI chat', chatKey: C.key(), at: O.store.now() }; }
+  };
+  /* After mobile + OTP verification (done outside the chat, so the chat never sees the OTP) */
+  C.loggedIn = function (s) {
+    var p = O.persona(); if (!p) return;
+    s.chats = s.chats || {};
+    var g = s.chats.guest;
+    if (g && g.messages.length) { var mine = s.chats[p.id]; s.chats[p.id] = mine && mine.messages.length ? Object.assign(mine, { messages: mine.messages.concat(g.messages), open: true }) : g; delete s.chats.guest; }
+    var ch = C.get(s); ch.mode = 'registered'; ch.open = true;
+    sys(ch, L(ch, 'Verified with mobile number and OTP — signed in as ' + p.name + '.', p.name + ' को रूपमा प्रमाणित।'));
+    bot(ch, L(ch, 'Welcome back, ' + p.name.split(' ')[0] + '. ', 'स्वागत छ, ' + p.name.split(' ')[0] + '। ') + profileLine(s, p), { ai: false });
+    if (ch.pending) { var t = ch.pending; ch.pending = null; answer(s, ch, t); }
+  };
+
+  /* ---------- Grievance intent (spec §5.3) ---------- */
+  var GRIEV = [
+    { re: /paid.{0,40}(not|no|isn'?t|hasn'?t|never).{0,25}(updat|reflect|show|receiv|confirm)|payment.{0,30}(not|no).{0,20}(updat|reflect|show)/i, cat: 'System or portal problem', what: 'a payment that is not reflected' },
+    { re: /same (documents?|papers?).{0,20}again|(asked|asking|ask).{0,25}(again|repeatedly|every time)|(submit|upload).{0,20}again/i, cat: 'Conduct of an official', what: 'being asked for the same documents again' },
+    { re: /exceed|crossed|beyond|past|over.{0,15}(the )?(time|deadline|standard|sla)|(time|deadline|standard).{0,15}(exceeded|crossed|over|passed)/i, cat: 'Delay in a decision', what: 'an application that has gone past its time standard' },
+    { re: /(pending|waiting|stuck|nobody|no one|no response|no reply|not (been )?(picked|processed|touched)).{0,40}(weeks?|months?|ages|long time|so long)|for (weeks|months)/i, cat: 'Delay in a decision', what: 'an application that has been pending for a long time' },
+    { re: /complain|grievance|unfair|harass|bribe|rude|गुनासो|ujuri|उजुरी/i, cat: 'Conduct of an official', what: 'a complaint' }
+  ];
+  C.grievanceIntent = function (text) { return GRIEV.find(function (g) { return g.re.test(text); }) || null; };
+  function relatedApp(s, p, text) {
+    var id = (text.match(/OSSC-\d{4}-\d{6}/i) || [])[0];
+    var apps = O.engine.appsFor(s, p);
+    if (id) { var x = apps.find(function (a) { return a.id.toUpperCase() === id.toUpperCase(); }); if (x) return x; }
+    var open = apps.filter(function (a) { return O.workflow.isOpen(a.status) && a.status !== 'query'; });
+    return open.sort(function (a, b) { return O.clock.evaluate(b.clock).pct - O.clock.evaluate(a.clock).pct; })[0] || null;
+  }
+  function grievanceAnswer(s, ch, text, g) {
+    var p = loggedInvestor();
+    if (!p) {
+      ch.pending = text;
+      bot(ch, L(ch, 'I am sorry to hear about ' + g.what + '. This sounds like a grievance. To register it against your application I first need to verify you as a registered investor (mobile number and OTP). The grievance is acknowledged within 24 hours and moves up automatically if it is not solved in time.', 'माफ गर्नुहोस्। यो गुनासो जस्तो देखिन्छ। दर्ता गर्न पहिले मोबाइल र ओटीपीबाट प्रमाणित गर्नुहोस्।'),
+        { ai: false, intent: 'grievance', actions: [[L(ch, 'Verify me (mobile + OTP)', 'प्रमाणित गर्नुहोस्'), 'mode:reg'], [L(ch, 'How grievances work', 'गुनासो प्रक्रिया'), '#/M13-02']] });
+      return;
+    }
+    var a = relatedApp(s, p, text), c = a && O.clock.evaluate(a.clock);
+    s.session.grievanceDraft = { category: g.cat, appId: a ? a.id : '', description: text + (a ? '\n\n(Application ' + a.id + ' — ' + O.service(a.serviceId).name + ', ' + O.workflow.status(a.status).label.toLowerCase() + ' at ' + O.agency(a.agency).short + (c ? ', ' + c.used + ' of ' + c.standard + ' working days used' : '') + '.)' : ''), source: 'OSSC AI chat', chatKey: C.key(), at: O.store.now() };
+    bot(ch, L(ch, 'I am sorry about ' + g.what + '. ' + (a ? 'It looks related to **' + a.id + '** (' + O.service(a.serviceId).name + ', ' + O.agency(a.agency).short + ')' + (c ? ' — ' + c.used + ' of ' + c.standard + ' working days used' + (c.state === 'red' ? ', past the time standard' : '') : '') + '. ' : '') +
+      'I can register this as a grievance with the Grievance Redressal Cell. I have prepared the form with the application and your words — nothing is registered until you check it and press Submit.',
+      'माफ गर्नुहोस्। गुनासो फारम तयार छ — तपाईंले जाँचेर पेश नगरेसम्म दर्ता हुँदैन।'),
+      { ai: false, intent: 'grievance', appCard: a ? a.id : null, actions: [[L(ch, 'Register grievance', 'गुनासो दर्ता गर्नुहोस्'), '#/M13-01?from=chat'], [L(ch, 'Talk to an officer', 'कर्मचारीसँग कुरा गर्नुहोस्'), 'handover']] });
+  }
 
   /* Status of the user's applications (logged-in action, M3-04) */
   function statusAnswer(s, ch) {
@@ -89,7 +149,7 @@
         a.id + ' (' + svc.name + ') ' + ag.short + ' मा प्रक्रियामा छ। ' + c.standard + ' मध्ये ' + c.used + ' कार्यदिन प्रयोग भएको छ' + (c.due ? '; ' + O.fmt.date(c.due) + ' सम्म अपेक्षित' : '') + '।');
     }
     bot(ch, text, { ai: false, appCard: a.id, source: [L(ch, 'Your application record', 'तपाईंको निवेदन अभिलेख'), '#/M9-03/' + a.id],
-      actions: (a.status === 'query' ? [[L(ch, 'Reply to the query', 'जवाफ दिनुहोस्'), '#/M10-02/' + a.id]] : []).concat([[L(ch, 'Talk to an officer', 'कर्मचारीसँग कुरा गर्नुहोस्'), 'handover']]) });
+      actions: (a.status === 'query' ? [[L(ch, 'Reply to the query', 'जवाफ दिनुहोस्'), '#/M10-02/' + a.id]] : []).concat(c.state === 'red' ? [[L(ch, 'Register grievance', 'गुनासो दर्ता'), 'griev:' + a.id]] : []).concat([[L(ch, 'Talk to an officer', 'कर्मचारीसँग कुरा गर्नुहोस्'), 'handover']]) });
   }
 
   /* Hand-over to a person (M3-05) → helpdesk ticket with the chat history */
@@ -120,9 +180,14 @@
     ch.messages.push({ id: O.uid('m'), from: 'user', text: text, at: O.store.now() });
     var lang = C.detect(text); if (lang === 'ne') ch.lang = 'ne';
     if (ch.ticketId) { var t = s.tickets.find(function (x) { return x.id === ch.ticketId; }); if (t && t.status !== 'closed') { t.history.push({ from: 'user', text: text, at: O.store.now() }); return; } }
+    answer(s, ch, text);
+  };
+  function answer(s, ch, text) {
     var l = text.toLowerCase();
     if (/password|otp|पासवर्ड|ओटीपी|pin\b/.test(l)) { bot(ch, L(ch, 'For your safety I never ask for or accept passwords, PINs or OTPs. Please do not share them in this chat.', 'तपाईंको सुरक्षाका लागि म पासवर्ड, पिन वा ओटीपी कहिल्यै माग्दिनँ र लिँदिनँ। यहाँ नलेख्नुहोस्।'), { ai: false }); return; }
     if (/person|human|agent|officer|talk to|someone|manche|मान्छे|कर्मचारी|व्यक्ति/.test(l)) { C.handover(s, ch); return; }
+    var gi = C.grievanceIntent(text);
+    if (gi && !/^(how|what|which|when)\b|levels?|process/.test(l)) { grievanceAnswer(s, ch, text, gi); return; }
     if (/status|late|delay|stuck|where is my|my application|dhilo|ढिलो|kina|किन|स्थिति|निवेदन/.test(l)) { statusAnswer(s, ch); return; }
     var hit = KB.find(function (k) { return k.re.test(text); });
     if (hit) { bot(ch, ch.lang === 'ne' ? hit.ne : hit.en, { source: hit.source, actions: hit.actions }); return; }
@@ -147,7 +212,7 @@
     var who = m.from === 'agent' ? '<div class="c-who">' + icon('headset', 'ic-sm') + ' ' + esc(m.name || 'Helpdesk agent') + '</div>' : '';
     return '<div class="cm bot' + (m.from === 'agent' ? ' agent' : '') + '">' + who + '<div class="cb">' + esc(m.text) + card +
       (m.source ? '<div class="c-src">' + icon('book-open', 'ic-sm') + ' Source: <a href="' + m.source[1] + '">' + esc(m.source[0]) + '</a></div>' : '') +
-      ((m.actions || []).length ? '<div class="c-acts">' + m.actions.map(function (x) { return x[1] === 'handover' ? '<button class="chip chip-outline" data-chat-handover>' + esc(x[0]) + '</button>' : '<a class="chip chip-info" href="' + x[1] + '">' + esc(x[0]) + '</a>'; }).join('') + '</div>' : '') + '</div>' +
+      ((m.actions || []).length ? '<div class="c-acts">' + m.actions.map(function (x) { return x[1] === 'handover' ? '<button class="chip chip-outline" data-chat-handover>' + esc(x[0]) + '</button>' : /^(mode|griev):/.test(x[1]) ? '<button class="chip chip-outline" data-chat-act="' + esc(x[1]) + '">' + esc(x[0]) + '</button>' : '<a class="chip chip-info" href="' + x[1] + '">' + esc(x[0]) + '</a>'; }).join('') + '</div>' : '') + '</div>' +
       (m.from === 'bot' ? '<div class="c-meta">' + (m.ai ? '<span>' + icon('sparkles', 'ic-sm') + ' AI-generated answer. Check the source.</span>' : '<span></span>') +
         '<span class="c-fb"><button data-fb="up" data-mid="' + m.id + '" class="' + (m.fb === 'up' ? 'on' : '') + '" title="Helpful">' + icon('thumbs-up', 'ic-sm') + '</button><button data-fb="down" data-mid="' + m.id + '" class="' + (m.fb === 'down' ? 'on' : '') + '" title="Not helpful">' + icon('thumbs-down', 'ic-sm') + '</button></span></div>' : '') + '</div>';
   };

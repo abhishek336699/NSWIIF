@@ -1,6 +1,7 @@
 /* =====================================================================
    Round 4 — aftercare "Later" screens (SoP Annex 8 operating model)
-   M14-07 Aftercare hub and requests (ACM, lifecycle T0–T5, classes A/B/C)
+   M14-07 Aftercare (established projects only): New request / My aftercare requests,
+          case manager panel; lifecycle T0–T5, classes A/B/C
    M14-03 Incentive claims · M14-04 Expansion and changes
    M14-05 Repatriation tracker · M14-06 Exit and closure checklist
    ===================================================================== */
@@ -25,62 +26,96 @@
   function stageIdx(b) { return STAGE_OF[b.status] != null ? STAGE_OF[b.status] : 0; }
   function segment(b) { return b.investment >= 6e9 ? ['Strategic', 'Quarterly executive review'] : b.status === 'operating' ? ['Growth', 'Expansion potential in 12–24 months'] : ['Stabilise', 'Monthly check-in']; }
 
-  function seedTickets(s, b) {
-    var today = s.meta.today;
-    return [
-      { id: 'AC-2026-0311', biz: b.id, cat: 'Power, water or road access', cls: 'B', subject: 'Temporary power line to the site is delayed', at: O.clock.addWorkingDays(today, -9), status: 'resolved', note: 'NEA crew scheduled; line energised on ' + O.fmt.date(O.clock.addWorkingDays(today, -2)) + '.', csat: null },
-      { id: 'AC-2026-0298', biz: b.id, cat: 'Policy question', cls: 'C', subject: 'Can we hire a foreign chef on a project visa?', at: O.clock.addWorkingDays(today, -4), status: 'in progress', note: 'ACM checking with the Department of Immigration.', csat: null }
-    ];
-  }
-  function tickets(s, b) { var mine = L(s).tickets.filter(function (t) { return t.biz === b.id; }); return mine.concat(seedTickets(s, b).filter(function (x) { return !L(s).tickets.some(function (t) { return t.id === x.id; }); })); }
+  function tickets(s, b) { return L(s).tickets.filter(function (t) { return t.biz === b.id; }); }
 
-  /* ---------------- M14-07 Aftercare hub and request ---------------- */
+  /* Spec §8: Aftercare is available only for an ESTABLISHED project */
+  function project(s, b) { return (s.projects || []).find(function (p) { return p.businessId === b.id; }) || null; }
+  function gate(ctx) {
+    var s = ctx.state, b = O.business(), prj = project(s, b);
+    if (prj && prj.established) return null;
+    var u = ctx.persona, est = (s.projects || []).filter(function (p) { return p.established && (u.businesses || []).indexOf(p.businessId) > -1; });
+    var stage = prj ? { 'pre-registration': 'Pre-registration', 'pre-establishment': 'Pre-establishment', 'post-establishment': 'Post-establishment' }[prj.stage] || prj.stage : 'not yet started';
+    return head('Aftercare', 'Support after your project is established — operations, expansion, repatriation and exit.', [{ label: 'Dashboard', href: '#/M9-01' }, { label: 'Aftercare' }]) +
+      '<div class="card card-pad aft-gate"><div class="row gap-4" style="align-items:flex-start">' + '<span class="aft-gate-ic">' + icon('lock') + '</span><div class="grow">' +
+      '<h3 class="mt-0">Aftercare starts once your project is established</h3><p><b>' + esc(b.name) + '</b>' + (prj ? ' — ' + esc(prj.name) : '') + ' is at the <b>' + esc(stage) + '</b> stage. Aftercare covers operating projects: incentive claims, expansion, repatriation, operational issues and exit.</p>' +
+      '<p class="text-sm text-muted">Until then, your applications, approval plan and compliance calendar keep you on track.</p>' +
+      '<div class="row row-wrap gap-2"><a class="btn btn-secondary" href="#/M9-04">' + icon('route') + 'My plans</a><a class="btn btn-secondary" href="#/M9-02">' + icon('files') + 'My applications</a></div>' +
+      (est.length ? '<hr><p class="text-sm mb-2"><b>Your established project' + (est.length > 1 ? 's' : '') + ':</b></p>' + est.map(function (p) { var eb = s.businesses.find(function (x) { return x.id === p.businessId; }) || {}; return '<a class="btn btn-primary" href="#/M14-07?biz=' + p.businessId + '">' + icon('handshake') + 'Open Aftercare for ' + esc(eb.name || p.name) + '</a>'; }).join(' ') : '') +
+      '</div></div></div>';
+  }
+  O.aftercareGate = gate;
+
+  var SERVICES = [['M14-03', 'badge-percent', 'Incentive claims', 'Tax and customs concessions under the Industrial Enterprises Act'], ['M14-04', 'expand', 'Expansion and changes', 'Capacity, ownership or location changes'],
+    ['M14-05', 'banknote', 'Repatriation', 'Dividends, loan repayments and sale proceeds'], ['M15-03', 'file-up', 'Progress update', 'Monthly report on your project'], ['M14-06', 'door-open', 'Exit and closure', 'Checklist for winding up or handover']];
+  var CAT_IC = { A: 'shield-alert', B: 'wrench', C: 'lightbulb' };
+  var STEPS = ['Received', 'Acknowledged', 'In progress', 'Resolved'];
+  function stepOf(t) { return { acknowledged: 1, 'in progress': 2, resolved: 3 }[t.status] || 0; }
+
+  /* ---------------- M14-07 Aftercare (sequential; New request / My aftercare requests) ---------------- */
   O.screen({
     id: 'M14-07', route: '/M14-07', aliases: ['/aftercare'], area: 'investor', roles: INV, title: 'Aftercare', keep: true,
     render: function (ctx) {
-      var s = ctx.state, b = O.business(), si = stageIdx(b), seg = segment(b), acm = s.users.find(function (u) { return u.id === 'u-case'; });
-      var list = tickets(s, b).sort(function (x, y) { return x.at < y.at ? 1 : -1; });
-      var tiles = [['M14-03', 'badge-percent', 'Incentive claims', 'Tax and customs concessions'], ['M14-04', 'expand', 'Expansion and changes', 'Capacity, ownership, location'], ['M14-05', 'banknote', 'Repatriation', 'Dividends, loan repayments'], ['M15-03', 'file-up', 'Progress update', 'Monthly report on your project'], ['M14-06', 'door-open', 'Exit and closure', 'Step-by-step checklist'], ['M13-01', 'megaphone', 'Grievance', 'When something goes wrong']];
+      var g = gate(ctx); if (g) return g;
+      var s = ctx.state, b = O.business(), prj = project(s, b), si = stageIdx(b), seg = segment(b), acm = s.users.find(function (u) { return u.id === 'u-case'; }) || { name: 'OSSC case manager', title: '' };
+      var tab = ctx.query.tab === 'mine' ? 'mine' : 'new', list = tickets(s, b).sort(function (x, y) { return x.at < y.at ? 1 : -1; }), open = list.filter(function (t) { return t.status !== 'resolved'; }).length;
       var st = function (t) { return t.status === 'resolved' ? ui.chip('Resolved', 'ok', 'circle-check') : t.status === 'in progress' ? ui.chip('In progress', 'info', 'loader') : ui.chip('Acknowledged', 'idle', 'check'); };
-      return head('Aftercare', 'Support for ' + esc(b.name) + ' after approval — from financial close to expansion or exit (SoP Annex 8).', [{ label: 'Dashboard', href: '#/M9-01' }, { label: 'Aftercare' }]) +
-        '<div class="grid" style="grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);align-items:start"><div class="col gap-4">' +
+      var body = '';
+      if (tab === 'new') {
+        body = '<h4 class="aft-h">' + icon('life-buoy') + ' Ask your case manager for help</h4><div class="aft-list">' + CATS.map(function (c, i) {
+          var k = CLASSES[c[1]];
+          return '<div class="aft-row" data-row="' + i + '"><div class="aft-row-head"><span class="aft-ic cls-' + c[1] + '">' + icon(CAT_IC[c[1]]) + '</span><div class="grow"><b>' + esc(c[0]) + '</b><div class="text-xs text-muted">' + esc(k.label) + ' · acknowledged within ' + k.ack + ' working day' + (k.ack > 1 ? 's' : '') + ', resolved within ' + k.resolve + '</div></div>' +
+            '<button class="btn btn-secondary btn-sm" data-start="' + i + '">' + icon('play', 'ic-sm') + 'Start</button></div>' +
+            '<div class="aft-form hidden" data-form="' + i + '"><div class="field"><label>Subject <span class="req">*</span></label><input class="input" data-subj placeholder="In one line, what do you need?"></div>' +
+            '<div class="field"><label>Details</label><textarea class="textarea" rows="3" data-det placeholder="What has happened so far, who you have contacted, any reference numbers"></textarea></div>' +
+            '<div class="row gap-2"><button class="btn btn-primary" data-send="' + i + '">' + icon('send') + 'Send to my case manager</button><button class="btn btn-ghost" data-cancel="' + i + '">Cancel</button></div></div></div>';
+        }).join('') + '</div>' +
+        '<h4 class="aft-h mt-4">' + icon('layers') + ' Aftercare services</h4><div class="aft-list">' + SERVICES.map(function (x) {
+          return '<div class="aft-row"><div class="aft-row-head"><span class="aft-ic">' + icon(x[1]) + '</span><div class="grow"><b>' + x[2] + '</b><div class="text-xs text-muted">' + x[3] + '</div></div><a class="btn btn-secondary btn-sm" href="#/' + x[0] + '">' + icon('play', 'ic-sm') + 'Start</a></div></div>';
+        }).join('') + '</div>';
+      } else {
+        body = list.length ? '<div class="aft-list">' + list.map(function (t) {
+          var c = CLASSES[t.cls], k = stepOf(t);
+          return '<details class="aft-row aft-req"' + (ctx.query.open === t.id ? ' open' : '') + '><summary class="aft-row-head"><span class="aft-ic cls-' + t.cls + '">' + icon(CAT_IC[t.cls]) + '</span><div class="grow"><b>' + esc(t.subject) + '</b><div class="text-xs text-muted">' + t.id + ' · ' + esc(t.cat) + ' · raised ' + O.fmt.date(t.at) + '</div></div>' + st(t) + icon('chevron-down') + '</summary>' +
+            '<div class="aft-detail">' + ui.hstepper(STEPS.map(function (x, i) { return { label: x, state: i < k || (k === 3 && i === 3) ? 'done' : i === k ? 'current' : '' }; })) +
+            '<dl class="kv mt-4"><dt>Class</dt><dd>' + esc(c.label) + '</dd><dt>Resolve by</dt><dd>' + O.fmt.date(O.clock.addWorkingDays(t.at, c.resolve)) + '</dd>' + (t.detail ? '<dt>Your details</dt><dd>' + esc(t.detail) + '</dd>' : '') + '</dl>' +
+            (t.updates || []).concat(t.note ? [{ by: 'acm', text: t.note }] : []).map(function (u) { return '<div class="msg off"><b>' + esc(acm.name) + ' (case manager)</b><p class="mb-0">' + esc(u.text) + '</p></div>'; }).join('') +
+            (t.status === 'resolved' ? (t.csat ? '<p class="text-xs text-muted mb-0">You rated this ' + t.csat + ' / 5. Thank you.</p>' : '<div class="row gap-2 mt-2"><span class="text-sm">How satisfied are you?</span>' + [1, 2, 3, 4, 5].map(function (n) { return '<button class="btn btn-ghost btn-sm" data-csat="' + t.id + '" data-n="' + n + '">' + n + '</button>'; }).join('') + '</div>') : '') +
+            '</div></details>';
+        }).join('') + '</div>' : ui.empty({ icon: 'inbox', title: 'No aftercare requests yet', text: 'Start one from the New request tab.' });
+      }
+      return head('Aftercare', 'Support for <b>' + esc(b.name) + '</b> after establishment' + (prj && prj.establishedOn ? ' (operating since ' + O.fmt.date(prj.establishedOn) + ')' : '') + ' — SoP Annex 8.', [{ label: 'Dashboard', href: '#/M9-01' }, { label: 'Aftercare' }]) +
+        '<div class="aft-layout"><div class="aft-main col gap-4">' +
           '<div class="card card-pad"><div class="row row-between mb-2"><h4 class="mb-0">Where your project is</h4>' + ui.chip(seg[0] + ' segment', 'info', 'target') + '</div>' +
-          ui.hstepper(STAGES.map(function (x, i) { return { label: x[0] + ' ' + x[1], state: i < si ? 'done' : i === si ? 'current' : '' }; })) +
-          '<p class="text-sm text-muted mt-2 mb-0">' + icon('info', 'ic-sm') + ' ' + esc(seg[1]) + '. Your Aftercare Service Plan is updated at each stage.</p></div>' +
-          '<div class="aft-tiles">' + tiles.map(function (t) { return '<a class="card aft-tile" href="#/' + t[0] + '">' + icon(t[1]) + '<span><b>' + t[2] + '</b><span class="text-xs text-muted">' + t[3] + '</span></span></a>'; }).join('') + '</div>' +
-          '<div class="card"><div class="card-head"><h4>' + icon('life-buoy') + ' My aftercare requests</h4>' + ui.chip(list.filter(function (t) { return t.status !== 'resolved'; }).length + ' open', 'info') + '</div>' +
-          '<div class="card-body col gap-2">' + list.map(function (t) {
-            var c = CLASSES[t.cls];
-            return '<div class="ticket"><div class="row row-between"><span><b>' + esc(t.subject) + '</b><br><span class="text-xs text-muted">' + t.id + ' · ' + esc(t.cat) + ' · raised ' + O.fmt.date(t.at) + '</span></span>' + st(t) + '</div>' +
-              '<div class="row gap-2 mt-2 text-xs">' + ui.chip('Class ' + t.cls, t.cls === 'A' ? 'warn' : 'outline') + '<span class="text-muted">Acknowledge in ' + c.ack + ' day · resolve within ' + c.resolve + ' working days (by ' + O.fmt.date(O.clock.addWorkingDays(t.at, c.resolve)) + ')</span></div>' +
-              (t.note ? '<p class="text-sm mt-2 mb-0">' + icon('message-square', 'ic-sm') + ' <b>ACM:</b> ' + esc(t.note) + '</p>' : '') +
-              (t.status === 'resolved' ? (t.csat ? '<p class="text-xs text-muted mt-2 mb-0">You rated this ' + t.csat + ' / 5. Thank you.</p>' : '<div class="row gap-2 mt-2"><span class="text-sm">How satisfied are you?</span>' + [1, 2, 3, 4, 5].map(function (n) { return '<button class="btn btn-ghost btn-sm" data-csat="' + t.id + '" data-n="' + n + '">' + n + ' ★</button>'; }).join('') + '</div>') : '') + '</div>';
-          }).join('') + '</div></div></div>' +
-        '<div class="col gap-4"><div class="card card-pad"><h4>Your Aftercare Case Manager</h4><div class="row gap-4">' + ui.avatar(acm.name, acm.color) + '<div><b>' + esc(acm.name) + '</b><div class="text-sm text-muted">' + esc(acm.title) + '</div><div class="text-xs mt-1">' + icon('phone', 'ic-sm') + ' 01-XXXXXXX ext. 214 ' + ui.todoTag('contacts') + '</div></div></div>' +
-          '<p class="text-xs text-muted mt-2 mb-0">One contact from PDA/PIA to handover. Escalation: ACM → OSSC Head → ICC chaired by the CEO.</p></div>' +
-          '<div class="card card-pad"><h4>' + icon('plus') + ' New request</h4><div class="field"><label>What do you need help with?</label><select class="select" data-cat>' + CATS.map(function (c) { return '<option value="' + c[1] + '">' + c[0] + '</option>'; }).join('') + '</select><span class="help" data-clsinfo></span></div>' +
-          '<div class="field"><label>Subject</label><input class="input" data-subj value="Forest clearance for the access road is pending at the Division Forest Office"></div>' +
-          '<div class="field"><label>Details</label><textarea class="textarea" rows="3" data-det>Application submitted 6 weeks ago; no response yet. Construction of the road cannot start.</textarea></div>' +
-          '<button class="btn btn-primary btn-block" data-send>' + icon('send') + 'Send to my case manager</button></div></div></div>';
+            ui.hstepper(STAGES.map(function (x, i) { return { label: x[0] + ' ' + x[1], state: i < si ? 'done' : i === si ? 'current' : '' }; })) +
+            '<p class="text-sm text-muted mt-2 mb-0">' + icon('info', 'ic-sm') + ' ' + esc(seg[1]) + '. Your Aftercare Service Plan is updated at each stage.</p></div>' +
+          '<div class="card"><div class="tabs">' + [['new', 'New request'], ['mine', 'My aftercare requests (' + list.length + ')']].map(function (t) { return '<a href="#/M14-07?tab=' + t[0] + '" class="' + (tab === t[0] ? 'active' : '') + '">' + t[1] + '</a>'; }).join('') + '</div><div class="card-body">' + body + '</div></div></div>' +
+        '<aside class="aft-side col gap-4"><div class="card card-pad"><h4>Your Aftercare Case Manager</h4><div class="row gap-4">' + ui.avatar(acm.name, acm.color) + '<div><b>' + esc(acm.name) + '</b><div class="text-sm text-muted">OSSC case manager · OIBN</div><div class="text-xs mt-1">' + icon('phone', 'ic-sm') + ' 01-XXXXXXX ext. 214 ' + ui.todoTag('contacts') + '</div></div></div>' +
+          '<div class="kpi-mini mt-4"><div><b>' + open + '</b><span>open requests</span></div><div><b>' + (list.length - open) + '</b><span>resolved</span></div></div>' +
+          '<p class="text-xs text-muted mt-2 mb-0">One contact from PDA/PIA to handover. Escalation: case manager → OSSC Head → ICC chaired by the CEO.</p>' +
+          '<a class="btn btn-secondary btn-block mt-4" href="#/M13-01">' + icon('megaphone') + 'Not resolved? Raise a grievance</a></div></aside></div>';
     },
     mount: function (ctx, root) {
-      function info() { var sel = O.$('[data-cat]', root), c = CLASSES[sel.value]; O.$('[data-clsinfo]', root).textContent = c.label + ': acknowledged within ' + c.ack + ' working day' + (c.ack > 1 ? 's' : '') + ', resolved within ' + c.resolve + ' working days.'; }
-      info(); O.on(root, 'change', '[data-cat]', info);
-      O.on(root, 'click', '[data-send]', function () {
-        var sel = O.$('[data-cat]', root), cls = sel.value, cat = sel.options[sel.selectedIndex].text, subj = O.$('[data-subj]', root).value.trim() || cat;
-        O.simulate({ system: 'agency', title: 'Aftercare request', subtitle: 'OSSC aftercare module', steps: ['Creating ticket…', 'Assigning to your case manager…'], result: 'Request acknowledged' }).then(function () {
-          var id = 'AC-2026-0' + (330 + Math.floor(Math.random() * 600));
+      if (ctx.query.biz && (ctx.persona.businesses || []).indexOf(ctx.query.biz) > -1 && O.store.get().session.businessId !== ctx.query.biz) { O.store.update(function (s) { s.session.businessId = ctx.query.biz; }); O.go('/M14-07'); return; }
+      if (gate(ctx)) return;
+      O.on(root, 'click', '[data-start]', function (e, el) { var i = el.getAttribute('data-start'); O.$$('[data-form]', root).forEach(function (f) { f.classList.toggle('hidden', f.getAttribute('data-form') !== i || !f.classList.contains('hidden')); }); var inp = O.$('[data-form="' + i + '"] [data-subj]', root); if (inp) inp.focus(); });
+      O.on(root, 'click', '[data-cancel]', function (e, el) { O.$('[data-form="' + el.getAttribute('data-cancel') + '"]', root).classList.add('hidden'); });
+      O.on(root, 'click', '[data-send]', function (e, el) {
+        var i = +el.getAttribute('data-send'), f = O.$('[data-form="' + i + '"]', root), c = CATS[i], subj = O.$('[data-subj]', f).value.trim(), det = O.$('[data-det]', f).value.trim();
+        if (subj.length < 5) { ui.toast('Add a subject', 'Say in one line what you need.', 'warn'); return; }
+        O.simulate({ system: 'agency', title: 'Aftercare request', subtitle: 'OSSC aftercare module', steps: ['Creating the request…', 'Assigning to your case manager…'], result: 'Request acknowledged' }).then(function () {
+          var id;
           O.store.update(function (s) {
-            var b = O.business();
-            L(s).tickets.unshift({ id: id, biz: b.id, cat: cat, cls: cls, subject: subj, detail: O.$('[data-det]', root).value, at: s.meta.today, status: 'acknowledged', note: 'Received. I will contact the agency and update you within ' + CLASSES[cls].ack + ' working day.' });
-            O.notify.add(s, { to: 'u-case', type: 'info', title: 'New aftercare request (Class ' + cls + ')', body: b.name + ': ' + subj, link: '#/M14-07' });
+            var b = O.business(); id = 'AC-2026-0' + (340 + L(s).tickets.length);
+            L(s).tickets.unshift({ id: id, biz: b.id, cat: c[0], cls: c[1], subject: subj, detail: det, at: s.meta.today, status: 'acknowledged', note: 'Received. I will contact the agency and update you within ' + CLASSES[c[1]].ack + ' working day.' });
+            O.notify.add(s, { to: 'u-case', type: 'info', title: 'New aftercare request (Class ' + c[1] + ')', body: b.name + ': ' + subj, link: '#/M14-07' });
+            O.notify.add(s, { to: ctx.persona.id, type: 'info', title: 'Aftercare request ' + id, body: 'Acknowledged by your case manager — Class ' + c[1] + ', resolve within ' + CLASSES[c[1]].resolve + ' working days.', link: '#/M14-07?tab=mine&open=' + id });
           }, { action: 'Aftercare request raised', target: id });
-          ui.toast('Request ' + id + ' sent', 'Your case manager has been notified.', 'ok'); O.router.refresh();
+          ui.toast('Request ' + id + ' sent', 'Your case manager has been notified.', 'ok'); O.go('/M14-07?tab=mine&open=' + id);
         });
       });
       O.on(root, 'click', '[data-csat]', function (e, el) {
         var id = el.getAttribute('data-csat'), n = +el.getAttribute('data-n');
-        O.store.update(function (s) { var b = O.business(), l = L(s).tickets, t = l.find(function (x) { return x.id === id; }); if (!t) { t = O.clone(seedTickets(s, b).find(function (x) { return x.id === id; })); l.push(t); } t.csat = n; }, { action: 'Aftercare CSAT given', target: id });
+        O.store.update(function (s) { var t = L(s).tickets.find(function (x) { return x.id === id; }); if (t) t.csat = n; }, { action: 'Aftercare CSAT given', target: id });
         ui.toast('Thank you for rating', 'Ratings feed the OSSC satisfaction (CSAT) report.', 'ok'); O.router.refresh();
       });
     }
@@ -98,6 +133,7 @@
   O.screen({
     id: 'M14-03', route: '/M14-03', area: 'investor', roles: INV, title: 'Incentive claims', keep: true,
     render: function (ctx) {
+      var gt = gate(ctx); if (gt) return gt;
       var s = ctx.state, b = O.business(), q = ctx.query.inc || (b.sector === 'tourism' ? 'inc-tour' : b.sector === 'energy' ? 'inc-energy' : 'inc-cust'), sel = INCENTIVES.find(function (i) { return i.id === q; }) || INCENTIVES[1];
       var claims = L(s).claims.filter(function (c) { return c.biz === b.id; }).concat(claimSeed(b));
       var stChip = function (c) { return c.status === 'approved' ? ui.chip('Approved', 'ok', 'circle-check') : ui.chip('Under review · ' + O.agency(INCENTIVES.find(function (i) { return i.id === c.inc; }).agency).short, 'warn', 'clock'); };
@@ -112,6 +148,7 @@
           { key: 'a', label: 'Amount (NPR)', num: true, render: function (c) { return O.fmt.num(c.amount); } }, { key: 'd', label: 'Submitted', render: function (c) { return O.fmt.date(c.at); } }, { key: 's', label: 'Status', render: stChip }], claims, { empty: 'No claims yet.' }) + '</div>';
     },
     mount: function (ctx, root) {
+      if (gate(ctx)) return;
       O.on(root, 'click', '[data-claim]', function (e, el) {
         var inc = el.getAttribute('data-claim'), amt = +O.$('[data-amt]', root).value || 0, per = O.$('[data-per]', root).value, agency = INCENTIVES.find(function (i) { return i.id === inc; }).agency;
         O.simulate({ system: 'otp', title: 'Sign and send claim', subtitle: 'To ' + O.agency(agency).name, steps: ['OTP confirmed — claim signed', 'Sending claim to ' + O.agency(agency).short + '…'], result: 'Claim submitted' }).then(function () {
@@ -135,6 +172,7 @@
   O.screen({
     id: 'M14-04', route: '/M14-04', area: 'investor', roles: INV, title: 'Expansion and changes',
     render: function (ctx) {
+      var gt = gate(ctx); if (gt) return gt;
       var b = O.business(), sel = CHANGES.find(function (c) { return c.id === ctx.query.c; }) || CHANGES[0];
       var svcs = sel.svcs.map(O.service), days = svcs.reduce(function (m, x) { return Math.max(m, x.days || 0); }, 0);
       return head('Expansion and changes', 'Tell us what is changing at ' + esc(b.name) + ' and we list the approvals — using your existing profile, so you only fill in what is new.', [CRUMB, { label: 'Expansion and changes' }]) +
@@ -167,6 +205,7 @@
   O.screen({
     id: 'M14-05', route: '/M14-05', area: 'investor', roles: INV, title: 'Repatriation tracker', keep: true,
     render: function (ctx) {
+      var gt = gate(ctx); if (gt) return gt;
       var s = ctx.state, b = O.business();
       var list = L(s).repat.filter(function (r) { return r.biz === b.id; }).concat(repatSeed(b));
       var crumbs = [CRUMB, { label: 'Repatriation' }];
@@ -183,6 +222,7 @@
         }).join('') + form + '</div>';
     },
     mount: function (ctx, root) {
+      if (gate(ctx)) return;
       function docs() { var el = O.$('[data-rdocs]', root), k = O.$('[data-rk]', root); if (el && k) el.innerHTML = icon('info', 'ic-sm') + ' <b>Documents for ' + esc(k.value.toLowerCase()) + ':</b> ' + REPAT_DOCS[k.value].map(esc).join(' · ') + ' ' + ui.sourceTag('Entity Locker'); }
       docs(); O.on(root, 'change', '[data-rk]', docs);
       O.on(root, 'click', '[data-rp]', function () {
@@ -213,6 +253,7 @@
   O.screen({
     id: 'M14-06', route: '/M14-06', area: 'investor', roles: INV, title: 'Exit and closure checklist', keep: true,
     render: function (ctx) {
+      var gt = gate(ctx); if (gt) return gt;
       var s = ctx.state, b = O.business(), done = L(s).exit[b.id] || [], pct = Math.round(done.length / EXIT.length * 100);
       return head('Exit and closure checklist', 'Everything ' + esc(b.name) + ' must do to close down or sell out, in order. The OSSC sends each step to the agency for you.', [CRUMB, { label: 'Exit and closure' }]) +
         ui.alert('warn', 'Planning only', 'This checklist does not start any closure. Each step opens its own application when you are ready.') +
@@ -223,6 +264,7 @@
         '<div class="card card-pad text-center"><div class="ring" data-label="' + pct + '% done" style="--p:' + pct + ';--size:132px"></div><p class="text-sm mt-4">' + done.length + ' of ' + EXIT.length + ' steps ticked</p><p class="text-xs text-muted">Typical total: 4–6 months. Steps 2–5 can run in parallel. Sources: doind.gov.np, Companies Act s.158, SoP time standards.</p><a class="btn btn-secondary btn-block" href="#/M14-07">' + icon('life-buoy') + 'Ask my case manager</a></div></div>';
     },
     mount: function (ctx, root) {
+      if (gate(ctx)) return;
       O.on(root, 'change', '[data-ex]', function (e, el) {
         var i = +el.getAttribute('data-ex');
         O.store.update(function (s) { var b = O.business(), l = L(s).exit[b.id] = L(s).exit[b.id] || []; var k = l.indexOf(i); if (el.checked && k === -1) l.push(i); if (!el.checked && k > -1) l.splice(k, 1); }, { action: 'Exit checklist updated' });

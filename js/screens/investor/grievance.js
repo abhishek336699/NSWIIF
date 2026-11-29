@@ -27,26 +27,32 @@
     id: 'M13-01', route: '/M13-01', area: 'investor', roles: ['investor'], title: 'Raise a grievance', keep: true,
     render: function (ctx) {
       var s = ctx.state, apps = E().appsFor(s, ctx.persona);
+      /* Prepared by OSSC AI from the chat (spec §5.3) — registered only when the investor submits */
+      var dr = ctx.query.from === 'chat' ? s.session.grievanceDraft : null;
+      var selCat = dr ? dr.category : 'Delay in a decision', selApp = dr ? dr.appId : 'OSSC-2026-004902';
+      var desc = dr ? dr.description : 'My application to amend our industry registration (change of ownership) has been "Submitted" for a long time and nobody has picked it up. We need the amendment for a bank loan.';
       return O.shell.wsHead('Raise a grievance', 'Tell us what went wrong. You get an acknowledgement within 24 hours, and the grievance moves up automatically if it is not solved in time.', null, [{ label: 'Grievances', href: '#/M13-02' }, { label: 'New' }]) +
+        (dr ? ui.alert('info', 'Prepared by OSSC AI from your conversation', 'Check the category, application and description, then press Submit. Nothing has been registered yet.', 'sparkles') + '<div class="mt-4"></div>' : '') +
         '<div class="grid" style="grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);align-items:start"><div class="card card-pad">' +
-        '<div class="field"><label>What is it about? <span class="req">*</span></label><div class="option-grid">' + [['Delay in a decision', 'timer'], ['Conduct of an official', 'user-x'], ['System or portal problem', 'monitor-x'], ['Policy or legal issue', 'scale']].map(function (c, i) {
-          return '<button class="option' + (i === 0 ? ' selected' : '') + '" data-cat="' + c[0] + '">' + icon(c[1]) + '<span><span class="o-title">' + c[0] + '</span></span></button>';
+        '<div class="field"><label>What is it about? <span class="req">*</span></label><div class="option-grid">' + [['Delay in a decision', 'timer'], ['Conduct of an official', 'user-x'], ['System or portal problem', 'monitor-x'], ['Policy or legal issue', 'scale']].map(function (c) {
+          return '<button class="option' + (c[0] === selCat ? ' selected' : '') + '" data-cat="' + c[0] + '">' + icon(c[1]) + '<span><span class="o-title">' + c[0] + '</span></span></button>';
         }).join('') + '</div></div>' +
-        '<div class="field"><label>Related application</label><select class="select" data-app><option value="">Not about a specific application</option>' + apps.map(function (a) { return '<option value="' + a.id + '"' + (a.id === 'OSSC-2026-004902' ? ' selected' : '') + '>' + a.id + ' — ' + esc(O.service(a.serviceId).name) + ' (' + O.workflow.status(a.status).label + ')</option>'; }).join('') + '</select></div>' +
-        '<div class="field"><label>Describe the problem <span class="req">*</span></label><textarea class="textarea" data-desc rows="5">My application to amend our industry registration (change of ownership) has been "Submitted" for a long time and nobody has picked it up. We need the amendment for a bank loan.</textarea></div>' +
+        '<div class="field"><label>Related application</label><select class="select" data-app><option value="">Not about a specific application</option>' + apps.map(function (a) { return '<option value="' + a.id + '"' + (a.id === selApp ? ' selected' : '') + '>' + a.id + ' — ' + esc(O.service(a.serviceId).name) + ' (' + O.workflow.status(a.status).label + ')</option>'; }).join('') + '</select></div>' +
+        '<div class="field"><label>Describe the problem <span class="req">*</span></label><textarea class="textarea" data-desc rows="5">' + esc(desc) + '</textarea></div>' +
         '<div class="field"><label>How urgent is it for you?</label><select class="select" data-pri><option>Normal</option><option selected>High</option><option>Urgent</option></select><span class="help">Officers may change the priority; changes are recorded.</span></div>' +
         '<div class="field"><label>Attachments</label><button class="btn btn-secondary btn-sm" data-attach>' + icon('paperclip', 'ic-sm') + 'Attach from Entity Locker</button> <span class="text-sm text-muted" data-attached></span></div>' +
         '<button class="btn btn-primary btn-lg" data-submit>' + icon('send') + 'Submit grievance</button></div>' +
         '<div class="col gap-4"><div class="help-panel"><h5>' + icon('route') + ' How it goes up the line</h5>' + ladderMini() + '</div><div class="card card-pad text-sm">' + icon('info', 'ic-sm') + ' A grievance is separate from general feedback and from helpdesk questions. For quick help, ask the assistant.</div></div></div>';
     },
     mount: function (ctx, root) {
-      var cat = 'Delay in a decision';
+      var dr0 = ctx.query.from === 'chat' ? O.store.get().session.grievanceDraft : null, cat = dr0 ? dr0.category : 'Delay in a decision';
       O.on(root, 'click', '[data-cat]', function (e, el) { cat = el.getAttribute('data-cat'); O.$$('[data-cat]', root).forEach(function (b) { b.classList.toggle('selected', b === el); }); });
       O.on(root, 'click', '[data-attach]', function () { O.$('[data-attached]', root).textContent = '1 document attached (application acknowledgement)'; });
       O.on(root, 'click', '[data-submit]', function () {
         var desc = O.$('[data-desc]', root).value.trim(); if (!desc) { ui.toast('Describe the problem', '', 'warn'); return; }
         var gr;
-        O.store.update(function (s) { gr = E().raiseGrievance(s, ctx.persona, { category: cat, appId: O.$('[data-app]', root).value || null, description: desc, priority: O.$('[data-pri]', root).value }); }, { action: 'Grievance filed' });
+        O.store.update(function (s) { gr = E().raiseGrievance(s, ctx.persona, { category: cat, appId: O.$('[data-app]', root).value || null, description: desc, priority: O.$('[data-pri]', root).value, source: dr0 ? 'OSSC AI chat' : 'Portal', chatKey: dr0 ? dr0.chatKey : null });
+          if (dr0) { gr.history[0].text = 'Grievance filed by the investor from the OSSC AI chat (intent detected; investor confirmed)'; s.session.grievanceDraft = null; var ch = (s.chats || {})[dr0.chatKey]; if (ch) ch.messages.push({ id: O.uid('m'), from: 'system', text: 'Grievance ' + gr.id + ' registered. You can track it under Grievances.', at: O.store.now() }); } }, { action: 'Grievance filed' });
         ui.toast('Grievance ' + gr.id + ' received', 'Acknowledgement within 24 hours.', 'ok');
         O.go('/M13-03/' + gr.id);
       });
@@ -119,7 +125,7 @@
     id: 'M13-04', route: '/M13-04', area: 'agency', roles: ['manager'], title: 'Helpdesk console',
     render: function (ctx) {
       var s = ctx.state, f = ctx.query.f || 'open';
-      var items = s.grievances.map(function (g) { return { id: g.id, kind: 'grievance', channel: 'portal', title: g.category, who: who(s, g.userId), at: g.filedAt, open: ['resolved', 'closed'].indexOf(g.status) === -1, g: g }; })
+      var items = s.grievances.map(function (g) { return { id: g.id, kind: 'grievance', channel: g.source === 'OSSC AI chat' ? 'chat' : 'portal', title: g.category + (g.source === 'OSSC AI chat' ? ' (from OSSC AI chat)' : ''), who: who(s, g.userId), at: g.filedAt, open: ['resolved', 'closed'].indexOf(g.status) === -1, g: g }; })
         .concat((s.tickets || []).map(function (t) { return { id: t.id, kind: 'ticket', channel: t.channel, title: t.subject, who: t.name, at: t.at, open: t.status !== 'closed', t: t }; }))
         .filter(function (x) { return f === 'all' || (f === 'open' ? x.open : !x.open); }).sort(function (a, b) { return a.at < b.at ? 1 : -1; });
       var sel = ctx.query.open || (items[0] || {}).id;
@@ -128,7 +134,7 @@
       var detail = '';
       if (cur && cur.kind === 'grievance') {
         var g = cur.g, L = E().GRIEVANCE_LEVELS[g.level];
-        detail = '<div class="card-head"><div><h3>' + g.id + ' ' + lvl(g) + '</h3><span class="text-sm text-muted">' + esc(g.category) + ' · ' + esc(who(s, g.userId)) + (g.appId ? ' · <a href="#/M11-03/' + g.appId + '">' + g.appId + '</a>' : '') + '</span></div>' + gchip(g) + '</div><div class="card-body">' +
+        detail = '<div class="card-head"><div><h3>' + g.id + ' ' + lvl(g) + '</h3><span class="text-sm text-muted">' + esc(g.category) + (g.source ? ' · via ' + esc(g.source) : '') + ' · ' + esc(who(s, g.userId)) + (g.appId ? ' · <a href="#/M11-03/' + g.appId + '">' + g.appId + '</a>' : '') + '</span></div>' + gchip(g) + '</div><div class="card-body">' +
           '<div class="countdown">' + icon('hourglass') + '<div><b>' + esc(L.body) + '</b><br>Deadline ' + O.fmt.date(g.deadline) + ' · ' + timeLeft(s, g) + '</div></div>' +
           '<p class="mt-4">' + esc(g.description) + '</p><ul class="timeline">' + g.history.slice().reverse().map(function (h) { return '<li class="done"><span class="tl-dot"></span><div class="tl-title"><span class="lvl l' + h.level + '">L' + h.level + '</span> ' + esc(h.text) + '</div><div class="tl-meta">' + O.fmt.dateTime(h.at) + ' · ' + esc(who(s, h.by)) + '</div></li>'; }).join('') + '</ul>' +
           (['resolved', 'closed'].indexOf(g.status) === -1 ? '<div class="field"><label>Note / response</label><textarea class="textarea" data-note rows="3">' + (g.level >= 2 ? 'The Department of Industry has picked up the amendment application and approved it today. The amended certificate is in your Entity Locker.' : 'We have asked the Department of Industry desk for the status of the application.') + '</textarea></div>' +

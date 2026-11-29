@@ -32,7 +32,7 @@
       ['u-desk', 'M12-05', 'Both sign on the phone; sign-off is saved offline, then synced'],
       ['u-cons', 'M12-06', 'Report with corrective actions is shown to the investor within 48 hours'] ] },
     { id: 'D', title: 'A grievance goes up the line', steps: [
-      ['u-cons', 'M13-01', 'Report a delay on the industry amendment application'],
+      ['u-cons', 'M9-01', 'Ask OSSC AI: "My application has been pending for weeks" → Register grievance → check the prefilled form → Submit'],
       ['u-case', 'M13-04', 'L1 Grievance Redressal Cell acknowledges but does not resolve in time'],
       ['time', 'M13-03', 'Time & data: +5 working days — it moves to L2 automatically; investor and L2 notified'],
       ['u-case', 'M13-04', 'L2 (OSSC Management Committee) gets the case cleared and resolves'],
@@ -46,7 +46,11 @@
       ['u-cons', 'M9-01', 'Open the assistant (bottom right) and ask in Nepali: "मेरो निवेदन किन ढिलो भयो?"'],
       ['u-cons', 'M9-01', 'It shows the status and paused time clock and explains the pending query'],
       ['u-cons', 'M9-01', 'Ask "मान्छेसँग कुरा गर्न चाहन्छु" — the chat goes to a helpdesk agent with its history'],
-      ['u-case', 'M13-04', 'Agent replies from the helpdesk console; the reply appears in the investor\'s chat'] ] }
+      ['u-case', 'M13-04', 'Agent replies from the helpdesk console; the reply appears in the investor\'s chat'] ] },
+    { id: 'G', title: 'Aftercare for an established project', steps: [
+      ['u-cons', 'M14-07', 'Annapurna is not yet established: Aftercare explains why → Open Aftercare for Himal Agro Foods'],
+      ['u-cons', 'M14-07', 'New request → Start "Tax or VAT issue" → send to the case manager'],
+      ['u-cons', 'M14-07', 'My aftercare requests: progress and the case manager\'s notes; rate a resolved request'] ] }
   ];
   O.data.JOURNEYS = JOURNEYS;
 

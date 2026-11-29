@@ -75,6 +75,8 @@
         });
       },
       user: function (text) { add('user', '<div class="ai-bubble">' + md(text) + '</div>'); },
+      /* AI message drawn at once (saved conversations), with optional extra HTML and buttons */
+      bot: function (text, o) { o = o || {}; return add('bot' + (o.cls ? ' ' + o.cls : ''), avatar() + '<div class="ai-bubble">' + (o.who ? '<div class="ai-who">' + o.who + '</div>' : '') + '<div class="ai-text">' + md(text) + '</div>' + (o.html || '') + actionsHtml(o.actions) + '</div>'); },
       system: function (html) { add('sys', html); },
       chips: function (list) { chips.innerHTML = (list || []).map(function (c) { var v = typeof c === 'string' ? c : c.value, l = typeof c === 'string' ? c : c.label; return '<button class="chip chip-outline" data-ai-chip="' + esc(v) + '">' + esc(l) + '</button>'; }).join(''); },
       disableActions: function (scope) { O.$$('[data-ai-act]', scope || log).forEach(function (b) { b.disabled = true; }); },
