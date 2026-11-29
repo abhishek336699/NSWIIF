@@ -1,0 +1,111 @@
+/* =====================================================================
+   Device pages: iPhone (mobile.html) and iPad (tablet.html)
+   White page, device frame centred, app runs inside the screen.
+   Frames are drawn in CSS (generic device, no vendor artwork).
+   ===================================================================== */
+body.device-page { background: #ffffff; min-height: 100vh; overflow: hidden; }
+.device-stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+.device-scale { transform-origin: center center; }
+.device-caption { position: fixed; left: 0; right: 0; bottom: 14px; text-align: center; font-size: var(--fs-xs); color: var(--text-muted); }
+.device-caption a { color: var(--blue-700); }
+
+/* ---------- iPhone (screen 393 x 852) ---------- */
+.iphone { position: relative; width: 425px; height: 884px; border-radius: 68px; background: #1b1c1f; padding: 16px;
+  box-shadow: 0 0 0 2px #3a3b40, 0 0 0 7px #0d0e10, 0 30px 80px rgba(0,0,0,.28); }
+.iphone::before, .iphone::after { content: ""; position: absolute; width: 4px; background: #2a2b30; border-radius: 2px; } /* side buttons */
+.iphone::before { left: -9px; top: 190px; height: 64px; box-shadow: 0 84px 0 #2a2b30; }
+.iphone::after { right: -9px; top: 230px; height: 100px; }
+.iphone .screen { position: relative; width: 393px; height: 852px; border-radius: 54px; overflow: hidden; background: #f4f6fa; }
+.iphone .island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 124px; height: 36px; border-radius: 20px; background: #000; z-index: 30; }
+.iphone .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 54px; display: flex; align-items: center; justify-content: space-between; padding: 6px 30px 0 40px; font-weight: 600; font-size: 16px; z-index: 25; color: #111; pointer-events: none; }
+.iphone .statusbar.light { color: #fff; }
+.iphone .statusbar .sb-right { display: flex; gap: 6px; align-items: center; }
+.iphone .statusbar .ic { width: 17px; height: 17px; stroke-width: 2.4; }
+.iphone .home-ind { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 134px; height: 5px; border-radius: 3px; background: rgba(0,0,0,.75); z-index: 30; pointer-events: none; }
+
+/* ---------- iPad (landscape screen 1180 x 820) ---------- */
+.ipad { position: relative; width: 1228px; height: 868px; border-radius: 44px; background: #1b1c1f; padding: 24px;
+  box-shadow: 0 0 0 2px #3a3b40, 0 0 0 6px #0d0e10, 0 30px 80px rgba(0,0,0,.25); }
+.ipad.portrait { width: 868px; height: 1228px; }
+.ipad .screen { position: relative; width: 1180px; height: 820px; border-radius: 22px; overflow: hidden; background: #f4f6fa; }
+.ipad.portrait .screen { width: 820px; height: 1180px; }
+.ipad .camera { position: absolute; top: 50%; left: 10px; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: #2c2d33; box-shadow: inset 0 0 0 2px #111; }
+.ipad.portrait .camera { top: 10px; left: 50%; margin: 0 0 0 -4px; }
+.ipad .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 28px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; font-size: 13px; font-weight: 600; z-index: 25; color: #111; pointer-events: none; }
+.ipad .statusbar.light { color: #fff; }
+.ipad .statusbar .sb-right { display: flex; gap: 6px; align-items: center; }
+.ipad .statusbar .ic { width: 15px; height: 15px; stroke-width: 2.4; }
+.ipad .home-ind { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); width: 220px; height: 5px; border-radius: 3px; background: rgba(0,0,0,.7); z-index: 30; pointer-events: none; }
+
+/* ---------- Native-style app chrome inside the screen ---------- */
+.mapp { position: absolute; inset: 0; display: flex; flex-direction: column; font-size: 15px; }
+.mapp-header { padding: 58px 18px 12px; background: linear-gradient(160deg, var(--blue-800), var(--blue-600)); color: #fff; flex: none; }
+.ipad .mapp-header { padding-top: 34px; }
+.mapp-header .mh-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.mapp-header h2 { color: #fff; font-size: 24px; margin: 6px 0 0; font-weight: 700; }
+.mapp-header .mh-sub { font-size: 13px; opacity: .85; }
+.mapp-header .mh-btn { width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(255,255,255,.16); color: #fff; display: inline-flex; align-items: center; justify-content: center; }
+.mapp-nav { display: flex; align-items: center; gap: 8px; padding: 56px 12px 8px; background: rgba(255,255,255,.92); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); flex: none; }
+.ipad .mapp-nav { padding-top: 32px; }
+.mapp-nav .back { border: 0; background: none; color: var(--blue-700); display: inline-flex; align-items: center; gap: 2px; font-size: 16px; padding: 4px; }
+.mapp-nav .title { flex: 1; text-align: center; font-weight: 700; color: var(--text); font-size: 16px; }
+.mapp-body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 14px 14px 24px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.mapp-body::-webkit-scrollbar { display: none; }
+.mapp-tabbar { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); background: rgba(255,255,255,.96); backdrop-filter: blur(12px); border-top: 1px solid var(--border); padding: 6px 4px 26px; }
+.mapp-tabbar a { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10.5px; color: var(--text-muted); font-weight: 600; text-decoration: none; position: relative; }
+.mapp-tabbar a .ic { width: 24px; height: 24px; stroke-width: 1.9; }
+.mapp-tabbar a.active { color: var(--blue-700); }
+.mapp-tabbar a .badge-count { position: absolute; top: -4px; left: 50%; margin-left: 6px; height: 17px; min-width: 17px; font-size: 10px; }
+.m-card { background: #fff; border-radius: 16px; padding: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.05); margin-bottom: 12px; }
+.m-list { background: #fff; border-radius: 16px; overflow: hidden; margin-bottom: 12px; }
+.m-list a, .m-list .m-item { display: flex; align-items: center; gap: 12px; padding: 13px 14px; border-bottom: 1px solid #eef0f3; color: var(--text); text-decoration: none; }
+.m-list a:last-child, .m-list .m-item:last-child { border-bottom: 0; }
+.m-section-title { font-size: 13px; text-transform: uppercase; letter-spacing: .4px; color: var(--text-muted); margin: 14px 4px 8px; font-weight: 600; }
+.m-screen-enter { animation: mSlide .22s ease-out; }
+@keyframes mSlide { from { transform: translateX(24px); opacity: .4; } }
+.m-sheet-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.35); z-index: 40; display: flex; align-items: flex-end; animation: fadeIn .15s; }
+.m-sheet { width: 100%; background: #fff; border-radius: 18px 18px 0 0; padding: 10px 16px 34px; max-height: 85%; overflow-y: auto; animation: sheetUp .22s ease-out; }
+.m-sheet::before { content: ""; display: block; width: 40px; height: 5px; border-radius: 3px; background: #d5d9df; margin: 0 auto 12px; }
+@keyframes sheetUp { from { transform: translateY(40%); } }
+.m-offline { position: relative; z-index: 26; flex: none; background: #5f6773; color: #fff; text-align: center; font-size: 12px; padding: 4px; }
+
+/* Device toolbar (outside the device: rotate, open web) */
+.device-tools { position: fixed; top: 14px; right: 16px; display: flex; gap: 8px; z-index: 60; }
+
+/* ---------- M10-04 WhatsApp alerts (simulated, generic styling) ---------- */
+.wa-logo { display: inline-flex; width: 56px; height: 56px; border-radius: 50%; background: #e7f6ee; color: #128c4a; align-items: center; justify-content: center; }
+.wa-logo svg { width: 30px; height: 30px; }
+.wa-list { list-style: none; padding: 0; margin: 12px 0 16px; text-align: left; }
+.wa-list li { display: flex; gap: 8px; align-items: center; padding: 4px 0; } .wa-list svg { color: #128c4a; }
+.wa-promo { display: flex !important; gap: 10px; align-items: center; color: inherit; text-decoration: none; } .wa-promo > svg:first-child { color: #128c4a; }
+.wa-head { flex: none; display: flex; align-items: center; gap: 10px; padding: 56px 12px 10px; background: #0f6b45; color: #fff; }
+.wa-head b { display: flex; gap: 4px; align-items: center; } .wa-head span span { display: block; font-size: 11px; opacity: .85; }
+.wa-back { color: #fff; display: inline-flex; } .wa-av { width: 36px; height: 36px; border-radius: 50%; background: #fff; display: inline-flex; align-items: center; justify-content: center; }
+.wa-av img { width: 28px; }
+.wa-body { background: #efe9e1 !important; display: flex; flex-direction: column; gap: 8px; padding: 12px 10px 16px !important; }
+.wa-day { align-self: center; background: #fff; font-size: 11px; color: var(--ink-3); border-radius: 8px; padding: 3px 10px; box-shadow: 0 1px 1px rgba(0,0,0,.08); }
+.wa-msg { max-width: 84%; padding: 7px 10px 5px; border-radius: 10px; font-size: 13.5px; box-shadow: 0 1px 1px rgba(0,0,0,.1); display: flex; flex-direction: column; gap: 2px; }
+.wa-msg.in { align-self: flex-start; background: #fff; border-top-left-radius: 2px; }
+.wa-msg.out { align-self: flex-end; background: #d8f5c8; border-top-right-radius: 2px; }
+.wa-t { align-self: flex-end; font-size: 10.5px; color: var(--ink-3); display: inline-flex; gap: 2px; align-items: center; }
+.wa-quick { display: flex; gap: 6px; border-top: 1px solid #eee; margin-top: 4px; padding-top: 5px; }
+.wa-quick a, .wa-quick button { flex: 1; display: inline-flex; justify-content: center; gap: 4px; align-items: center; font-size: 12.5px; color: #0f6b45; font-weight: 600; background: none; border: 0; padding: 3px; text-decoration: none; }
+.wa-foot { flex: none; display: flex; gap: 6px; padding: 8px 8px 30px; background: #efe9e1; }
+.wa-foot input { flex: 1; border: 0; border-radius: 20px; padding: 0 14px; height: 38px; min-width: 0; outline: 0; }
+.wa-foot button { width: 38px; height: 38px; border-radius: 50%; border: 0; background: #0f6b45; color: #fff; display: inline-flex; align-items: center; justify-content: center; }
+
+/* ---------- iPad: OIBN senior official (M15) ---------- */
+.tp-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.tp-kpis .kpi { padding: 12px 14px; }
+.tp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ipad.portrait .tp-grid, .ipad.portrait .tp-cards { grid-template-columns: 1fr; }
+.ipad.portrait .tp-kpis { grid-template-columns: 1fr 1fr; }
+.tp-seg { display: inline-flex; background: #e8ecf2; border-radius: 9px; padding: 2px; margin-bottom: 12px; }
+.tp-seg a { padding: 6px 14px; border-radius: 7px; font-size: 13px; font-weight: 600; color: var(--ink-2); text-decoration: none; }
+.tp-seg a.on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.tp-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tp-card { display: flex !important; flex-direction: column; gap: 4px; color: inherit; text-decoration: none; border-left: 4px solid var(--border-strong); margin: 0 !important; }
+.tp-card.rag-green { border-left-color: var(--ok); } .tp-card.rag-amber { border-left-color: #f29900; } .tp-card.rag-red { border-left-color: var(--bad); }
+.tp-title { font-size: 15px; color: var(--shade-1); }
+.tp-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--idle-bg); }
+.tp-dot.rag-green { background: var(--ok); } .tp-dot.rag-amber { background: #f29900; } .tp-dot.rag-red { background: var(--bad); }

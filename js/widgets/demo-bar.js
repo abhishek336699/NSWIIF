@@ -1,0 +1,229 @@
+/* =====================================================================
+   Demo bar — presenter controls (not part of the product):
+   personas, journey guide (brief §8), time travel, screen index, reset.
+   Shared by index.html, mobile.html and tablet.html.
+   ===================================================================== */
+(function (O) {
+  'use strict';
+  var icon = O.icon, esc = O.esc;
+  var open = false, tab = 'personas';
+
+  /* Brief §8 journeys. Each step: [persona, screen id, what to do] */
+  var JOURNEYS = [
+    { id: 'A', title: 'Foreign investor plans and applies for a hotel', steps: [
+      ['guest', 'M1-01', 'Search "hotel", open the tourism sector page, click Know Your Approvals'],
+      ['guest', 'M2-02', 'Answer: foreign joint venture, 60-room hotel, Pokhara, leased land'],
+      ['guest', 'M2-04', 'See ~12 approvals in 4 stages with time and fees; save the plan'],
+      ['guest', 'M4-01', 'Sign up as a foreign national; upload passport (e-KYC)'],
+      ['u-fdi', 'M4-03', 'Choose "I am setting up a new business"; profile created'],
+      ['u-fdi', 'M7-01', 'Start applying: company registration, FDI approval and PAN bundled'],
+      ['u-fdi', 'M7-05', 'Upload documents once (Entity Locker); pay all fees in one payment'],
+      ['u-fdi', 'M9-01', 'Track each application; answer one query; certificates arrive in the locker'] ] },
+    { id: 'B', title: 'Agency officer processes an application', steps: [
+      ['u-desk', 'M11-01', 'Officer home: 3 cases due today; open the oldest'],
+      ['u-desk', 'M11-03', 'AI panel flags an expired lease deed and a capital mismatch'],
+      ['u-desk', 'M11-06', 'Send one consolidated query with a 7-day due date; the clock pauses'],
+      ['u-cons', 'M10-02', 'Investor replies with a new lease deed from the Entity Locker; clock restarts'],
+      ['u-approver', 'M11-06', 'Approve with e-signature (iPad); certificate goes to the locker'] ] },
+    { id: 'C', title: 'A joint inspection', steps: [
+      ['u-case', 'M12-01', 'OSSC case manager combines the DoLOS, DoED and MoFE requests for Trishuli Hydro into one slot'],
+      ['u-cons', 'INSP', 'Investor (consultant) confirms the slot from the notification'],
+      ['u-insp', 'M12-02', 'iPhone: go offline, open the inspection, fill checklists, take geo-tagged photos'],
+      ['u-insp', 'M12-05', 'Both sign on the phone; sign-off is saved offline, then synced'],
+      ['u-cons', 'M12-06', 'Report with corrective actions is shown to the investor within 48 hours'] ] },
+    { id: 'D', title: 'A grievance goes up the line', steps: [
+      ['u-dom', 'M13-01', 'Report a delay on the industry amendment application'],
+      ['u-griev', 'M13-04', 'L1 Grievance Redressal Cell acknowledges but does not resolve in time'],
+      ['time', 'M13-03', 'Time & data: +5 working days — it moves to L2 automatically; investor and L2 notified'],
+      ['u-griev', 'M13-04', 'L2 (OSSC Management Committee) gets the case cleared and resolves'],
+      ['u-dom', 'M13-05', 'Investor rates the resolution'] ] },
+    { id: 'E', title: 'A renewal from the compliance calendar', steps: [
+      ['u-dom', 'M10-01', 'Alert: industry registration expires in 58 days'],
+      ['u-dom', 'M14-01', 'Compliance calendar → Renew'],
+      ['u-dom', 'M14-02', 'Form prefilled from the last licence; confirm no changes; sign with OTP and pay'],
+      ['u-desk', 'M11-02', 'Desk officer approves the renewal (delegated) — the new licence replaces the old one in the locker'] ] },
+    { id: 'F', title: 'Chatbot status check and hand-over', steps: [
+      ['u-cons', 'M9-01', 'Open the assistant (bottom right) and ask in Nepali: "मेरो निवेदन किन ढिलो भयो?"'],
+      ['u-cons', 'M9-01', 'It shows the status and paused time clock and explains the pending query'],
+      ['u-cons', 'M9-01', 'Ask "मान्छेसँग कुरा गर्न चाहन्छु" — the chat goes to a helpdesk agent with its history'],
+      ['u-griev', 'M13-04', 'Agent replies from the helpdesk console; the reply appears in the investor\'s chat'] ] }
+  ];
+  O.data.JOURNEYS = JOURNEYS;
+
+  /* Where a screen opens: web page, iPhone page or iPad page */
+  function hrefFor(id) {
+    if (id === 'INSP') { var j = (O.store.get().inspections || []).find(function (x) { return x.kind === 'joint'; }); return 'index.html#/' + (j ? 'inspection/' + j.id : 'M9-01'); }
+    var s = (O.data.screens || []).find(function (x) { return x.id === id; });
+    var dev = s ? s.device : 'web';
+    if (dev === 'mobile') return 'mobile.html#/' + id;
+    if (dev === 'tablet') return 'tablet.html#/' + id;
+    return 'index.html#/' + id;
+  }
+  O.demobarHref = hrefFor;
+
+  function personaList() {
+    var s = O.store.get(), cur = s.session.personaId;
+    var devLabel = { web: 'Web', mobile: 'iPhone', tablet: 'iPad' };
+    return '<div class="dd-label">Choose who you are</div>' +
+      '<button class="persona ' + (!s.session.loggedIn ? 'active' : '') + '" data-persona="guest"><span class="avatar" style="background:#3a4560;color:#fff">' + icon('globe', 'ic-sm') + '</span><span><b>Public visitor</b><span>Not logged in — public portal</span></span><span class="dev">Web</span></button>' +
+      s.users.map(function (u) {
+        return '<button class="persona ' + (s.session.loggedIn && cur === u.id ? 'active' : '') + '" data-persona="' + u.id + '">' + O.ui.avatar(u.name, u.color) +
+          '<span><b>' + esc(u.name) + '</b><span>' + esc(u.title) + '</span></span><span class="dev">' + devLabel[u.device] + '</span></button>';
+      }).join('');
+  }
+
+  function journeyList() {
+    return '<div class="dd-label">Journeys to demonstrate (brief §8)</div>' + JOURNEYS.map(function (j) {
+      return '<details class="journey"' + (j.id === 'A' ? ' open' : '') + '><summary>' + icon('route', 'ic-sm') + 'Journey ' + j.id + ': ' + esc(j.title) + '</summary><ol>' +
+        j.steps.map(function (st) {
+          var who = st[0] === 'guest' ? 'Public visitor' : st[0] === 'time' ? 'Time travel' : (O.store.get().users.find(function (u) { return u.id === st[0]; }) || {}).name;
+          var built = O.isBuilt(st[1]);
+          return '<li><a href="#" data-jump="' + st[1] + '" data-as="' + st[0] + '">' + st[1] + '</a> · <i>' + esc(who) + '</i><br>' + esc(st[2]) + (built ? '' : ' <span class="st" style="font-size:10px;opacity:.7">(planned)</span>') + '</li>';
+        }).join('') + '</ol></details>';
+    }).join('');
+  }
+
+  function timePanel() {
+    var today = O.store.today();
+    return '<div class="dd-label">Demo date</div>' +
+      '<div class="today">' + O.fmt.date(today) + ' <span style="font-weight:400;color:#9aa6bd">(' + esc(O.fmt.bs(today)) + ' BS)</span></div>' +
+      '<p style="color:#9aa6bd;margin:6px 0 10px">Move time forward to show clocks turning amber/red, overdue replies and grievance escalation.</p>' +
+      '<div class="row gap-2 row-wrap"><button class="dd-btn" data-travel="1">' + icon('fast-forward', 'ic-sm') + '+1 working day</button>' +
+      '<button class="dd-btn" data-travel="5">' + icon('fast-forward', 'ic-sm') + '+5 working days</button>' +
+      '<button class="dd-btn" data-travel="0">' + icon('rotate-ccw', 'ic-sm') + 'Back to start date</button></div>' +
+      '<div class="dd-label" style="margin-top:18px">Agencies without a persona</div>' +
+      '<p style="color:#9aa6bd;margin:0 0 10px">Journey A: let OCR, IRD and the DoI desk act on the investor\'s applications (click again for the next step: scrutiny → query/approval → approval after reply).</p>' +
+      '<button class="dd-btn" data-process>' + icon('cog', 'ic-sm') + 'Agencies process pending work</button>' +
+      '<div class="dd-label" style="margin-top:18px">Demo data</div>' +
+      '<p style="color:#9aa6bd;margin:0 0 10px">All data is stored only in this browser. Reset returns every persona, application and document to the starting point.</p>' +
+      '<button class="dd-btn warn" data-reset>' + icon('trash-2', 'ic-sm') + 'Reset demo data</button>' +
+      '<div class="dd-label" style="margin-top:18px">Open device views</div>' +
+      '<div class="row gap-2 row-wrap"><a class="dd-btn" href="index.html#/home">' + icon('monitor', 'ic-sm') + 'Web</a><a class="dd-btn" href="mobile.html">' + icon('smartphone', 'ic-sm') + 'iPhone app</a><a class="dd-btn" href="tablet.html">' + icon('tablet', 'ic-sm') + 'iPad app</a><a class="dd-btn" href="index.html#/gallery">' + icon('component', 'ic-sm') + 'Component sheet</a></div>';
+  }
+
+  function screenPanel() {
+    var list = O.data.screens || [];
+    var built = list.filter(function (s) { return O.isBuilt(s.id); }).length;
+    return '<input class="dd-search" placeholder="Filter screens (e.g. M7, locker)…" data-screen-filter>' +
+      '<div class="dd-label">' + built + ' of ' + list.length + ' screens built</div><div data-screen-list>' +
+      list.map(function (s) {
+        var b = O.isBuilt(s.id);
+        return '<div class="scr" data-text="' + esc((s.id + ' ' + s.title + ' ' + (O.data.MODULES[s.module] || '')).toLowerCase()) + '"><a href="' + hrefFor(s.id) + '">' + s.id + '</a><span>' + esc(s.title) + (s.priority === 'Later' ? ' <i style="color:#8390a8">(Later)</i>' : '') + '</span><span class="st ' + (b ? 'built' : '') + '">' + (b ? 'built' : 'R' + s.round) + '</span></div>';
+      }).join('') + '</div>';
+  }
+
+  function drawerHtml() {
+    var body = { personas: personaList, journeys: journeyList, time: timePanel, screens: screenPanel }[tab]();
+    return '<header><div><b>Demo controls</b><span>Presenter tools — not part of the product</span></div><button class="dd-btn" data-demo-close>' + icon('x', 'ic-sm') + '</button></header>' +
+      '<div class="dd-tabs">' + [['personas', 'Personas'], ['journeys', 'Journeys'], ['time', 'Time & data'], ['screens', 'Screens']].map(function (t) {
+        return '<button data-demo-tab="' + t[0] + '" class="' + (tab === t[0] ? 'active' : '') + '">' + t[1] + '</button>';
+      }).join('') + '</div><div class="dd-body">' + body + '</div>';
+  }
+
+  function draw() {
+    var d = O.$('.demo-drawer');
+    if (!open) { if (d) d.remove(); return; }
+    if (!d) { d = document.createElement('div'); d.className = 'demo-drawer'; document.body.appendChild(d); }
+    d.innerHTML = drawerHtml();
+  }
+
+  /* Persona → where to land (respecting device) */
+  function landFor(u) {
+    if (!u) return 'index.html#/home';
+    if (u.device === 'mobile') return 'mobile.html';
+    if (u.device === 'tablet') return 'tablet.html';
+    return 'index.html' + O.shell.homeFor(u);
+  }
+  function samePage(href) {
+    var page = location.pathname.split('/').pop() || 'index.html';
+    return href.split('#')[0] === page;
+  }
+  function navigate(href) {
+    if (samePage(href)) { var h = href.split('#')[1]; if (h) O.go(h.replace(/^\//, '/')); else O.router.refresh(); }
+    else location.href = href;
+  }
+
+  function choosePersona(id) {
+    if (id === 'guest') O.store.update(function (s) { s.session.loggedIn = false; s.session.personaId = null; });
+    else O.store.update(function (s) {
+      s.session.personaId = id; s.session.loggedIn = true;
+      var u = s.users.find(function (x) { return x.id === id; });
+      if (u && u.businesses && u.businesses.length) s.session.businessId = u.businesses[0];
+    });
+  }
+
+  /* Time travel. Later rounds register checks in O.onTimeTravel (escalations etc.) */
+  O.onTimeTravel = O.onTimeTravel || [];
+  function travel(n) {
+    O.store.update(function (s) {
+      var before = s.meta.today;
+      s.meta.today = n === 0 ? O.seed().meta.today : O.clock.addWorkingDays(s.meta.today, n);
+      O.onTimeTravel.forEach(function (fn) { try { fn(s, before, s.meta.today); } catch (e) { console.error(e); } });
+    }, { action: 'Demo time moved', detail: n === 0 ? 'reset to start date' : '+' + n + ' working days' });
+    O.ui.toast('Demo date changed', 'Today is now ' + O.fmt.date(O.store.today()), 'info');
+  }
+
+  /* Default time-travel check: notify officers when clocks turn amber/red */
+  O.onTimeTravel.push(function (s, before, after) {
+    s.applications.forEach(function (a) {
+      if (!O.workflow.isOpen(a.status) || !a.clock || !a.clock.start) return;
+      var was = O.clock.evaluate(a.clock, before).state, now = O.clock.evaluate(a.clock, after).state;
+      if (was !== now && (now === 'amber' || now === 'red')) {
+        O.notify.add(s, { to: 'role:agency', type: now === 'red' ? 'sla_breach' : 'sla_risk', body: a.id + ' — ' + (O.service(a.serviceId) || {}).name, link: '#/M11-03/' + a.id, at: after + 'T09:00' });
+      }
+    });
+  });
+
+  O.demobar = {
+    ensure: function () {
+      if (!O.$('.demo-fab')) {
+        var b = document.createElement('button');
+        b.className = 'demo-fab'; b.setAttribute('data-open-demobar', '');
+        b.innerHTML = '<span class="dot"></span>Demo';
+        document.body.appendChild(b);
+      }
+      if (open) draw();
+    },
+    open: function (t) { open = true; if (t) tab = t; draw(); },
+    close: function () { open = false; draw(); }
+  };
+
+  document.addEventListener('click', function (e) {
+    var el;
+    if ((el = e.target.closest('[data-open-demobar]'))) { e.preventDefault(); open = !open || !!el.closest('.app-main, .card'); if (el.closest('.app-main, .card')) tab = 'personas'; draw(); return; }
+    if (!e.target.closest('.demo-drawer')) return;
+    if (e.target.closest('[data-demo-close]')) { O.demobar.close(); return; }
+    if ((el = e.target.closest('[data-demo-tab]'))) { tab = el.getAttribute('data-demo-tab'); draw(); return; }
+    if ((el = e.target.closest('[data-persona]'))) {
+      var id = el.getAttribute('data-persona');
+      choosePersona(id);
+      var u = O.persona();
+      O.ui.toast('Persona switched', id === 'guest' ? 'You are now a public visitor' : 'Now acting as ' + u.name, 'ok');
+      navigate(id === 'guest' ? 'index.html#/home' : landFor(u));
+      draw(); return;
+    }
+    if ((el = e.target.closest('[data-jump]'))) {
+      e.preventDefault();
+      var as = el.getAttribute('data-as');
+      if (as !== 'time') choosePersona(as);
+      navigate(hrefFor(el.getAttribute('data-jump')));
+      return;
+    }
+    if ((el = e.target.closest('[data-travel]'))) { travel(+el.getAttribute('data-travel')); draw(); return; }
+    if (e.target.closest('[data-process]')) {
+      var done = [];
+      O.store.update(function (s) { done = O.engine.autoProcess(s); }, { action: 'Simulated agency processing' });
+      O.ui.toast(done.length ? 'Agencies acted on ' + done.length + ' application(s)' : 'Nothing pending', done.join(' · '), done.length ? 'ok' : 'info');
+      return;
+    }
+    if (e.target.closest('[data-reset]')) {
+      if (confirm('Reset all demo data to the starting point?')) { O.store.reset(); O.ui.toast('Demo data reset', 'Everything is back to the starting point.', 'ok'); draw(); }
+    }
+  });
+  document.addEventListener('input', function (e) {
+    if (!e.target.matches('[data-screen-filter]')) return;
+    var q = e.target.value.toLowerCase().trim();
+    O.$$('[data-screen-list] .scr').forEach(function (r) { r.style.display = !q || r.getAttribute('data-text').indexOf(q) > -1 ? '' : 'none'; });
+  });
+  O.store.subscribe(function () { if (open) draw(); });
+})(window.OSSC);

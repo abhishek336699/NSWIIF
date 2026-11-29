@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 122">
+  <!-- Simplified flag of Nepal (two stacked pennants) -->
+  <path d="M4 4 L92 56 L34 56 L92 118 L4 118 Z" fill="#dc143c" stroke="#003893" stroke-width="6" stroke-linejoin="miter"/>
+  <!-- moon -->
+  <path d="M17 37 a14 14 0 0 0 26 0 a14 10 0 0 1 -26 0 Z" fill="#fff"/>
+  <circle cx="30" cy="41" r="5.5" fill="#fff"/>
+  <g fill="#fff" transform="translate(30 41)">
+    <path d="M0 -10 L2 -5 L7 -7 L5 -2 L10 0 L5 2 L7 7 L2 5 L0 10 L-2 5 L-7 7 L-5 2 L-10 0 L-5 -2 L-7 -7 L-2 -5 Z" transform="scale(.75)"/>
+  </g>
+  <!-- sun -->
+  <g fill="#fff" transform="translate(32 90)">
+    <circle r="8"/>
+    <path d="M0 -15 L3 -8 L10 -11 L8 -3 L15 0 L8 3 L10 11 L3 8 L0 15 L-3 8 L-10 11 L-8 3 L-15 0 L-8 -3 L-10 -11 L-3 -8 Z"/>
+  </g>
+</svg>

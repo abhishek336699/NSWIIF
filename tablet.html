@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OSSC Nepal — iPad app</title>
+  <link rel="icon" href="assets/emblem.png">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/widgets.css">
+  <link rel="stylesheet" href="css/screens.css">
+  <link rel="stylesheet" href="css/devices.css">
+</head>
+<body class="device-page" data-device="tablet">
+  <div id="app"></div>
+
+  <!-- Offline libraries (vendor/) -->
+  <script src="vendor/echarts/echarts.min.js"></script>
+  <script src="vendor/lucide/icons.js"></script>
+  <script src="vendor/geo/nepal-provinces.js"></script>
+  <script src="vendor/bsdate/nepali-date-converter.umd.js"></script>
+  <script src="vendor/qrcode/qrcode.js"></script>
+
+  <!-- Core -->
+  <script src="js/core/namespace.js"></script>
+  <script src="js/core/store.js"></script>
+  <script src="js/core/clock.js"></script>
+  <script src="js/core/workflow.js"></script>
+  <script src="js/core/notify.js"></script>
+  <script src="js/core/simulate.js"></script>
+  <script src="js/core/charts.js"></script>
+  <script src="js/core/prefs.js"></script>
+  <script src="js/core/ui.js"></script>
+  <script src="js/core/engine.js"></script>
+  <script src="js/core/engine-r2.js"></script>
+  <script src="js/core/chat.js"></script>
+
+  <!-- Reference data and seed -->
+  <script src="js/data/agencies.js"></script>
+  <script src="js/data/services.js"></script>
+  <script src="js/data/kya-rules.js"></script>
+  <script src="js/data/screens-index.js"></script>
+  <script src="js/data/stats.js"></script>
+  <script src="js/data/projects.js"></script>
+  <script src="js/data/seed.js"></script>
+  <script src="js/data/content-ne.js"></script>
+
+  <!-- Router, layouts, widgets -->
+  <script src="js/core/router.js"></script>
+  <script src="js/core/shell.js"></script>
+  <script src="js/widgets/demo-bar.js"></script>
+  <script src="js/widgets/device-frame.js"></script>
+
+  <!-- Screens -->
+  <script src="js/screens/tablet/tab-home.js"></script>
+  <script src="js/screens/tablet/tab-oversight.js"></script>
+
+  <script>OSSC.DEFAULT_ROUTE = '/app'; OSSC.router.render();</script>
+</body>
+</html>
