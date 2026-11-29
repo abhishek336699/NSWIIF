@@ -110,6 +110,7 @@
       return O.shell.wsHead('Upload a document', 'Upload once — use it in any application. Key details are read automatically.', null, [{ label: 'Entity Locker', href: '#/M6-01' }, { label: 'Upload' }]) +
         '<div class="grid" style="grid-template-columns:minmax(0,1.3fr) minmax(280px,1fr);align-items:start"><div class="card card-pad">' +
         '<div class="field"><label>Document type <span class="req">*</span></label><select class="select" data-type>' + DOC_TYPES.map(function (t) { return '<option value="' + t[0] + '"' + (ctx.query.type === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></div>' +
+        '<div class="field' + (ctx.query.type === 'other' ? '' : ' hidden') + '" data-other-wrap><label>Document name or title <span class="req">*</span></label><input class="input" data-other-name placeholder="e.g. Local government recommendation letter"><span class="help">Shown in your locker and in applications under this name.</span></div>' +
         '<label class="dropzone" data-drop><input type="file" hidden data-file accept=".pdf,image/*">' + icon('cloud-upload', 'ic-xl') + '<b>Drag and drop, or choose a file</b><span class="text-sm text-muted">PDF, JPG or PNG · up to 25 MB · scanned for viruses</span></label>' +
         '<div class="text-center mt-2"><button class="link-btn text-sm" data-sample>' + icon('wand-sparkles', 'ic-sm') + 'Use a sample file (demo)</button></div>' +
         '<div data-fields class="hidden mt-4"></div></div>' +
@@ -118,6 +119,7 @@
     mount: function (ctx, root) {
       function read(fname) {
         var type = O.$('[data-type]', root).value, label = DOC_TYPES.find(function (t) { return t[0] === type; })[1];
+        if (type === 'other') { label = O.$('[data-other-name]', root).value.trim(); if (label.length < 3) { ui.toast('Enter the document name', 'For "Other", type the name or title of the document first.', 'warn'); return; } }
         O.simulate({ system: 'agency', title: 'Secure upload', subtitle: 'Virus scan and text reading (OCR)', steps: ['Uploading and scanning for viruses…', 'Reading key fields (OCR)…'], result: 'Details read — please check' }).then(function () {
           var box = O.$('[data-fields]', root); box.classList.remove('hidden');
           box.innerHTML = '<div class="grid grid-2">' +
@@ -129,6 +131,7 @@
             '<button class="btn btn-primary" data-save>' + icon('save') + 'Save to locker</button>' + (fname ? '<span class="text-sm text-muted ml-2"> ' + esc(fname) + '</span>' : '');
         });
       }
+      O.$('[data-type]', root).addEventListener('change', function (e) { O.$('[data-other-wrap]', root).classList.toggle('hidden', e.target.value !== 'other'); });
       O.$('[data-file]', root).addEventListener('change', function (e) { read(e.target.files[0] && e.target.files[0].name); });
       O.on(root, 'click', '[data-sample]', function () { read('sample.pdf'); });
       var drop = O.$('[data-drop]', root);

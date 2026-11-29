@@ -1,7 +1,9 @@
 /* =====================================================================
-   M7 Common Application Form (CAF) + M8 Payments — journey A steps 5–6
-   M7-01 Choose services (bundle) → M7-02 wizard (M7-03 prefilled fields,
-   M7-04 service annexes, M7-05 documents, M7-06 review, M7-07 declaration)
+   M7 Common Application Form (CAF) + M8 Payments
+   M7-01 Apply for Services (linked to the KYA plan; duplicates prevented)
+   M7-02 dynamic, metadata-driven wizard (O.caf engine, js/data/service-metadata.js):
+   investor → entity → project → financial → service-specific → documents →
+   review → declaration — only the sections the selected services need
    → M8-01 fee summary → M8-02 payment method → M8-03 status → M8-04
    e-receipt → M7-08 submission confirmation.
    ===================================================================== */
@@ -10,236 +12,156 @@
   var icon = O.icon, esc = O.esc, ui = O.ui, E = function () { return O.engine; };
   var INV = ['investor'];
 
-  /* Documents each service needs in the CAF (type → shared across services) */
-  var CAF_DOCS = {
-    'OCR-REG': [['moa', 'Memorandum and Articles of Association (draft)'], ['passport', 'Passports / IDs of promoters'], ['board-resolution', 'Promoters\' consent to incorporate']],
-    'DOI-FDI': [['jv-agreement', 'Joint venture (shareholders\') agreement'], ['passport', 'Passports of foreign investors'], ['financials', 'Financial Credibility Certificate (FCC) of the foreign investor']],
-    'IRD-PAN': [['moa', 'Memorandum and Articles of Association'], ['passport', 'Passports / IDs of directors']],
-    'NRB-FDI': [['jv-agreement', 'Share purchase / JV agreement'], ['financials', 'SWIFT inflow message']],
-    'DOI-IND': [['moa', 'Memorandum and Articles of Association'], ['lease-deed', 'Land ownership or lease deed'], ['project-report', 'Detailed project report']]
-  };
-  function docsFor(svc) { return CAF_DOCS[svc] || (O.service(svc).docs || []).slice(0, 3).map(function (n) { return ['other', n]; }); }
-  var DOC_LABEL = { 'moa': 'Memorandum and Articles of Association', 'passport': 'Passport of director / promoter', 'board-resolution': 'Promoters\' consent / board resolution', 'jv-agreement': 'Joint venture (shareholders\') agreement', 'financials': 'Bank certificate of foreign investor', 'lease-deed': 'Land lease deed', 'project-report': 'Detailed project report', 'other': 'Supporting document' };
+  /* ---------- helpers ---------- */
+  function biz(s) { return O.business(); }
+  /* Existing (open or approved) application for the same project and approval — prevents duplicates (spec §7.5) */
+  function existing(s, bizId, svc) { return s.applications.filter(function (a) { return a.businessId === bizId && a.serviceId === svc && ['rejected', 'withdrawn'].indexOf(a.status) === -1; }).pop(); }
+  function stateChip(a) { return !a ? '' : a.status === 'approved' ? ui.chip('Approved', 'ok', 'circle-check') : ui.chip('Applied · ' + O.workflow.status(a.status).label, 'info', 'send'); }
 
-  /* ---------- Sections and fields ---------- */
-  var STEPS = [
-    { key: 'applicant', label: 'Applicant' }, { key: 'business', label: 'Business' }, { key: 'ownership', label: 'Ownership' }, { key: 'project', label: 'Project' },
-    { key: 'location', label: 'Location and land' }, { key: 'environment', label: 'Environment' }, { key: 'employment', label: 'Employment' }, { key: 'finance', label: 'Finance' },
-    { key: 'annexes', label: 'Service annexes' }, { key: 'documents', label: 'Documents' }, { key: 'review', label: 'Review and check' }, { key: 'declaration', label: 'Declaration and sign' }];
-
-  function prefill(s, d) {
-    var u = O.persona() || {}, b = s.businesses.find(function (x) { return x.id === d.businessId; }) || {}, p = b.profile || {};
-    var k = (s.session.kyaDraft || {}).answers || {};
-    var plan = E().planFor(s, u); if (plan) k = Object.assign({}, plan.answers, k);
-    var fdiUsd = Math.round((b.investment || 0) * (b.foreignShare || 0) / 100 / 133 / 1e5) / 10;
-    return {
-      applicantName: [u.name, 'e-KYC'], applicantRole: ['Director', 'account'], idType: [u.nationality === 'Nepali' ? 'National ID' : 'Passport', 'e-KYC'], idNumber: [u.passport || 'NIN-482-119-334', 'e-KYC'],
-      email: [u.email, 'account'], mobile: [u.mobile, 'account'],
-      nameEn: [b.name, 'business profile'], nameNe: [b.nameNe, 'business profile'], legalForm: [p.legalForm || 'Private limited company', 'business profile'],
-      companyNo: [b.companyNo || 'Will be issued by OCR', b.companyNo ? 'company register' : 'system'], pan: [b.pan || 'Will be issued by IRD', b.pan ? 'IRD' : 'system'],
-      address: [[b.location && b.location.municipality, b.location && b.location.district].filter(Boolean).join(', '), 'business profile'],
-      fdiAmount: [fdiUsd ? String(fdiUsd) : '', 'Know Your Approvals'], fdiCurrency: ['USD million', null],
-      sector: [((O.data.SECTORS.find(function (x) { return x.id === (k.sector || b.sector); })) || {}).label, 'Know Your Approvals'], activity: [k.activity || b.activity, 'Know Your Approvals'],
-      products: [p.products, 'business profile'], capacity: [k.capacity ? k.capacity + ' ' + (k.capacityUnit || '') : p.capacity, 'Know Your Approvals'],
-      investment: [O.fmt.npr(k.investment || b.investment), 'Know Your Approvals'], startDate: ['2027-04-01', null], phases: ['Single phase', null],
-      province: [k.province || (b.location || {}).province, 'Know Your Approvals'], district: [k.district || (b.location || {}).district, 'Know Your Approvals'], municipality: [k.municipality || (b.location || {}).municipality, 'Know Your Approvals'],
-      ward: [String((b.location || {}).ward || ''), 'business profile'], parcels: ['', null], landType: [{ own: 'Owned', lease_private: 'Lease (private land)', lease_govt: 'Lease (government land)', acquire: 'Acquisition' }[k.land] || '', 'Know Your Approvals'], landArea: ['', null],
-      forest: [(k.env || []).indexOf('forest') > -1 ? 'Yes' : 'No', 'Know Your Approvals'], river: [(k.env || []).indexOf('river') > -1 ? 'Within 100 m' : 'More than 100 m', 'Know Your Approvals'],
-      study: [(k.sector === 'tourism' && k.capacity >= 50) ? 'Initial Environmental Examination (IEE)' : 'Brief Environmental Study (BES)', 'Know Your Approvals'],
-      jobsNepali: [String(p.employees ? p.employees.nepali : (k.staff || 0) - (k.foreignStaff || 0)), 'Know Your Approvals'], jobsForeign: [String(p.employees ? p.employees.foreign : k.foreignStaff || 0), 'Know Your Approvals'],
-      equityPct: ['35', null], loanPct: ['65', null], foreignLoan: [(k.fx || []).indexOf('loan') > -1 ? 'Yes' : 'No', 'Know Your Approvals'], fxNeeds: [(k.fx || []).indexOf('repat') > -1 ? 'Repatriation of dividends' : 'None', 'Know Your Approvals'],
-      nameOpt1: [b.name, 'business profile'], nameOpt2: [(b.name || '').replace('Resorts', 'Resort & Spa'), null], objectives: ['To establish and operate a hotel, resort and related tourism services', null],
-      authCap: [p.authorisedCapital ? O.fmt.npr(p.authorisedCapital) : '', 'business profile'], issuedCap: [p.authorisedCapital ? O.fmt.npr(p.authorisedCapital * 0.8) : '', null],
-      fdiInvestor: [p.shareholders && p.shareholders[0] ? p.shareholders[0].name + ' (' + p.shareholders[0].nationality + ')' : '', 'business profile'], fdiMode: ['Cash through banking channel', null],
-      turnover: ['NPR 1.2 billion (year 3)', null], vat: ['Yes — VAT registration needed', 'Know Your Approvals']
-    };
-  }
-
-  var FIELDS = {
-    applicant: [['applicantName', 'Full name', 1], ['applicantRole', 'Role in the business', 1], ['idType', 'ID type', 1, 'lock'], ['idNumber', 'ID number', 1, 'lock'], ['email', 'Email', 1], ['mobile', 'Mobile', 1]],
-    business: [['nameEn', 'Business name (English)', 1], ['nameNe', 'Business name (Nepali)', 1], ['legalForm', 'Legal form', 1], ['companyNo', 'Company registration number', 0, 'lock'], ['pan', 'PAN', 0, 'lock'], ['address', 'Registered address', 1]],
-    project: [['sector', 'Sector', 1], ['activity', 'Activity', 1], ['products', 'Products or services', 1], ['capacity', 'Capacity', 1], ['investment', 'Total investment', 1], ['startDate', 'Planned start of construction', 1, 'date'], ['phases', 'Phases', 0]],
-    location: [['province', 'Province', 1], ['district', 'District', 1], ['municipality', 'Municipality', 1], ['ward', 'Ward', 1], ['landType', 'Land: own or lease', 1], ['parcels', 'Land parcel (kitta) numbers', 1], ['landArea', 'Area (ropani)', 1]],
-    environment: [['forest', 'Uses forest land?', 1], ['river', 'Distance to river or protected area', 1], ['study', 'Environmental study needed', 1, 'lock']],
-    employment: [['jobsNepali', 'Jobs planned — Nepali', 1], ['jobsForeign', 'Jobs planned — foreign', 1]],
-    finance: [['equityPct', 'Equity share of financing (%)', 1], ['loanPct', 'Loan share of financing (%)', 1], ['foreignLoan', 'Foreign loan?', 1], ['fxNeeds', 'Foreign exchange needs', 0]]
-  };
-  var ANNEX = {
-    'OCR-REG': { title: 'Company registration annex (OCR)', fields: [['nameOpt1', 'Proposed name — option 1', 1], ['nameOpt2', 'Proposed name — option 2', 0], ['objectives', 'Main objectives', 1], ['authCap', 'Authorised capital', 1], ['issuedCap', 'Issued capital', 1]] },
-    'DOI-FDI': { title: 'Foreign investment annex (DoI, FITTA)', fields: [['fdiInvestor', 'Foreign investor', 1], ['fdiAmount', 'Foreign investment amount (USD million)', 1], ['fdiMode', 'Mode of investment', 1]] },
-    'IRD-PAN': { title: 'PAN / VAT annex (IRD)', fields: [['turnover', 'Estimated annual turnover', 1], ['vat', 'VAT registration', 1]] }
-  };
-
-  function val(d, pf, key) { return d.data[key] != null ? d.data[key] : (pf[key] ? pf[key][0] : ''); }
-  function field(d, pf, f) {
-    var key = f[0], v = val(d, pf, key), src = pf[key] && pf[key][1] && d.data[key] == null ? pf[key][1] : null, lock = f[3] === 'lock';
-    return '<div class="field"><label>' + esc(f[1]) + (f[2] ? ' <span class="req">*</span>' : '') + (src ? ' ' + ui.sourceTag(src) : '') + '</label>' +
-      '<input class="input' + (lock ? ' locked' : '') + (f[2] && !v ? ' invalid' : '') + '" data-k="' + key + '" value="' + esc(v) + '"' + (lock ? ' readonly' : '') + (f[3] === 'date' ? ' type="date"' : '') + '>' +
-      (lock ? '<span class="help">' + icon('lock', 'ic-sm') + ' From an agency system — cannot be edited here</span>' : f[2] && !v ? '<span class="err">' + icon('circle-alert', 'ic-sm') + ' Required</span>' : '') + '</div>';
-  }
-
-  /* Missing items for review */
-  function problems(s, d) {
-    var pf = prefill(s, d), out = [];
-    Object.keys(FIELDS).forEach(function (st) { FIELDS[st].forEach(function (f) { if (f[2] && !val(d, pf, f[0])) out.push({ step: st, text: f[1] + ' is empty' }); }); });
-    d.services.forEach(function (svc) { if (ANNEX[svc]) ANNEX[svc].fields.forEach(function (f) { if (f[2] && !val(d, pf, f[0])) out.push({ step: 'annexes', text: ANNEX[svc].title + ': ' + f[1] + ' is empty' }); }); });
-    neededTypes(d).forEach(function (t) { if (!d.docs['type:' + t]) out.push({ step: 'documents', text: DOC_LABEL[t] + ' not attached' }); });
-    return out;
-  }
-  function neededTypes(d) {
-    var types = [];
-    d.services.forEach(function (svc) { docsFor(svc).forEach(function (x) { if (types.indexOf(x[0]) === -1) types.push(x[0]); }); });
-    return types;
-  }
-
-  /* ---------------- M7-01 Choose services ---------------- */
+  /* ---------------- M7-01 Apply for Services (linked to KYA) ---------------- */
   O.screen({
-    id: 'M7-01', route: '/M7-01', area: 'investor', roles: INV, title: 'Apply — choose services', keep: true,
+    id: 'M7-01', route: '/M7-01', area: 'investor', roles: INV, title: 'Apply for services', keep: true,
     render: function (ctx) {
-      var s = ctx.state, u = ctx.persona, b = O.business();
-      var plan = E().planFor(s, u);
-      var sel = (ctx.query.services || ctx.query.add || '').split(',').filter(Boolean);
-      if (!sel.length && plan) sel = plan.items.filter(function (i) { return E().planItemStatus(s, plan, i).state === 'ready'; }).slice(0, 3).map(function (i) { return i.svc; });
-      var f = E().fees(sel);
-      var approved = function (id) { return s.applications.some(function (a) { return a.businessId === b.id && a.serviceId === id && a.status === 'approved'; }); };
-      var blocked = sel.filter(function (id) { return (O.data.KYA_DEPENDS[id] || []).some(function (dep) { return sel.indexOf(dep) === -1 && !approved(dep); }); });
-      var agencies = sel.map(function (id) { return O.service(id).agency; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
-      var maxDays = sel.reduce(function (m, id) { return Math.max(m, O.service(id).standard); }, 0);
-      var addable = (plan ? plan.items.map(function (i) { return i.svc; }) : O.data.services.map(function (x) { return x.id; })).filter(function (id) { return sel.indexOf(id) === -1; });
-      var kycWarn = u.kyc !== 'verified' ? ui.alert('warn', 'Identity verification pending', 'You can prepare and save this application, but you can submit only after your identity is verified. <a href="#/M4-02">Verify now</a>') : '';
-      return O.shell.wsHead('Apply for services', 'One form for one or many services. You fill it once; each agency receives only what it needs.', null, [{ label: 'Dashboard', href: '#/M9-01' }, { label: 'Apply' }]) + kycWarn +
-        '<div class="grid mt-4" style="grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);align-items:start"><div class="card"><div class="card-head"><h3>Services in this application</h3>' + (ctx.query.plan ? ui.sourceTag('your KYA plan') : '') + '</div><div class="card-body col gap-2">' +
-        (sel.length ? sel.map(function (id) {
-          var svc = O.service(id), ag = O.agency(svc.agency), bl = blocked.indexOf(id) > -1;
-          return '<div class="bundle-row' + (bl ? ' blocked' : '') + '"><span class="t-icon" style="width:38px;height:38px">' + icon('file-check') + '</span><div class="grow"><b>' + esc(svc.name) + '</b><div class="text-sm text-2">' + esc(ag.name) + ' · ' + esc(svc.slaText) + '</div>' +
-            (bl ? '<div class="text-xs" style="color:var(--warn)">' + icon('lock', 'ic-sm') + ' Opens after ' + (O.data.KYA_DEPENDS[id] || []).map(function (x) { return O.service(x).name; }).join(', ') + ' is approved</div>' : '') + '</div>' +
-            '<span class="text-sm nowrap">' + (svc.fee == null ? 'Fee TBC' : 'NPR ' + O.fmt.num(E().feeNpr(svc))) + '</span><button class="btn-icon" data-remove="' + id + '" title="Remove">' + icon('x') + '</button></div>';
-        }).join('') : ui.empty({ icon: 'list-plus', title: 'No services chosen', text: 'Add services from your plan or the catalogue.' })) +
-        '<div class="row gap-2 mt-2"><select class="select" data-add style="max-width:420px"><option value="">+ Add a service…</option>' + addable.map(function (id) { var x = O.service(id); return '<option value="' + id + '">' + esc(x.name + ' (' + O.agency(x.agency).short + ')') + '</option>'; }).join('') + '</select>' +
-        '<a class="btn btn-ghost" href="#/M1-03">Browse catalogue</a></div></div></div>' +
-        '<div class="card card-pad bundle-sum"><h4>' + icon('package') + ' Bundle summary</h4><dl class="kv"><dt>Services</dt><dd>' + sel.length + '</dd><dt>Agencies receiving</dt><dd>' + agencies.map(function (a) { return O.agency(a).short; }).join(', ') + '</dd>' +
-          '<dt>Longest time standard</dt><dd>' + maxDays + ' working days (agencies work in parallel)</dd><dt>Combined fees</dt><dd><b>NPR ' + O.fmt.num(f.total) + '</b></dd></dl>' +
-          '<button class="btn btn-primary btn-block btn-lg mt-4" data-start' + (sel.length && !blocked.length ? '' : ' disabled') + '>' + icon('square-pen') + 'Fill in the form</button>' +
-          (blocked.length ? '<p class="text-xs mt-2" style="color:var(--warn)">Remove the locked services, or add the services they depend on.</p>' : '') +
-          '<p class="text-xs text-muted mt-2 mb-0">' + icon('info', 'ic-sm') + ' You will see each agency\'s part before you submit.</p></div></div>';
+      var s = ctx.state, u = ctx.persona, qp = ctx.query.plan && E().plan(s, ctx.query.plan);
+      var b = qp ? s.businesses.find(function (x) { return x.id === qp.businessId; }) : biz(s);
+      if (!b) return O.shell.wsHead('Apply for services') + ui.empty({ icon: 'building-2', title: 'No project yet', action: '<a class="btn btn-primary" href="#/M2-01?new=1">' + icon('sparkles') + 'Make a plan</a>' });
+      var plan = ctx.query.plan ? E().plan(s, ctx.query.plan) : E().plansFor(s, u).filter(function (p) { return p.businessId === b.id; }).pop();
+      var pre = (ctx.query.services || ctx.query.add || '').split(',').filter(Boolean);
+      var row = function (svc, extra) {
+        var x = O.service(svc), ex = existing(s, b.id, svc), deps = (O.data.KYA_DEPENDS[svc] || []).filter(function (dep) { var a = existing(s, b.id, dep); return !(a && a.status === 'approved'); });
+        return '<label class="svc-pick' + (ex ? ' taken' : '') + '"><input type="checkbox" data-pick="' + svc + '"' + (ex ? ' disabled' : pre.indexOf(svc) > -1 ? ' checked' : '') + '><span class="grow"><b>' + esc(x.name) + '</b><span class="text-xs text-muted"> · ' + esc(O.agency(x.agency).name) + ' · ' + esc(x.slaText) + (x.fee ? ' · NPR ' + O.fmt.num(E().feeNpr(x)) : '') + '</span>' +
+          (extra ? '<div class="text-xs text-muted">' + esc(extra) + '</div>' : '') + (!ex && deps.length ? '<div class="text-xs dep-note">' + icon('git-branch', 'ic-sm') + ' Usually after: ' + deps.map(function (dd) { return O.service(dd).name; }).join(', ') + '</div>' : '') + '</span>' + stateChip(ex) +
+          (ex ? '<a class="text-xs" href="#/M9-03/' + ex.id + '">' + ex.id + '</a>' : '') + '</label>';
+      };
+      var rec = plan ? E().ROADMAP.map(function (rm) {
+        var items = plan.items.filter(function (i) { return i.road === rm.key; }); if (!items.length) return '';
+        return '<div class="pick-group"><h5>' + esc(rm.label) + ' <span class="text-xs text-muted">' + esc(rm.sub) + '</span></h5>' + items.map(function (i) { return row(i.svc, i.why); }).join('') + '</div>';
+      }).join('') : '';
+      var inPlan = plan ? plan.items.map(function (i) { return i.svc; }) : [];
+      var others = O.data.services.filter(function (x) { return inPlan.indexOf(x.id) === -1; });
+      var switcher = (u.businesses || []).length > 1 ? '<label class="row gap-2 text-sm">Project: <select class="select" style="width:auto" data-biz>' + u.businesses.map(function (id) { var bb = s.businesses.find(function (x) { return x.id === id; }) || {}; return '<option value="' + id + '"' + (id === b.id ? ' selected' : '') + '>' + esc(bb.name) + '</option>'; }).join('') + '</select></label>' : '';
+      return O.shell.wsHead('Apply for services', 'Approvals recommended for <b>' + esc(b.name) + '</b> come first. Tick one or several — one Common Application Form collects the shared information once.', switcher, [{ label: 'Dashboard', href: '#/M9-01' }, { label: 'Apply for services' }]) +
+        (u.kyc !== 'verified' ? ui.alert('warn', 'Identity verification pending', 'You can prepare the form, but you can submit only after your identity is verified. <a href="#/M4-02">Verify now</a>') : '') +
+        '<div class="apply-wrap mt-4"><div class="col gap-4">' +
+          '<section class="card card-pad"><div class="row row-between mb-2"><h3 class="mb-0">' + icon('sparkles') + ' Recommended for this project</h3>' + (plan ? '<a class="text-sm" href="#/M9-04?plan=' + plan.id + '">Plan ' + plan.id + '</a>' : '') + '</div>' +
+            (plan ? rec : ui.alert('info', 'No approval plan for this project yet', 'Make a plan with OSSC AI to see the approvals this project needs. You can still pick services from the catalogue below. <a href="#/M2-01?new=1"><b>Make a plan</b></a>')) + '</section>' +
+          '<details class="card card-pad"' + (plan ? '' : ' open') + '><summary><b>' + icon('library') + ' Other services from the catalogue</b> <span class="text-xs text-muted">(' + others.length + ')</span></summary><div class="mt-2">' + others.map(function (x) { return row(x.id); }).join('') + '</div></details></div>' +
+          '<aside class="card card-pad apply-sum"><h4>' + icon('package') + ' Your selection</h4><div data-sum></div><button class="btn btn-primary btn-block btn-lg mt-4" data-start disabled>' + icon('square-pen') + 'Continue to the application form</button>' +
+            '<p class="text-xs text-muted mt-2 mb-0">' + icon('info', 'ic-sm') + ' Applied and approved services are greyed out so the same approval is not applied for twice.</p></aside></div>';
     },
     mount: function (ctx, root) {
-      var sel = O.$$('[data-remove]', root).map(function (b) { return b.getAttribute('data-remove'); });
-      function go(list) { O.go('/M7-01?' + (ctx.query.plan ? 'plan=1&' : '') + 'services=' + list.join(',')); }
-      O.on(root, 'click', '[data-remove]', function (e, el) { go(sel.filter(function (x) { return x !== el.getAttribute('data-remove'); })); });
-      O.$('[data-add]', root).addEventListener('change', function (e) { if (e.target.value) go(sel.concat([e.target.value])); });
+      var s = O.store.get(), qp = ctx.query.plan && E().plan(s, ctx.query.plan), b = qp ? s.businesses.find(function (x) { return x.id === qp.businessId; }) : biz(s), plan = ctx.query.plan ? E().plan(s, ctx.query.plan) : E().plansFor(s, ctx.persona).filter(function (p) { return b && p.businessId === b.id; }).pop();
+      function sel() { return O.$$('[data-pick]:checked', root).map(function (c) { return c.getAttribute('data-pick'); }); }
+      function sum() {
+        var l = sel(), f = E().fees(l), ags = l.map(function (id) { return O.service(id).agency; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+        var model = l.length ? O.caf.build(l) : null;
+        O.$('[data-sum]', root).innerHTML = '<dl class="kv"><dt>Approvals</dt><dd>' + l.length + '</dd><dt>Agencies</dt><dd>' + (ags.map(function (a) { return O.agency(a).short; }).join(', ') || '—') + '</dd><dt>Fees</dt><dd>NPR ' + O.fmt.num(f.total) + '</dd>' +
+          (model ? '<dt>Form</dt><dd>' + Object.keys(model.sections).reduce(function (n, k) { return n + model.sections[k].fields.length; }, 0) + ' fields (' + model.totalRequested + ' before merging) · ' + model.docs.length + ' documents</dd>' : '') + '</dl>';
+        O.$('[data-start]', root).disabled = !l.length;
+      }
+      O.on(root, 'change', '[data-pick]', sum); sum();
+      var bs = O.$('[data-biz]', root); if (bs) bs.addEventListener('change', function () { O.store.update(function (st) { st.session.businessId = bs.value; }); O.go('/M7-01'); });
       O.on(root, 'click', '[data-start]', function () {
-        var d;
-        O.store.update(function (s) { d = E().newDraft(s, s.session.businessId, sel, ctx.query.plan ? 'kya' : 'catalogue'); }, { action: 'CAF draft created', detail: sel.join(', ') });
+        var d, l = sel();
+        O.store.update(function (st) { st.session.businessId = b.id; d = E().newDraft(st, b.id, l, plan ? 'kya' : 'catalogue'); d.planId = plan ? plan.id : null; }, { action: 'CAF draft created', detail: l.join(', ') });
         O.go('/M7-02/' + d.id);
       });
     }
   });
 
-  /* ---------------- M7-02 … M7-07 Wizard ---------------- */
+  /* ---------------- M7-02 … M7-07 Dynamic CAF wizard (metadata-driven) ---------------- */
   var saveTimer = null;
+  function draftId(ctx) { var s = ctx.state; return ctx.params.id || ctx.params.rest || ((s.drafts || []).filter(function (x) { return x.status === 'draft'; }).pop() || {}).id; }
+  function input(fd, v, d) {
+    var a = ' data-k="' + esc(fd.key) + '"' + (fd.lock ? ' readonly' : '');
+    if (fd.type === 'select' || fd.type === 'yesno') { var opts = fd.type === 'yesno' ? ['Yes', 'No'] : fd.options; return '<select class="select' + (fd.lock ? ' locked' : '') + '"' + a + '><option value="">Choose…</option>' + opts.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>'; }
+    if (fd.type === 'textarea') return '<textarea class="textarea" rows="3"' + a + '>' + esc(v) + '</textarea>';
+    var t = { number: 'number', money: 'number', email: 'email', tel: 'tel', date: 'date' }[fd.type] || 'text';
+    return '<input class="input' + (fd.lock ? ' locked' : '') + '" type="' + t + '"' + a + ' value="' + esc(v) + '">';
+  }
+  function fieldHtml(fd, d, pf, err) {
+    var v = O.caf.value(d, pf, fd.key), src = pf[fd.key] && pf[fd.key][1] && d.data[fd.key] == null && v ? pf[fd.key][1] : null;
+    var shared = fd.usedBy && fd.usedBy.length > 1 ? '<span class="tag" title="Collected once for all selected approvals">' + icon('link', 'ic-sm') + 'Used by ' + fd.usedBy.map(function (x) { return O.agency(O.service(x).agency).short; }).filter(function (x, i, arr) { return arr.indexOf(x) === i; }).join(', ') + '</span>' : '';
+    return '<div class="field' + (err ? ' has-err' : '') + '"><label>' + esc(fd.label) + (fd.required ? ' <span class="req">*</span>' : '') + (src ? ' ' + ui.sourceTag(src) : '') + ' ' + shared + '</label>' + input(fd, v, d) +
+      (fd.lock ? '<span class="help">' + icon('lock', 'ic-sm') + ' From an agency system — cannot be edited here</span>' : err ? '<span class="err">' + icon('circle-alert', 'ic-sm') + ' ' + esc(fd.label) + ' ' + esc(err) + '</span>' : '') + '</div>';
+  }
   function wizard(ctx, forcedStep) {
-    var s = ctx.state, id = ctx.params.id || ctx.params.rest || ((s.drafts || []).filter(function (x) { return x.status === 'draft'; }).pop() || {}).id;
-    var d = E().draft(s, id);
-    if (!d) return ui.empty({ icon: 'file-question', title: 'No application form open', text: 'Start by choosing services.', action: '<a class="btn btn-primary" href="#/M7-01">Choose services</a>' });
+    var s = ctx.state, id = draftId(ctx), d = E().draft(s, id);
+    if (!d) return ui.empty({ icon: 'file-question', title: 'No application form open', text: 'Start by choosing services.', action: '<a class="btn btn-primary" href="#/M7-01">Apply for services</a>' });
     if (d.status === 'submitted') return ui.empty({ icon: 'circle-check', title: 'This application has been submitted', action: '<a class="btn btn-primary" href="#/M7-08/' + d.id + '">See confirmation</a>' });
-    var step = forcedStep || ctx.query.step || d.step || 'applicant';
-    var idx = STEPS.findIndex(function (x) { return x.key === step; });
-    var pf = prefill(s, d), probs = problems(s, d);
-    var stepper = ui.stepper(STEPS.map(function (x, i) {
-      var bad = probs.some(function (p) { return p.step === x.key; });
-      return { label: x.label, state: x.key === step ? 'current' : (bad && i < idx ? 'error' : i < idx ? 'done' : ''), href: '#/M7-02/' + d.id + '?step=' + x.key };
-    }));
-    var body = '';
-    if (FIELDS[step]) body = '<div class="grid grid-2">' + FIELDS[step].map(function (f) { return field(d, pf, f); }).join('') + '</div>';
-    if (step === 'ownership') {
-      var sh = (d.data.shareholders) || ((O.business() || {}).profile || {}).shareholders || [];
-      body = '<h4>Shareholders ' + ui.sourceTag('business profile') + '</h4><div class="repeat">' + sh.map(function (r, i) {
-        return '<div class="grid" style="grid-template-columns:2fr 1fr 110px 40px;gap:10px;align-items:end"><div class="field mb-0"><label>Name</label><input class="input" data-sh="' + i + ':name" value="' + esc(r.name) + '"></div><div class="field mb-0"><label>Nationality</label><input class="input" data-sh="' + i + ':nationality" value="' + esc(r.nationality) + '"></div><div class="field mb-0"><label>Share %</label><input class="input" type="number" data-sh="' + i + ':share" value="' + r.share + '"></div><button class="btn-icon" data-sh-del="' + i + '" title="Remove">' + icon('trash-2') + '</button></div>';
-      }).join('') + '</div><button class="btn btn-ghost btn-sm mt-2" data-sh-add>' + icon('plus', 'ic-sm') + 'Add shareholder</button>' +
-        '<p class="text-sm mt-4 ' + (sh.reduce(function (n, r) { return n + (+r.share || 0); }, 0) === 100 ? 'text-muted' : '') + '" style="' + (sh.reduce(function (n, r) { return n + (+r.share || 0); }, 0) === 100 ? '' : 'color:var(--bad)') + '">Total: ' + sh.reduce(function (n, r) { return n + (+r.share || 0); }, 0) + '% (must be 100%)</p>' +
-        '<div class="grid grid-2 mt-4">' + field(d, pf, ['fdiAmount', 'Foreign investment amount (USD million)', 1]) + field(d, pf, ['fdiCurrency', 'Currency', 0]) + '</div>';
-    }
-    if (step === 'location') body += '<div class="map-pin">' + icon('map-pin', 'ic-lg') + '<span>Pin: ' + esc(val(d, pf, 'municipality')) + ', Ward ' + esc(val(d, pf, 'ward')) + ' · 28.2096° N, 83.9856° E <span class="text-xs text-muted">(map picker — demo)</span></span></div>';
-    if (step === 'annexes') body = d.services.map(function (svc) {
-      if (!ANNEX[svc]) return '<div class="annex"><h4>' + esc(O.service(svc).name) + '</h4><p class="text-sm text-muted mb-0">No extra questions for this service.</p></div>';
-      return '<div class="annex"><h4>' + icon('file-plus-2', 'ic-sm') + ' ' + esc(ANNEX[svc].title) + '</h4><p class="text-xs text-muted">Shown because you chose ' + esc(O.service(svc).name) + '.</p><div class="grid grid-2">' + ANNEX[svc].fields.map(function (f) { return field(d, pf, f); }).join('') + '</div></div>';
+    var model = O.caf.build(d.services), steps = O.caf.steps(model), pf = O.caf.prefill(s, d), probs = O.caf.validate(model, d, pf);
+    var step = forcedStep || ctx.query.step || d.step; if (!steps.some(function (x) { return x.key === step; })) step = steps[0].key;
+    var idx = steps.findIndex(function (x) { return x.key === step; }), errOf = function (k) { var p = probs.find(function (x) { return x.key === k; }); return p && ctx.query.check ? p.text.replace(/^.*? (is|must|not) /, '$1 ') : null; };
+    var stepper = ui.stepper(steps.map(function (x, i) { var bad = probs.some(function (p) { return p.step === x.key; }); return { label: x.label, state: x.key === step ? 'current' : (bad && i < idx ? 'error' : i < idx ? 'done' : ''), href: '#/M7-02/' + d.id + '?step=' + x.key }; }));
+    var body = '', sec = model.sections[step];
+    if (sec && step !== 'service') body = sec.fields.filter(function (fd) { return O.caf.visible(fd, d, pf); }).map(function (fd) { return fieldHtml(fd, d, pf, errOf(fd.key)); }).join('');
+    if (step === 'service') body = d.services.map(function (svc) {
+      var list = sec.fields.filter(function (fd) { return fd.svc === svc && O.caf.visible(fd, d, pf); });
+      return '<div class="annex"><h4>' + icon('file-plus-2', 'ic-sm') + ' ' + esc(O.service(svc).name) + ' <span class="text-xs text-muted">· ' + esc(O.agency(O.service(svc).agency).name) + '</span></h4>' + (list.length ? list.map(function (fd) { return fieldHtml(fd, d, pf, errOf(fd.key)); }).join('') : '<p class="text-sm text-muted mb-0">No extra questions for this service.</p>') + '</div>';
     }).join('');
     if (step === 'documents') {
-      var docs = O.engine.docsFor(s, d.businessId);
-      body = '<p class="text-2">Each document is needed once, even if several services ask for it. Pick it from your Entity Locker or upload it now.</p>' +
-        neededTypes(d).map(function (t) {
-          var users = d.services.filter(function (svc) { return docsFor(svc).some(function (x) { return x[0] === t; }); });
-          var chosen = d.docs['type:' + t], cand = docs.filter(function (x) { return x.type === t; });
-          return '<div class="doc-req' + (chosen ? ' ok' : '') + '"><span class="dr-ic">' + icon(chosen ? 'circle-check' : 'file-up') + '</span><div class="grow"><b>' + esc(DOC_LABEL[t]) + '</b><div class="text-xs text-muted">Needed by: ' + users.map(function (x) { return O.agency(O.service(x).agency).short; }).join(', ') + (users.length > 1 ? ' — one upload serves all' : '') + '</div></div>' +
-            '<select class="select" data-docpick="' + t + '" style="max-width:280px"><option value="">' + (cand.length ? 'Choose from locker…' : 'Nothing in locker yet') + '</option>' + cand.map(function (x) { return '<option value="' + x.id + '"' + (chosen === x.id ? ' selected' : '') + '>' + esc(x.title + ' · ' + x.number) + '</option>'; }).join('') + '</select>' +
-            '<button class="btn btn-secondary btn-sm" data-upload="' + t + '">' + icon('upload', 'ic-sm') + 'Upload</button></div>';
-        }).join('') + '<button class="link-btn text-sm mt-4" data-upload-all>' + icon('wand-sparkles', 'ic-sm') + 'Upload all sample documents (demo)</button>';
+      var docs = E().docsFor(s, d.businessId);
+      body = '<p class="text-2">Each document is asked for once, even if several approvals need it. Pick it from your Entity Locker or upload it now.</p>' + model.docs.map(function (dc) {
+        var okTypes = (O.data.CAF_DOC_LOCKER[dc.type] || []).concat([dc.type]), chosen = d.docs['type:' + dc.type], cand = docs.filter(function (x) { return okTypes.indexOf(x.type) > -1; });
+        return '<div class="doc-req' + (chosen ? ' ok' : '') + '"><span class="dr-ic">' + icon(chosen ? 'circle-check' : 'file-up') + '</span><div class="grow"><b>' + esc(dc.label) + '</b><div class="text-xs text-muted">Needed by: ' + dc.usedBy.map(function (x) { return O.agency(O.service(x).agency).short; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(', ') + '</div>' +
+          '<select class="select mt-2" data-docpick="' + dc.type + '"><option value="">' + (cand.length ? 'Choose from locker…' : 'Nothing in the locker yet') + '</option>' + cand.map(function (x) { return '<option value="' + x.id + '"' + (chosen === x.id ? ' selected' : '') + '>' + esc(x.title + ' · ' + x.number) + '</option>'; }).join('') + '</select></div>' +
+          '<button class="btn btn-secondary btn-sm" data-upload="' + dc.type + '">' + icon('upload', 'ic-sm') + 'Upload</button></div>';
+      }).join('') + '<button class="link-btn text-sm mt-4" data-upload-all>' + icon('wand-sparkles', 'ic-sm') + 'Upload all sample documents (demo)</button>';
     }
     if (step === 'review') {
-      var byAgency = {};
-      d.services.forEach(function (svc) { var a = O.service(svc).agency; (byAgency[a] = byAgency[a] || []).push(svc); });
-      body = (probs.length ? ui.alert('warn', probs.length + ' item(s) to fix before you can submit', '') + '<ul class="fix-list">' + probs.map(function (p) { return '<li><a href="#/M7-02/' + d.id + '?step=' + p.step + '">' + icon('circle-alert', 'ic-sm') + esc(p.text) + '</a></li>'; }).join('') + '</ul>' : ui.alert('ok', 'Everything needed is filled in', 'Check the summary and what each agency will receive.')) +
-        '<h4 class="mt-5">Summary</h4><div class="grid grid-2">' + ['applicant', 'business', 'project', 'location', 'employment', 'finance'].map(function (st) {
-          return '<div class="card card-pad" style="box-shadow:none"><div class="row row-between"><b>' + esc(STEPS.find(function (x) { return x.key === st; }).label) + '</b><a class="text-xs" href="#/M7-02/' + d.id + '?step=' + st + '">Edit</a></div><dl class="kv mt-2">' + FIELDS[st].slice(0, 4).map(function (f) { return '<dt>' + esc(f[1]) + '</dt><dd>' + esc(val(d, pf, f[0]) || '—') + '</dd>'; }).join('') + '</dl></div>';
-        }).join('') + '</div>' +
-        '<h4 class="mt-5">What each agency will receive</h4><div class="grid grid-3">' + Object.keys(byAgency).map(function (a) {
-          var types = []; byAgency[a].forEach(function (svc) { docsFor(svc).forEach(function (x) { if (types.indexOf(x[0]) === -1) types.push(x[0]); }); });
-          return '<div class="card card-pad" style="box-shadow:none;border-top:3px solid var(--blue-600)"><b>' + esc(O.agency(a).name) + '</b><p class="text-sm text-2 mt-2 mb-2">' + byAgency[a].map(function (x) { return esc(O.service(x).name); }).join(', ') + '</p>' +
-            '<div class="text-xs text-muted">Sections: Applicant, Business, Project' + (a === 'DOI' ? ', Ownership, Finance, FDI annex' : a === 'OCR' ? ', Ownership, Company annex' : ', PAN/VAT annex') + '</div><div class="text-xs text-muted mt-2">Documents: ' + types.map(function (t) { return DOC_LABEL[t]; }).join('; ') + '</div></div>';
-        }).join('') + '</div>';
+      var parts = O.caf.split(model, d, pf), nf = Object.keys(model.sections).reduce(function (n, k) { return n + model.sections[k].fields.length; }, 0);
+      body = (probs.length ? ui.alert('warn', probs.length + ' item(s) to complete before you can submit', '') + '<ul class="fix-list">' + probs.map(function (p) { return '<li><a href="#/M7-02/' + d.id + '?step=' + p.step + '&check=1">' + icon('circle-alert', 'ic-sm') + esc(p.text) + '</a></li>'; }).join('') + '</ul>' : ui.alert('ok', 'Everything is complete', 'Review the information below, then sign the declaration.')) +
+        '<p class="text-sm text-2 mt-4">' + icon('link', 'ic-sm') + ' You answered <b>' + nf + '</b> questions instead of <b>' + model.totalRequested + '</b> — shared information was collected once.</p>' +
+        O.data.CAF_SECTIONS.filter(function (x) { return model.sections[x.key] && model.sections[x.key].fields.length && x.key !== 'service'; }).map(function (x) {
+          return '<details class="review-sec" open><summary><b>' + esc(x.label) + '</b> <a class="text-xs" href="#/M7-02/' + d.id + '?step=' + x.key + '">Edit</a></summary><dl class="kv">' + model.sections[x.key].fields.filter(function (fd) { return O.caf.visible(fd, d, pf); }).map(function (fd) { return '<dt>' + esc(fd.label) + '</dt><dd>' + (esc(O.caf.value(d, pf, fd.key)) || '<span class="text-bad">—</span>') + '</dd>'; }).join('') + '</dl></details>';
+        }).join('') +
+        '<h4 class="mt-5">What each agency will receive</h4>' + d.services.map(function (svc) {
+          var p = parts[svc];
+          return '<details class="review-sec"><summary><b>' + esc(O.service(svc).name) + '</b> <span class="text-xs text-muted">→ ' + esc(O.agency(O.service(svc).agency).name) + ' · ' + Object.keys(p.fields).length + ' fields · ' + p.docs.length + '/' + p.docTypes.length + ' documents</span></summary><dl class="kv">' +
+            Object.keys(p.fields).map(function (k) { return '<dt>' + esc(k) + '</dt><dd>' + (esc(p.fields[k]) || '—') + '</dd>'; }).join('') + '</dl></details>';
+        }).join('');
     }
     if (step === 'declaration') {
       var u = O.persona(), f = E().fees(d.services);
-      body = '<div class="declaration"><p>I, <b>' + esc(val(d, pf, 'applicantName')) + '</b>, declare that the information in this application and the attached documents is true and complete. I understand that false information may lead to rejection or cancellation under the prevailing law, and I consent to the OSSC sharing this application with the agencies listed for the purpose of processing it.</p></div>' +
+      body = '<div class="declaration"><p>I, <b>' + esc(O.caf.value(d, pf, 'investor.name')) + '</b>, declare that the information in this application and the attached documents is true and complete. I understand that false information may lead to rejection or cancellation under the prevailing law, and I consent to the OSSC sharing this information with the agencies that process my applications.</p></div>' +
         '<label class="check mt-4"><input type="checkbox" data-agree' + (d.signed ? ' checked' : '') + '><span>I agree to the declaration above.</span></label>' +
-        '<div class="grid grid-2 mt-4"><button class="btn btn-secondary" data-sign="otp"' + (d.signed ? ' disabled' : '') + '>' + icon('smartphone') + 'Sign with OTP</button><button class="btn btn-secondary" data-sign="esign"' + (d.signed ? ' disabled' : '') + '>' + icon('signature') + 'Sign with digital signature</button></div>' +
+        '<div class="col gap-2 mt-4"><button class="btn btn-secondary" data-sign="otp"' + (d.signed ? ' disabled' : '') + '>' + icon('smartphone') + 'Sign with OTP</button><button class="btn btn-secondary" data-sign="esign"' + (d.signed ? ' disabled' : '') + '>' + icon('signature') + 'Sign with digital signature</button></div>' +
         (d.signed ? '<div class="mt-4">' + ui.alert('ok', 'Signed', 'Signed by ' + esc(u.name) + ' on ' + O.fmt.dateTime(d.signed) + '.') + '</div>' : '') +
-        '<div class="card card-pad mt-4" style="box-shadow:none"><div class="row row-between"><b>Total to pay</b><b class="text-lg">NPR ' + O.fmt.num(f.total) + '</b></div><p class="text-xs text-muted mb-0">One payment; the money is split to each agency automatically.</p></div>' +
+        (probs.length ? '<div class="mt-4">' + ui.alert('warn', 'Complete the form first', probs.length + ' item(s) are missing — see Review.') + '</div>' : '') +
+        '<div class="card card-pad mt-4" style="box-shadow:none"><div class="row row-between"><b>Total to pay</b><b class="text-lg">' + (f.total ? 'NPR ' + O.fmt.num(f.total) : 'No fee') + '</b></div><p class="text-xs text-muted mb-0">One payment; the money is split to each agency automatically.</p></div>' +
         (u.kyc !== 'verified' ? '<div class="mt-4">' + ui.alert('warn', 'You cannot submit yet', 'Your identity verification is pending. <a href="#/M4-02">Verify now</a>') + '</div>' : '');
     }
-    var help = { applicant: 'These details come from your verified account (e-KYC). Change them in Account and security.', business: 'Fields from agency systems are locked. Until the company is registered, the number shows "Will be issued".', ownership: 'List every shareholder. Foreign investment must match the joint venture agreement.', project: 'Use the same capacity and investment as in your project report — officers check that documents agree.', location: 'Parcel numbers are on the land ownership certificate or lease deed (lalpurja).', environment: 'The study type comes from your Know Your Approvals answers.', employment: 'Foreign staff numbers decide how many work permits you will need.', finance: 'Foreign loans need prior consent from Nepal Rastra Bank.', annexes: 'Only the questions for the services you chose are shown.', documents: 'Documents are attached by reference to your Entity Locker — agencies see the same verified copy.', review: 'Fix the items listed, then continue to sign.', declaration: 'Signing locks the form. You then pay all fees in one payment.' }[step];
-    return O.shell.wsHead('Common Application Form', d.services.map(function (x) { return esc(O.service(x).name); }).join(' · '), '<span class="autosave" data-autosave>' + icon('circle-check', 'ic-sm') + ' Saved ' + timeAgo(d.savedAt) + '</span><a class="btn btn-ghost" href="#/M9-01">Save and exit</a>', [{ label: 'Apply', href: '#/M7-01' }, { label: d.id }]) +
+    var help = { investor: 'From your verified account (e-KYC). Fields marked "Used by" are shared by several approvals and asked once.', entity: 'Fields from agency systems are locked. Until the company is registered, the number shows "Will be issued".', project: 'Filled in from your Know Your Approvals plan — check and complete.', financial: 'Used by the approvals that need investment information.', service: 'Only questions for the approvals you selected appear here.', documents: 'Each document once; several agencies can use the same file.', review: 'Each agency receives only its own fields and documents.', declaration: 'Sign with an OTP or a digital signature, then pay once for all approvals.' }[step] || '';
+    var next = steps[idx + 1];
+    return O.shell.wsHead('Common Application Form', d.services.map(function (x) { return esc(O.service(x).name); }).join(' · '), '<span class="autosave" data-autosave>' + icon('circle-check', 'ic-sm') + ' Saved</span><a class="btn btn-ghost" href="#/M9-01">Save and exit</a>', [{ label: 'Apply for services', href: '#/M7-01' }, { label: 'Application form' }]) +
       '<div class="caf"><aside class="card card-pad caf-steps">' + stepper + '</aside>' +
-      '<section class="card"><div class="card-head"><h3>' + (idx + 1) + '. ' + esc(STEPS[idx].label) + '</h3><span class="text-sm text-muted">Step ' + (idx + 1) + ' of ' + STEPS.length + '</span></div><div class="card-body" data-form>' + body + '</div>' +
-      '<div class="card-foot row row-between"><a class="btn btn-ghost' + (idx === 0 ? ' disabled' : '') + '" href="#/M7-02/' + d.id + '?step=' + (STEPS[idx - 1] || STEPS[0]).key + '">' + icon('arrow-left') + 'Back</a>' +
-      (step === 'declaration' ? '<button class="btn btn-primary" data-topay' + (d.signed && !probs.length && O.persona().kyc === 'verified' ? '' : ' disabled') + '>' + icon('credit-card') + 'Continue to payment</button>' : '<a class="btn btn-primary" href="#/M7-02/' + d.id + '?step=' + STEPS[idx + 1].key + '">Save and continue' + icon('arrow-right') + '</a>') + '</div></section>' +
+      '<section class="card"><div class="card-head"><h3>' + (idx + 1) + '. ' + esc(steps[idx].label) + '</h3><span class="text-sm text-muted">Step ' + (idx + 1) + ' of ' + steps.length + '</span></div><div class="card-body caf-form" data-form>' + body + '</div>' +
+      '<div class="card-foot row row-between"><a class="btn btn-ghost' + (idx === 0 ? ' disabled' : '') + '" href="#/M7-02/' + d.id + '?step=' + (steps[idx - 1] || steps[0]).key + '">' + icon('arrow-left') + 'Back</a>' +
+      (step === 'declaration' ? '<button class="btn btn-primary" data-topay' + (d.signed && !probs.length && O.persona().kyc === 'verified' ? '' : ' disabled') + '>' + icon('credit-card') + (E().fees(d.services).total ? 'Continue to payment' : 'Submit') + '</button>' : '<a class="btn btn-primary" href="#/M7-02/' + d.id + '?step=' + next.key + '">Save and continue' + icon('arrow-right') + '</a>') + '</div></section>' +
       '<aside class="col gap-4 caf-help"><div class="help-panel"><h5>' + icon('lightbulb') + ' Guidance</h5><p class="text-sm mb-0">' + esc(help) + '</p></div>' +
       '<div class="card card-pad text-sm"><b>' + icon('scale', 'ic-sm') + ' Legal basis</b><p class="mb-0 mt-2">' + d.services.map(function (x) { return esc(O.service(x).legal || O.agency(O.service(x).agency).name + ' procedures'); }).join('<br>') + '</p></div>' +
-      '<div class="card card-pad text-sm"><button class="btn btn-secondary btn-block btn-sm" data-ask>' + icon('bot', 'ic-sm') + 'Ask the assistant</button><button class="btn btn-ghost btn-block btn-sm mt-2" data-talk>' + icon('headset', 'ic-sm') + 'Talk to an officer</button></div></aside></div>';
-  }
-  function timeAgo(ts) {
-    var sec = Math.max(1, Math.round((Date.now() - (wizard.lastSave || Date.now())) / 1000));
-    return ts ? (sec < 60 ? sec + ' seconds ago' : Math.round(sec / 60) + ' min ago') : 'just now';
+      '<div class="card card-pad text-sm"><button class="btn btn-secondary btn-block btn-sm" data-ask>' + icon('sparkles', 'ic-sm') + 'Ask OSSC AI</button><button class="btn btn-ghost btn-block btn-sm mt-2" data-talk>' + icon('headset', 'ic-sm') + 'Talk to an officer</button></div></aside></div>';
   }
 
   function wizardMount(ctx, root) {
-    var s = ctx.state, id = ctx.params.id || ctx.params.rest || ((s.drafts || []).filter(function (x) { return x.status === 'draft'; }).pop() || {}).id;
-    var d = E().draft(s, id); if (!d) return;
-    var step = ctx.query.step || 'applicant';
+    var s = ctx.state, id = draftId(ctx), d = E().draft(s, id); if (!d) return;
+    var model = O.caf.build(d.services), steps = O.caf.steps(model), step = ctx.query.step || d.step || steps[0].key;
     if (d.step !== step) O.store.update(function (st) { E().draft(st, id).step = step; });
-    function save(fn) {
-      O.store.update(function (st) { var x = E().draft(st, id); fn(x); x.savedAt = O.store.now(); });
-      wizard.lastSave = Date.now();
-      var a = O.$('[data-autosave]', root); if (a) a.innerHTML = icon('circle-check', 'ic-sm') + ' Saved just now';
-    }
-    O.$$('[data-k]', root).forEach(function (el) { el.addEventListener('input', O.debounce(function () { save(function (x) { x.data[el.getAttribute('data-k')] = el.value; }); el.classList.remove('invalid'); }, 400)); });
-    O.$$('[data-sh]', root).forEach(function (el) { el.addEventListener('change', function () {
-      var p = el.getAttribute('data-sh').split(':');
-      save(function (x) { x.data.shareholders = x.data.shareholders || O.clone(((O.business() || {}).profile || {}).shareholders || []); x.data.shareholders[+p[0]][p[1]] = p[1] === 'share' ? +el.value : el.value; });
-      O.router.refresh();
-    }); });
-    O.on(root, 'click', '[data-sh-add]', function () { save(function (x) { x.data.shareholders = x.data.shareholders || O.clone(((O.business() || {}).profile || {}).shareholders || []); x.data.shareholders.push({ name: '', nationality: '', share: 0 }); }); O.router.refresh(); });
-    O.on(root, 'click', '[data-sh-del]', function (e, el) { save(function (x) { x.data.shareholders = x.data.shareholders || O.clone(((O.business() || {}).profile || {}).shareholders || []); x.data.shareholders.splice(+el.getAttribute('data-sh-del'), 1); }); O.router.refresh(); });
+    /* fields that other fields depend on (showIf) trigger a re-render */
+    var triggers = []; Object.keys(model.sections).forEach(function (k) { model.sections[k].fields.forEach(function (fd) { if (fd.showIf) triggers.push(fd.svc ? fd.svc + '.' + fd.showIf.field : fd.showIf.field); }); });
+    function save(fn) { O.store.update(function (st) { var x = E().draft(st, id); fn(x); x.savedAt = O.store.now(); }); var a = O.$('[data-autosave]', root); if (a) a.innerHTML = icon('circle-check', 'ic-sm') + ' Saved just now'; }
+    O.$$('[data-k]', root).forEach(function (el) {
+      var k = el.getAttribute('data-k'), ev = el.tagName === 'SELECT' ? 'change' : 'input';
+      el.addEventListener(ev, O.debounce(function () { save(function (x) { x.data[k] = el.value; }); if (triggers.indexOf(k) > -1) O.router.refresh(); }, el.tagName === 'SELECT' ? 0 : 400));
+    });
     O.$$('[data-docpick]', root).forEach(function (el) { el.addEventListener('change', function () { save(function (x) { x.docs['type:' + el.getAttribute('data-docpick')] = el.value || null; }); O.router.refresh(); }); });
     function quickUpload(types) {
       return O.simulate({ system: 'agency', title: 'Secure upload', subtitle: 'Saving to your Entity Locker', steps: ['Uploading and scanning for viruses…', 'Reading key fields (OCR)…'], result: types.length + ' document(s) saved to your locker' }).then(function () {
-        save(function (x) {});
         O.store.update(function (st) {
           var dr = E().draft(st, id);
           types.forEach(function (t) {
             var docId = O.uid('d');
-            st.documents.unshift({ id: docId, businessId: dr.businessId, type: t, title: DOC_LABEL[t], issuer: 'Self-uploaded', number: t.toUpperCase().slice(0, 3) + '-AVR-' + Math.floor(Math.random() * 900 + 100), issued: st.meta.today, expiry: t === 'passport' ? '2031-07-02' : null, status: t === 'passport' ? 'verified' : 'self', kind: 'uploaded', usedIn: [] });
+            st.documents.unshift({ id: docId, businessId: dr.businessId, type: t, title: O.data.CAF_DOCS[t] || t, issuer: 'Self-uploaded', number: t.toUpperCase().replace(/-/g, '').slice(0, 4) + '-' + Math.floor(Math.random() * 9000 + 1000), issued: st.meta.today, expiry: t === 'passport' ? '2031-07-02' : null, status: t === 'passport' ? 'verified' : 'self', kind: 'uploaded' });
             dr.docs['type:' + t] = docId;
           });
         }, { action: 'Documents uploaded in CAF', detail: types.join(', ') });
@@ -247,33 +169,42 @@
       });
     }
     O.on(root, 'click', '[data-upload]', function (e, el) { quickUpload([el.getAttribute('data-upload')]); });
-    O.on(root, 'click', '[data-upload-all]', function () { quickUpload(neededTypes(d).filter(function (t) { return !d.docs['type:' + t]; })); });
+    O.on(root, 'click', '[data-upload-all]', function () { var dd = E().draft(O.store.get(), id); quickUpload(model.docs.map(function (x) { return x.type; }).filter(function (t) { return !dd.docs['type:' + t]; })); });
     O.on(root, 'click', '[data-sign]', function (e, el) {
       if (!O.$('[data-agree]', root).checked) { O.ui.toast('Tick the declaration first', '', 'warn'); return; }
       var otp = el.getAttribute('data-sign') === 'otp';
       O.simulate(otp ? { system: 'otp', steps: ['Sending OTP to your mobile…', 'OTP confirmed'], result: 'Signed with OTP' } : { system: 'esign', steps: ['Reading your signing certificate…', 'Applying digital signature…'], result: 'Digitally signed' })
         .then(function () { save(function (x) { x.signed = O.store.now(); x.signMethod = otp ? 'OTP' : 'Digital signature'; }); O.router.refresh(); });
     });
-    O.on(root, 'click', '[data-topay]', function () { O.go('/M8-01/' + id); });
-    O.on(root, 'click', '[data-ask]', function () { if (O.chatbot && O.chatbot.open) O.chatbot.open(); else O.ui.toast('AI assistant', 'The chat window arrives in round 2.', 'info'); });
+    O.on(root, 'click', '[data-topay]', function () {
+      if (E().fees(d.services).total) { O.go('/M8-01/' + id); return; }
+      O.store.update(function (st) { E().submitDraft(st, E().draft(st, id), 'No fee payable'); }, { action: 'CAF submitted (no fee)', target: id }); O.go('/M7-08/' + id);
+    });
+    O.on(root, 'click', '[data-ask]', function () { if (O.chatbot && O.chatbot.open) O.chatbot.open(); });
     O.on(root, 'click', '[data-talk]', function () { O.ui.toast('Request sent', 'Your OSSC case manager will call you within one working day.', 'ok'); });
-    clearInterval(saveTimer);
-    saveTimer = setInterval(function () { var a = O.$('[data-autosave]', root); if (!a || !a.isConnected) return clearInterval(saveTimer); a.innerHTML = icon('circle-check', 'ic-sm') + ' Saved ' + timeAgo(1); }, 5000);
   }
 
   O.screen({ id: 'M7-02', route: '/M7-02/:id', area: 'investor', roles: INV, title: 'Application form', keep: true, render: function (c) { return wizard(c); }, mount: wizardMount });
-  [['M7-03', 'business', 'Prefilled fields'], ['M7-04', 'annexes', 'Service annexes'], ['M7-05', 'documents', 'Documents'], ['M7-06', 'review', 'Review and check'], ['M7-07', 'declaration', 'Declaration and sign']].forEach(function (x) {
+  [['M7-03', 'entity', 'Prefilled fields'], ['M7-04', 'service', 'Service-specific information'], ['M7-05', 'documents', 'Documents'], ['M7-06', 'review', 'Review and check'], ['M7-07', 'declaration', 'Declaration and sign']].forEach(function (x) {
     O.screen({ id: x[0], route: '/' + x[0], area: 'investor', roles: INV, title: x[2], keep: true,
       render: function (c) { c.query.step = x[1]; return wizard(c, x[1]); }, mount: function (c, r) { c.query.step = x[1]; wizardMount(c, r); } });
   });
 
   /* ---------------- M8-01 Fee summary ---------------- */
+  /* Payment opens only for a complete, signed form (guards direct links) */
+  function notReady(s, d) {
+    if (!d || d.status !== 'draft') return null;
+    var probs = O.caf.validate(O.caf.build(d.services), d, O.caf.prefill(s, d));
+    if (!probs.length && d.signed) return null;
+    return ui.empty({ icon: 'file-warning', title: 'Complete the application form first', text: probs.length ? probs.length + ' item(s) still to complete.' : 'Sign the declaration first.', action: '<a class="btn btn-primary" href="#/M7-02/' + d.id + '?step=' + (probs.length ? 'review&check=1' : 'declaration') + '">Open the form</a>' });
+  }
   function draftFromCtx(ctx) { var s = ctx.state; return E().draft(s, ctx.params.id || ctx.params.rest) || (s.drafts || []).filter(function (x) { return x.status === 'draft'; }).pop(); }
   O.screen({
     id: 'M8-01', route: '/M8-01/:id', aliases: ['/M8-01'], area: 'investor', roles: INV, title: 'Fee summary',
     render: function (ctx) {
       var d = draftFromCtx(ctx);
       if (!d) return ui.empty({ icon: 'receipt', title: 'Nothing to pay', action: '<a class="btn btn-primary" href="#/M8-05">Payment history</a>' });
+      var nr = notReady(ctx.state, d); if (nr) return nr;
       var f = E().fees(d.services);
       return O.shell.wsHead('Fee summary', 'All fees for this application in one payment. The money is split to each agency automatically.', null, [{ label: 'Application form', href: '#/M7-02/' + d.id + '?step=declaration' }, { label: 'Fee summary' }]) +
         '<div class="grid" style="grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);align-items:start"><div class="card">' +
@@ -292,6 +223,7 @@
     render: function (ctx) {
       var d = draftFromCtx(ctx);
       if (!d) return ui.empty({ icon: 'receipt', title: 'Nothing to pay' });
+      var nr = notReady(ctx.state, d); if (nr) return nr;
       var f = E().fees(d.services), m = ctx.query.m || 'connectips';
       var opts = [['connectips', 'connectIPS', 'Pay from any Nepali bank account', 'landmark'], ['bank', 'Bank transfer (NPR)', 'From the company\'s account at a Nepali bank', 'building-2'], ['voucher', 'Pay at a bank (voucher)', 'Print a voucher and pay at any bank counter', 'ticket']];
       return O.shell.wsHead('Pay NPR ' + O.fmt.num(f.total), 'Choose how to pay. Payment goes through approved government gateways.', null, [{ label: 'Fee summary', href: '#/M8-01/' + d.id }, { label: 'Payment method' }]) +

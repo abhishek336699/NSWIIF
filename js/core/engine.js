@@ -177,18 +177,25 @@
       status: 'success', at: O.store.now(), ref: 'CIPS-' + Math.floor(Math.random() * 900000 + 100000) };
     s.payments.unshift(pay);
     var user = O.persona();
-    var created = draft.services.map(function (svcId) {
+    /* metadata split: each agency receives only its own fields and documents (spec §9.5) */
+    var parts = O.caf ? O.caf.split(O.caf.build(draft.services), draft, O.caf.prefill(s, draft)) : {};
+    var dup = function (svcId) { return s.applications.some(function (a) { return a.businessId === draft.businessId && a.serviceId === svcId && ['rejected', 'withdrawn'].indexOf(a.status) === -1; }); };
+    var created = draft.services.filter(function (svcId) { return !dup(svcId); }).map(function (svcId) {
       var svc = O.service(svcId);
       var a = { id: E.nextAppId(s), businessId: draft.businessId, serviceId: svcId, agency: svc.agency, status: 'draft',
         submittedAt: s.meta.today, clock: { start: null, standard: svc.standard, pauses: [], stoppedAt: null },
         assignedTo: null, priority: 'normal', timeline: [], queries: [], flags: [], docs: (draft.docs[svcId] || []).slice(),
-        form: O.clone(draft.data), bundle: draft.id, paymentId: pay.id };
+        form: O.clone(draft.data), bundle: draft.id, paymentId: pay.id,
+        planId: draft.planId || null, cafId: draft.id, orgId: svc.agency, formData: (parts[svcId] || {}).fields || {}, docTypes: (parts[svcId] || {}).docTypes || [] };
+      if (parts[svcId] && parts[svcId].docs.length) a.docs = parts[svcId].docs.slice();
       s.applications.unshift(a);
       O.workflow.transition(s, a, 'submitted', { by: user && user.id, note: 'Submitted through the OSSC single window; ' + (pay.amount ? 'fee paid (' + pay.ref + ')' : 'no fee payable') });
       O.notify.add(s, { to: 'role:agency', type: 'submitted', title: 'New application', body: a.id + ' — ' + svc.name, link: '#/M11-03/' + a.id, channels: ['app'] });
       return a;
     });
     draft.status = 'submitted'; draft.paymentId = pay.id; draft.appIds = created.map(function (a) { return a.id; });
+    var plan = draft.planId && (s.plans || []).find(function (p) { return p.id === draft.planId; });
+    if (plan) plan.locked = true; /* linked to applications: can no longer be removed or restarted (spec §7.2) */
     if (user) {
       if (pay.amount) O.notify.add(s, { to: user.id, type: 'payment', body: 'NPR ' + O.fmt.num(pay.amount) + ' received (' + pay.ref + '). E-receipt is in Payments.', link: '#/M8-04/' + pay.id });
       O.notify.add(s, { to: user.id, type: 'submitted', body: created.length + ' applications sent to ' + created.map(function (a) { return O.agency(a.agency).short; }).join(', ') + '.', link: '#/M9-02' });

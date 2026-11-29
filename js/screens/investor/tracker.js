@@ -39,11 +39,11 @@
         .concat(u.kyc !== 'verified' ? ['<a class="act" href="#/M4-02">' + icon('shield-alert') + '<span><b>Verify your identity</b><br><span class="text-sm text-2">Needed before you can submit</span></span></a>'] : []);
       var planDone = plan ? plan.items.filter(function (i) { return E().planItemStatus(s, plan, i).state === 'done'; }).length : 0;
       var cnt = function (f) { return apps.filter(f).length; };
-      var tiles = [['Applied', apps.length, 'files'], ['Approved', cnt(function (a) { return a.status === 'approved'; }), 'badge-check'], ['In process', cnt(function (a) { return O.workflow.isOpen(a.status) && a.status !== 'query'; }), 'loader'], ['Action required', queries.length, 'triangle-alert']];
+      var tiles = [['Total applications', apps.length, 'files'], ['Approved', cnt(function (a) { return a.status === 'approved'; }), 'badge-check'], ['In process', cnt(function (a) { return O.workflow.isOpen(a.status) && a.status !== 'query'; }), 'loader'], ['Action required', queries.length, 'triangle-alert']];
       if (!apps.length && !plan) {
         return O.shell.wsHead('Namaste, ' + u.name.split(' ')[0], esc(biz ? biz.name : '')) + '<div class="card">' + ui.empty({ icon: 'route', title: 'Let\'s start with your plan', text: 'Know Your Approvals tells you which approvals your project needs, in what order. Then apply for several at once.', action: '<a class="btn btn-primary btn-lg" href="#/M2-01">Start Know Your Approvals</a>' }) + '</div>';
       }
-      return O.shell.wsHead('Namaste, ' + u.name.split(' ')[0], esc(biz ? biz.name : '') + (u.consultant ? ' · ' + (u.businesses.length) + ' clients' : ''), '<a class="btn btn-primary" href="#/M7-01">' + icon('square-pen') + 'Apply</a>') +
+      return O.shell.wsHead('Namaste, ' + u.name.split(' ')[0], esc(biz ? biz.name : '') + (u.consultant ? ' · ' + (u.businesses.length) + ' clients' : ''), '<a class="btn btn-secondary" href="#/M2-01?new=1">' + icon('sparkles') + 'Make a plan</a><a class="btn btn-primary" href="#/M7-01">' + icon('square-pen') + 'Apply for services</a>') +
         '<div class="grid grid-4">' + tiles.map(function (t) { return '<div class="card kpi"><span class="k-label">' + icon(t[2], 'ic-sm') + t[0] + '</span><span class="k-value">' + t[1] + '</span></div>'; }).join('') + '</div>' +
         '<div class="grid mt-4" style="grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);align-items:start"><div class="col gap-4">' +
           '<div class="card"><div class="card-head"><h3>' + icon('triangle-alert') + ' Action needed</h3><span class="badge-count">' + actions.length + '</span></div><div class="card-body acts">' + (actions.length ? actions.join('') : '<p class="text-muted mb-0">' + icon('circle-check', 'ic-sm') + ' Nothing waiting for you. Agencies are working on your applications.</p>') + '</div></div>' +
@@ -70,26 +70,44 @@
     }
   });
 
-  /* ---------------- M9-02 Application list ---------------- */
+  /* ---------------- M9-02 My applications: Applied and Pending (spec §7.3) ---------------- */
+  function pendingItems(s, u) {
+    var out = [];
+    E().plansFor(s, u).forEach(function (p) {
+      p.items.forEach(function (i) { var st = E().planItemStatus(s, p, i); if (st.state !== 'done' && st.state !== 'active') out.push({ plan: p, item: i, state: st.state }); });
+    });
+    return out;
+  }
   O.screen({
     id: 'M9-02', route: '/M9-02', aliases: ['/applications'], area: 'investor', roles: INV, title: 'My applications',
     render: function (ctx) {
-      var s = ctx.state, u = ctx.persona, q = ctx.query, all = myApps(s, u);
+      var s = ctx.state, u = ctx.persona, q = ctx.query, tab = q.tab || 'applied', all = myApps(s, u), pend = pendingItems(s, u);
       var list = all.filter(function (a) { return (!q.status || a.status === q.status) && (!q.agency || a.agency === q.agency) && (!q.biz || a.businessId === q.biz); });
       var sel = function (k, label, opts) { return '<select class="select" data-f="' + k + '" style="max-width:220px"><option value="">' + label + ': all</option>' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (q[k] === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>'; };
       var uniq = function (arr) { return arr.filter(function (v, i) { return arr.indexOf(v) === i; }); };
-      return O.shell.wsHead('My applications', 'Every application across all agencies, in one list.', null, [{ label: 'Dashboard', href: '#/M9-01' }, { label: 'Applications' }]) +
-        '<div class="row row-wrap gap-2 mb-4">' + sel('status', 'Status', uniq(all.map(function (a) { return a.status; })).map(function (k) { return [k, O.workflow.status(k).label]; })) +
-          sel('agency', 'Agency', uniq(all.map(function (a) { return a.agency; })).map(function (k) { return [k, O.agency(k).short]; })) +
-          (u.businesses.length > 1 ? sel('biz', 'Business', u.businesses.map(function (b) { return [b, bizName(s, b)]; })) : '') + '</div>' +
-        '<div class="card">' + ui.table([
-          { key: 'id', label: 'Application no.', render: function (a) { return '<b>' + a.id + '</b>'; } },
-          { key: 'svc', label: 'Service', render: function (a) { return esc(svcName(a)) + (u.businesses.length > 1 ? '<div class="text-xs text-muted">' + esc(bizName(s, a.businessId)) + '</div>' : ''); } },
-          { key: 'ag', label: 'Agency', render: function (a) { return esc(O.agency(a.agency).short); } },
-          { key: 'sub', label: 'Submitted', render: function (a) { return O.fmt.date(a.submittedAt); } },
-          { key: 'st', label: 'Status', render: function (a) { return ui.statusChip(a.status); } },
-          { key: 'cl', label: 'Time clock', sort: false, render: function (a) { return ui.timeClock(a.clock, { compact: true }); } },
-          { key: 'nx', label: 'Next action', sort: false, render: nextAction }], list, { rowLink: function (a) { return '#/M9-03/' + a.id; }, emptyTitle: 'No applications match', empty: 'Clear the filters to see all.' }) + '</div>';
+      var stageLabel = function (svc) { var st = (O.service(svc) || {}).stage; var r = E().ROADMAP.find(function (x) { return x.key === E().roadmapStage(st); }); return r ? r.label : ''; };
+      var tabs = '<div class="tabs mb-4"><button data-href="#/M9-02?tab=applied" class="' + (tab === 'applied' ? 'active' : '') + '">' + icon('send', 'ic-sm') + ' Applied <span class="badge-count">' + all.length + '</span></button><button data-href="#/M9-02?tab=pending" class="' + (tab === 'pending' ? 'active' : '') + '">' + icon('clock', 'ic-sm') + ' Pending <span class="badge-count">' + pend.length + '</span></button></div>';
+      var body = tab === 'pending'
+        ? '<p class="text-sm text-2">Approvals identified by Know Your Approvals that you have not applied for yet. Start one or several — they will move to <b>Applied</b>.</p><div class="card">' + ui.table([
+            { key: 'svc', label: 'Approval', render: function (r) { return '<b>' + esc(O.service(r.item.svc).name) + '</b><div class="text-xs text-muted">' + esc(r.item.why) + '</div>'; } },
+            { key: 'ag', label: 'Agency', render: function (r) { return esc(O.agency(O.service(r.item.svc).agency).short); } },
+            { key: 'stg', label: 'Stage', render: function (r) { return esc(stageLabel(r.item.svc)); } },
+            { key: 'pl', label: 'Plan / project', render: function (r) { return '<a href="#/M9-04?plan=' + r.plan.id + '">' + r.plan.id + '</a><div class="text-xs text-muted">' + esc(bizName(s, r.plan.businessId)) + '</div>'; } },
+            { key: 'st', label: 'Status', render: function (r) { return r.state === 'locked' ? ui.chip('After prior approvals', 'idle', 'lock') : ui.chip('Ready to apply', 'info', 'circle-play'); } },
+            { key: 'go', label: '', sort: false, render: function (r) { return '<a class="btn btn-primary btn-sm" href="#/M7-01?plan=' + r.plan.id + '&services=' + r.item.svc + '">' + icon('square-pen', 'ic-sm') + 'Apply</a>'; } }], pend, { emptyTitle: 'Nothing pending', empty: 'Every approval in your plans has been applied for.' }) + '</div>'
+        : '<div class="row row-wrap gap-2 mb-4">' + sel('status', 'Status', uniq(all.map(function (a) { return a.status; })).map(function (k) { return [k, O.workflow.status(k).label]; })) +
+            sel('agency', 'Agency', uniq(all.map(function (a) { return a.agency; })).map(function (k) { return [k, O.agency(k).short]; })) +
+            (u.businesses.length > 1 ? sel('biz', 'Project', u.businesses.map(function (b) { return [b, bizName(s, b)]; })) : '') + '</div>' +
+          '<div class="card">' + ui.table([
+            { key: 'id', label: 'Reference no.', render: function (a) { return '<b>' + a.id + '</b>'; } },
+            { key: 'svc', label: 'Approval', render: function (a) { return esc(svcName(a)) + (u.businesses.length > 1 ? '<div class="text-xs text-muted">' + esc(bizName(s, a.businessId)) + '</div>' : ''); } },
+            { key: 'ag', label: 'Agency', render: function (a) { return esc(O.agency(a.agency).short); } },
+            { key: 'stg', label: 'Stage', render: function (a) { return esc(stageLabel(a.serviceId)); } },
+            { key: 'sub', label: 'Submitted', render: function (a) { return O.fmt.date(a.submittedAt); } },
+            { key: 'st', label: 'Status', render: function (a) { return ui.statusChip(a.status); } },
+            { key: 'cl', label: 'Time clock', sort: false, render: function (a) { return ui.timeClock(a.clock, { compact: true }); } },
+            { key: 'nx', label: 'Next action', sort: false, render: nextAction }], list, { rowLink: function (a) { return '#/M9-03/' + a.id; }, emptyTitle: 'No applications match', empty: 'Clear the filters to see all.' }) + '</div>';
+      return O.shell.wsHead('My applications', 'Applications you have made, and the approvals from your plans still to apply for.', '<a class="btn btn-primary" href="#/M7-01">' + icon('square-pen') + 'Apply for services</a>', [{ label: 'Dashboard', href: '#/M9-01' }, { label: 'My applications' }]) + tabs + body;
     },
     mount: function (ctx, root) {
       O.$$('[data-f]', root).forEach(function (el) { el.addEventListener('change', function () {
@@ -130,36 +148,47 @@
     }
   });
 
-  /* ---------------- M9-04 Project plan view ---------------- */
+  /* ---------------- M9-04 My Plans (spec §7.2, §7.4) ---------------- */
   O.screen({
-    id: 'M9-04', route: '/M9-04', aliases: ['/plan'], area: 'investor', roles: INV, title: 'My plan',
+    id: 'M9-04', route: '/M9-04', aliases: ['/plan'], area: 'investor', roles: INV, title: 'My plans', keep: true,
     render: function (ctx) {
-      var s = ctx.state, u = ctx.persona, plan = E().planFor(s, u);
-      if (!plan) return O.shell.wsHead('My plan') + '<div class="card">' + ui.empty({ icon: 'route', title: 'No plan yet', text: 'Know Your Approvals builds your plan in about five minutes.', action: '<a class="btn btn-primary" href="#/M2-01">Start Know Your Approvals</a>' }) + '</div>';
-      var order = ['setup', 'preconstruction', 'construction', 'operation'];
-      var stIcon = { done: ['badge-check', 'ok', 'Approved'], active: ['loader', 'info', 'In progress'], ready: ['circle-play', 'idle', 'Ready to apply'], locked: ['lock', 'idle', 'Opens later'] };
-      var ready = [];
-      var cols = order.map(function (st) {
-        var items = plan.items.filter(function (i) { return i.stage === st; });
-        if (!items.length) return '';
-        return '<div class="road-col"><div class="road-head">' + icon(O.data.STAGES[st].icon) + ' ' + esc(O.data.STAGES[st].label) + '</div>' + items.map(function (i) {
-          var r = E().planItemStatus(s, plan, i), svc = O.service(i.svc), m = stIcon[r.state];
-          if (r.state === 'ready') ready.push(i.svc);
-          return '<div class="road-card ' + r.state + '"><div class="row row-between"><b>' + esc(svc.name) + '</b>' + icon(m[0], 'ic-sm') + '</div><div class="text-xs text-muted">' + esc(O.agency(svc.agency).short) + ' · ' + i.days + ' days</div>' +
-            '<div class="mt-2">' + (r.app ? ui.statusChip(r.app.status) : ui.chip(m[2], m[1])) + '</div>' +
-            (r.state === 'locked' ? '<div class="text-xs text-muted mt-2">After: ' + i.depends.map(function (d) { return O.service(d).name; }).join(', ') + '</div>' : '') +
-            (r.app ? '<a class="text-xs" href="#/M9-03/' + r.app.id + '">Open ' + r.app.id + '</a>' : '') + '</div>';
+      var s = ctx.state, u = ctx.persona, plans = E().plansFor(s, u);
+      var head = O.shell.wsHead('My plans', 'Approval plans made with Know Your Approvals, one per project. A plan is locked once you apply against it, so your applications always stay linked to it.', '<a class="btn btn-primary" href="#/M2-01?new=1">' + icon('sparkles') + 'Make a plan</a>', [{ label: 'Dashboard', href: '#/M9-01' }, { label: 'My plans' }]);
+      if (!plans.length) return head + '<div class="card">' + ui.empty({ icon: 'route', title: 'No plan yet', text: 'OSSC AI builds your approval plan in a short conversation.', action: '<a class="btn btn-primary" href="#/M2-01?new=1">' + icon('sparkles') + 'Make a plan</a>' }) + '</div>';
+      var cur = plans.find(function (p) { return p.id === ctx.query.plan; }) || plans.filter(function (p) { return p.businessId === s.session.businessId; }).pop() || plans[plans.length - 1];
+      var stats = function (p) { var r = { done: 0, active: 0, pending: 0 }; p.items.forEach(function (i) { var x = E().planItemStatus(s, p, i).state; if (x === 'done') r.done++; else if (x === 'active') r.active++; else r.pending++; }); return r; };
+      var cards = plans.slice().reverse().map(function (p) {
+        var st = stats(p), locked = E().planLocked(s, p), prj = (s.projects || []).find(function (x) { return x.id === p.projectId; }) || {};
+        return '<a class="card card-pad plan-card' + (p.id === cur.id ? ' sel' : '') + '" href="#/M9-04?plan=' + p.id + '"><div class="row row-between"><b>' + esc(p.title) + '</b>' + (locked ? ui.chip('Locked — linked to applications', 'idle', 'lock') : ui.chip('Editable', 'info', 'pencil')) + '</div>' +
+          '<div class="text-xs text-muted">' + p.id + ' · ' + esc(prj.name || bizName(s, p.businessId)) + ' · made ' + O.fmt.date(p.createdAt) + ' · ' + esc(p.source || 'guided') + '</div>' +
+          '<div class="row gap-2 mt-2">' + ui.chip(st.done + ' approved', 'ok') + ui.chip(st.active + ' applied', 'info') + ui.chip(st.pending + ' pending', 'idle') + '</div></a>';
+      }).join('');
+      var stIcon = { done: ['badge-check', 'ok', 'Approved'], active: ['loader', 'info', 'Applied'], ready: ['circle-play', 'idle', 'Ready to apply'], locked: ['lock', 'idle', 'After prior approvals'] };
+      var cols = E().ROADMAP.map(function (rm) {
+        var items = cur.items.filter(function (i) { return i.road === rm.key; }); if (!items.length) return '';
+        return '<div class="rm-col"><div class="rm-head"><b>' + rm.label + '</b><span>' + rm.sub + '</span><span class="rm-count">' + items.length + '</span></div>' + items.map(function (i) {
+          var r = E().planItemStatus(s, cur, i), svc = O.service(i.svc), m = stIcon[r.state];
+          return '<div class="rm-row"><div class="grow"><b>' + esc(svc.name) + '</b><div class="text-xs text-muted">' + esc(O.agency(svc.agency).short) + ' · ' + i.days + ' days</div>' + (r.app ? '<a class="text-xs" href="#/M9-03/' + r.app.id + '">' + r.app.id + '</a>' : '') + '</div>' + (r.app ? ui.statusChip(r.app.status) : ui.chip(m[2], m[1], m[0])) + '</div>';
         }).join('') + '</div>';
       }).join('');
-      var done = plan.items.filter(function (i) { return E().planItemStatus(s, plan, i).state === 'done'; }).length;
-      return O.shell.wsHead('My plan', esc(plan.title) + ' · from Know Your Approvals on ' + O.fmt.date(plan.createdAt), (ready.length ? '<a class="btn btn-primary" href="#/M7-01?plan=1&services=' + ready.slice(0, 4).join(',') + '">' + icon('square-pen') + 'Apply for the next ' + Math.min(4, ready.length) + '</a>' : '') + '<a class="btn btn-secondary" href="#/M2-04">' + icon('list-checks') + 'Full results</a>', [{ label: 'Dashboard', href: '#/M9-01' }, { label: 'My plan' }]) +
-        '<div class="card card-pad row gap-5 mb-4"><span class="ring" style="--p:' + Math.round(done / plan.items.length * 100) + ';--size:72px" data-label="' + done + '/' + plan.items.length + '"></span><div class="grow"><b>' + done + ' of ' + plan.items.length + ' approvals done</b><div class="progress mt-2"><span style="width:' + Math.round(done / plan.items.length * 100) + '%"></span></div></div>' +
-        '<div class="row gap-4 text-xs">' + Object.keys(stIcon).map(function (k) { return '<span>' + icon(stIcon[k][0], 'ic-sm') + ' ' + stIcon[k][2] + '</span>'; }).join('') + '</div></div>' +
-        '<div class="roadmap">' + cols + '</div>';
+      var st = stats(cur), locked = E().planLocked(s, cur);
+      return head + '<div class="plans-wrap"><div class="col gap-2">' + cards + '</div><div class="col gap-4">' +
+        '<div class="card card-pad"><div class="row row-between row-wrap gap-2"><div><h3 class="mb-0">' + esc(cur.title) + '</h3><div class="text-sm text-muted">' + cur.id + ' · ' + cur.items.length + ' approvals · ' + st.done + ' approved, ' + st.active + ' applied, ' + st.pending + ' pending</div></div>' +
+          '<div class="row gap-2"><a class="btn btn-secondary btn-sm" href="#/M2-04?plan=' + cur.id + '">' + icon('route', 'ic-sm') + 'Roadmap</a>' + (st.pending ? '<a class="btn btn-primary btn-sm" href="#/M7-01?plan=' + cur.id + '">' + icon('square-pen', 'ic-sm') + 'Apply for pending</a>' : '') +
+          (locked ? '' : '<button class="btn btn-ghost btn-sm" data-restart="' + cur.id + '">' + icon('rotate-ccw', 'ic-sm') + 'Restart</button><button class="btn btn-ghost btn-sm" data-remove="' + cur.id + '">' + icon('trash-2', 'ic-sm') + 'Remove</button>') + '</div></div>' +
+          (locked ? '<p class="text-xs text-muted mt-2 mb-0">' + icon('lock', 'ic-sm') + ' Applications have been started against this plan, so it cannot be removed or restarted. For a new project, use <b>Make a plan</b>.</p>' : '<p class="text-xs text-muted mt-2 mb-0">' + icon('info', 'ic-sm') + ' You can restart or remove this plan until you apply. Once you apply, the approvals stay linked to it.</p>') + '</div>' +
+        '<div class="roadmap">' + cols + '</div>' +
+        (cur.conversation && cur.conversation.length ? '<details class="card card-pad"><summary><b>' + icon('message-square-text', 'ic-sm') + ' Know Your Approvals conversation</b> <span class="text-xs text-muted">(' + cur.conversation.length + ' messages)</span></summary><div class="conv">' + cur.conversation.map(function (m) { return '<div class="conv-m ' + m.from + '"><b>' + (m.from === 'user' ? 'You' : 'OSSC AI') + '</b> ' + O.ai.md(m.text) + '</div>'; }).join('') + '</div></details>' : '') + '</div></div>';
+    },
+    mount: function (ctx, root) {
+      function confirmThen(title, text, fn) { var m = ui.modal({ title: title, body: '<p>' + text + '</p>', foot: '<button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" data-ok>Continue</button>' }); O.on(m.el, 'click', '[data-ok]', function () { m.close(); fn(); }); }
+      O.on(root, 'click', '[data-remove]', function (e, el) { var id = el.getAttribute('data-remove');
+        confirmThen('Remove plan ' + id + '?', 'The plan and its recommendations will be deleted. This is only possible because no application has been started against it.', function () { var ok; O.store.update(function (s) { ok = E().removePlan(s, id); }, { action: 'KYA plan removed', target: id }); ui.toast(ok ? 'Plan removed' : 'Plan is locked', '', ok ? 'ok' : 'warn'); O.go('/M9-04'); }); });
+      O.on(root, 'click', '[data-restart]', function (e, el) { var id = el.getAttribute('data-restart');
+        confirmThen('Restart Know Your Approvals?', 'This removes plan ' + id + ' and starts a fresh conversation with OSSC AI. The new plan will be linked to your future applications.', function () { O.store.update(function (s) { E().removePlan(s, id); s.session.kyaDraft = null; }, { action: 'KYA restarted', target: id }); O.go('/M2-01?new=1'); }); });
     }
   });
 
-  /* ---------------- M10-01 Notification centre ---------------- */
   O.screen({
     id: 'M10-01', route: '/M10-01', aliases: ['/notifications'], area: 'investor', roles: ['investor', 'agency', 'manager', 'admin'], title: 'Notifications',
     render: function (ctx) {
