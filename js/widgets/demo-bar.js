@@ -15,38 +15,38 @@
       ['guest', 'M2-02', 'Answer: foreign joint venture, 60-room hotel, Pokhara, leased land'],
       ['guest', 'M2-04', 'See ~12 approvals in 4 stages with time and fees; save the plan'],
       ['guest', 'M4-01', 'Sign up as a foreign national; upload passport (e-KYC)'],
-      ['u-fdi', 'M4-03', 'Choose "I am setting up a new business"; profile created'],
-      ['u-fdi', 'M7-01', 'Start applying: company registration, FDI approval and PAN bundled'],
-      ['u-fdi', 'M7-05', 'Upload documents once (Entity Locker); pay all fees in one payment'],
-      ['u-fdi', 'M9-01', 'Track each application; answer one query; certificates arrive in the locker'] ] },
+      ['u-cons', 'M4-03', 'Choose "I am setting up a new business"; profile created'],
+      ['u-cons', 'M7-01', 'Start applying: company registration, FDI approval and PAN bundled'],
+      ['u-cons', 'M7-05', 'Upload documents once (Entity Locker); pay all fees in one payment'],
+      ['u-cons', 'M9-01', 'Track each application; answer one query; certificates arrive in the locker'] ] },
     { id: 'B', title: 'Agency officer processes an application', steps: [
       ['u-desk', 'M11-01', 'Officer home: 3 cases due today; open the oldest'],
       ['u-desk', 'M11-03', 'AI panel flags an expired lease deed and a capital mismatch'],
       ['u-desk', 'M11-06', 'Send one consolidated query with a 7-day due date; the clock pauses'],
       ['u-cons', 'M10-02', 'Investor replies with a new lease deed from the Entity Locker; clock restarts'],
-      ['u-approver', 'M11-06', 'Approve with e-signature (iPad); certificate goes to the locker'] ] },
+      ['u-desk', 'M11-06', 'Approve with e-signature (iPad); certificate goes to the locker'] ] },
     { id: 'C', title: 'A joint inspection', steps: [
       ['u-case', 'M12-01', 'OSSC case manager combines the DoLOS, DoED and MoFE requests for Trishuli Hydro into one slot'],
       ['u-cons', 'INSP', 'Investor (consultant) confirms the slot from the notification'],
-      ['u-insp', 'M12-02', 'iPhone: go offline, open the inspection, fill checklists, take geo-tagged photos'],
-      ['u-insp', 'M12-05', 'Both sign on the phone; sign-off is saved offline, then synced'],
+      ['u-desk', 'M12-02', 'iPhone: go offline, open the inspection, fill checklists, take geo-tagged photos'],
+      ['u-desk', 'M12-05', 'Both sign on the phone; sign-off is saved offline, then synced'],
       ['u-cons', 'M12-06', 'Report with corrective actions is shown to the investor within 48 hours'] ] },
     { id: 'D', title: 'A grievance goes up the line', steps: [
-      ['u-dom', 'M13-01', 'Report a delay on the industry amendment application'],
-      ['u-griev', 'M13-04', 'L1 Grievance Redressal Cell acknowledges but does not resolve in time'],
+      ['u-cons', 'M13-01', 'Report a delay on the industry amendment application'],
+      ['u-case', 'M13-04', 'L1 Grievance Redressal Cell acknowledges but does not resolve in time'],
       ['time', 'M13-03', 'Time & data: +5 working days — it moves to L2 automatically; investor and L2 notified'],
-      ['u-griev', 'M13-04', 'L2 (OSSC Management Committee) gets the case cleared and resolves'],
-      ['u-dom', 'M13-05', 'Investor rates the resolution'] ] },
+      ['u-case', 'M13-04', 'L2 (OSSC Management Committee) gets the case cleared and resolves'],
+      ['u-cons', 'M13-05', 'Investor rates the resolution'] ] },
     { id: 'E', title: 'A renewal from the compliance calendar', steps: [
-      ['u-dom', 'M10-01', 'Alert: industry registration expires in 58 days'],
-      ['u-dom', 'M14-01', 'Compliance calendar → Renew'],
-      ['u-dom', 'M14-02', 'Form prefilled from the last licence; confirm no changes; sign with OTP and pay'],
+      ['u-cons', 'M10-01', 'Alert: industry registration expires in 58 days'],
+      ['u-cons', 'M14-01', 'Compliance calendar → Renew'],
+      ['u-cons', 'M14-02', 'Form prefilled from the last licence; confirm no changes; sign with OTP and pay'],
       ['u-desk', 'M11-02', 'Desk officer approves the renewal (delegated) — the new licence replaces the old one in the locker'] ] },
     { id: 'F', title: 'Chatbot status check and hand-over', steps: [
       ['u-cons', 'M9-01', 'Open the assistant (bottom right) and ask in Nepali: "मेरो निवेदन किन ढिलो भयो?"'],
       ['u-cons', 'M9-01', 'It shows the status and paused time clock and explains the pending query'],
       ['u-cons', 'M9-01', 'Ask "मान्छेसँग कुरा गर्न चाहन्छु" — the chat goes to a helpdesk agent with its history'],
-      ['u-griev', 'M13-04', 'Agent replies from the helpdesk console; the reply appears in the investor\'s chat'] ] }
+      ['u-case', 'M13-04', 'Agent replies from the helpdesk console; the reply appears in the investor\'s chat'] ] }
   ];
   O.data.JOURNEYS = JOURNEYS;
 
@@ -66,10 +66,13 @@
     var devLabel = { web: 'Web', mobile: 'iPhone', tablet: 'iPad' };
     return '<div class="dd-label">Choose who you are</div>' +
       '<button class="persona ' + (!s.session.loggedIn ? 'active' : '') + '" data-persona="guest"><span class="avatar" style="background:#3a4560;color:#fff">' + icon('globe', 'ic-sm') + '</span><span><b>Public visitor</b><span>Not logged in — public portal</span></span><span class="dev">Web</span></button>' +
-      s.users.map(function (u) {
+      /* Spec §1: only the four demonstration profiles */
+      s.users.filter(function (u) { return u.demo; }).map(function (u) {
+        var what = { investor: 'Investor workspace · 4 companies', agency: 'Agency workspace · switch among 14 organisations', manager: 'Single window, oversight and monitoring', admin: 'Administrator workspace' }[u.role];
         return '<button class="persona ' + (s.session.loggedIn && cur === u.id ? 'active' : '') + '" data-persona="' + u.id + '">' + O.ui.avatar(u.name, u.color) +
-          '<span><b>' + esc(u.name) + '</b><span>' + esc(u.title) + '</span></span><span class="dev">' + devLabel[u.device] + '</span></button>';
-      }).join('');
+          '<span><b>' + esc(O.data.ROLE_LABELS[u.role]) + ' — ' + esc(u.name) + '</b><span>' + esc(what) + '</span></span><span class="dev">' + devLabel[u.device] + '</span></button>';
+      }).join('') +
+      (cur && (s.users.find(function (u) { return u.id === cur; }) || {}).demo === false ? '<p style="color:#9aa6bd;margin:8px 0 0">Signed in as a new investor registered during this demo.</p>' : '');
   }
 
   function journeyList() {
@@ -91,8 +94,8 @@
       '<div class="row gap-2 row-wrap"><button class="dd-btn" data-travel="1">' + icon('fast-forward', 'ic-sm') + '+1 working day</button>' +
       '<button class="dd-btn" data-travel="5">' + icon('fast-forward', 'ic-sm') + '+5 working days</button>' +
       '<button class="dd-btn" data-travel="0">' + icon('rotate-ccw', 'ic-sm') + 'Back to start date</button></div>' +
-      '<div class="dd-label" style="margin-top:18px">Agencies without a persona</div>' +
-      '<p style="color:#9aa6bd;margin:0 0 10px">Journey A: let OCR, IRD and the DoI desk act on the investor\'s applications (click again for the next step: scrutiny → query/approval → approval after reply).</p>' +
+      '<div class="dd-label" style="margin-top:18px">Organisations not being demonstrated</div>' +
+      '<p style="color:#9aa6bd;margin:0 0 10px">Let the participating organisations act on the investor\'s applications (click again for the next step: scrutiny → query/approval → approval after reply).</p>' +
       '<button class="dd-btn" data-process>' + icon('cog', 'ic-sm') + 'Agencies process pending work</button>' +
       '<div class="dd-label" style="margin-top:18px">Demo data</div>' +
       '<p style="color:#9aa6bd;margin:0 0 10px">All data is stored only in this browser. Reset returns every persona, application and document to the starting point.</p>' +

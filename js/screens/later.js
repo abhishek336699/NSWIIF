@@ -70,7 +70,7 @@
     return list;
   }
   O.screen({
-    id: 'M8-06', route: '/M8-06', area: 'agency', roles: ['ossc', 'agency'], title: 'Payment reconciliation', keep: true,
+    id: 'M8-06', route: '/M8-06', area: 'agency', roles: ['manager', 'agency'], title: 'Payment reconciliation', keep: true,
     render: function (ctx) {
       var s = ctx.state, R = L(s).recon, list = txns(s), ran = !!R.ran;
       var res = function (t) { return R.resolved[t.id]; };
@@ -160,7 +160,7 @@
     };
   }
   O.screen({
-    id: 'M17-06', route: '/M17-06', area: 'oversight', roles: ['oversight', 'admin', 'ossc'], title: 'Report builder', keep: true,
+    id: 'M17-06', route: '/M17-06', area: 'manager', roles: ['manager', 'admin'], title: 'Report builder', keep: true,
     render: function (ctx) {
       var ds = DS(), saved = L(ctx.state).reports;
       /* Standard reports — SoP ch.9 and agency SOPs (recipients by designation; assumed schedules) */

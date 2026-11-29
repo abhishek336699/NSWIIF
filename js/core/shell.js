@@ -7,11 +7,9 @@
   'use strict';
   var icon = O.icon, esc = O.esc, t = function (k, e) { return O.t(k, e); };
 
-  O.data.ROLE_LABELS = {
-    investor: 'Investor', ossc: 'OSSC case manager', agency: 'Agency desk officer', approver: 'Approving authority',
-    inspector: 'Inspector', grievance: 'Grievance officer', oversight: 'OIBN senior official', admin: 'System administrator'
-  };
-  O.data.AREA_LABELS = { investor: 'Investor workspace', agency: 'Agency workspace', oversight: 'Oversight', admin: 'Administration' };
+  /* Four demonstration profiles (spec §1) */
+  O.data.ROLE_LABELS = { investor: 'Investor', agency: 'Agency', manager: 'OSSC Manager', admin: 'Administrator' };
+  O.data.AREA_LABELS = { investor: 'Investor workspace', agency: 'Agency workspace', manager: 'Single Window — OSSC Manager', admin: 'Administrator workspace' };
 
   /* ---------- Navigation definitions ---------- */
   var PUBLIC_NAV = [
@@ -58,27 +56,28 @@
     ],
     agency: [
       { label: 'My work', items: [
-        { icon: 'layout-dashboard', label: 'Officer home', href: '#/M11-01' },
-        { icon: 'list-checks', label: 'Work queue', href: '#/M11-02', count: 'queue' },
+        { icon: 'layout-dashboard', label: 'Agency dashboard', href: '#/M11-01' },
+        { icon: 'list-checks', label: 'Application work queue', href: '#/M11-02', count: 'queue' },
+        { icon: 'sparkles', label: 'AI auto-scrutiny', href: '#/M11-04' },
+        { icon: 'bell', label: 'Queries and notifications', href: '#/M10-01', count: 'unread' } ] },
+      { label: 'Coordination', items: [
         { icon: 'messages-square', label: 'Inter-agency consultation', href: '#/M11-07' },
-        { icon: 'calendar-clock', label: 'Inspections calendar', href: '#/M12-01' } ] },
-      { label: 'OSSC desk', items: [
-        { icon: 'user-round-plus', label: 'Assisted mode', href: '#/M11-08' },
-        { icon: 'headset', label: 'Helpdesk console', href: '#/M13-04' },
-        { icon: 'scale', label: 'Payment reconciliation', href: '#/M8-06' } ] },
-      { label: 'Reports', items: [
-        { icon: 'chart-column', label: 'Reports for my agency', href: '#/M17-01' } ] }
+        { icon: 'calendar-clock', label: 'Inspections', href: '#/M12-01' },
+        { icon: 'user-round-plus', label: 'Assisted mode', href: '#/M11-08' } ] }
     ],
-    oversight: [
-      { label: 'Performance', items: [
-        { icon: 'chart-no-axes-combined', label: 'MIS dashboard', href: '#/M17-01' },
+    manager: [
+      { label: 'Single window', items: [
+        { icon: 'layout-dashboard', label: 'Single window dashboard', href: '#/M17-01' },
+        { icon: 'files', label: 'All applications', href: '#/M11-02', count: 'queue' },
+        { icon: 'headset', label: 'Helpdesk and grievances', href: '#/M13-04' },
+        { icon: 'calendar-clock', label: 'Joint inspections', href: '#/M12-01' },
+        { icon: 'scale', label: 'Payment reconciliation', href: '#/M8-06' } ] },
+      { label: 'Oversight and monitoring', items: [
         { icon: 'hourglass', label: 'Time and bottlenecks', href: '#/M17-02' },
         { icon: 'users', label: 'Workload', href: '#/M17-03' },
-        { icon: 'gauge', label: 'Quality', href: '#/M17-04' } ] },
-      { label: 'Projects', items: [
+        { icon: 'gauge', label: 'Quality', href: '#/M17-04' },
         { icon: 'briefcase-business', label: 'Project portfolio', href: '#/M15-01' },
-        { icon: 'siren', label: 'Issue escalation', href: '#/M15-04' } ] },
-      { label: 'Tools', items: [
+        { icon: 'siren', label: 'Issue escalation', href: '#/M15-04' },
         { icon: 'file-chart-column', label: 'Report builder', href: '#/M17-06' } ] }
     ],
     admin: [
@@ -99,7 +98,7 @@
     ]
   };
   /* Roles that share a workspace layout */
-  var AREA_FOR_ROLE = { investor: 'investor', ossc: 'agency', agency: 'agency', approver: 'agency', inspector: 'agency', grievance: 'agency', oversight: 'oversight', admin: 'admin' };
+  var AREA_FOR_ROLE = { investor: 'investor', agency: 'agency', manager: 'manager', admin: 'admin' };
   O.shell = { PUBLIC_NAV: PUBLIC_NAV, APP_NAV: APP_NAV, AREA_FOR_ROLE: AREA_FOR_ROLE };
 
   /* ---------- Public header ---------- */
@@ -178,7 +177,7 @@
 
   /* ---------- App (workspace) shell ---------- */
   function homeFor(p) {
-    return { investor: '#/M9-01', ossc: '#/M11-01', agency: '#/M11-01', approver: '#/M11-01', inspector: '#/M12-01', grievance: '#/M13-04', oversight: '#/M17-01', admin: '#/M18-01' }[p.role] || '#/home';
+    return { investor: '#/M9-01', agency: '#/M11-01', manager: '#/M17-01', admin: '#/M18-01' }[p.role] || '#/home';
   }
   O.shell.homeFor = homeFor;
 
@@ -187,8 +186,15 @@
     if (!p) return '';
     if (key === 'unread') { var n = O.notify.unreadCount(s, p); return n ? n : ''; }
     if (key === 'apps') { return s.applications.filter(function (a) { return (p.businesses || []).indexOf(a.businessId) > -1; }).length || ''; }
-    if (key === 'queue') { return s.applications.filter(function (a) { return a.agency === p.agency && O.workflow.isOpen(a.status); }).length || ''; }
+    if (key === 'queue') { return s.applications.filter(function (a) { return (p.role === 'manager' || a.agency === p.agency) && O.workflow.isOpen(a.status); }).length || ''; }
     return '';
+  }
+
+  /* Agency workspace: one reusable workspace, switch participating organisation (spec §19.3) */
+  function orgSwitcher() {
+    var cur = O.store.get().session.orgId || 'DOI';
+    return '<label class="org-switch" title="Participating organisation (demonstration: switch freely; production: authorised organisations only)">' + icon('building-2', 'ic-sm') +
+      '<select data-org-switch>' + O.data.agencies.filter(function (a) { return !a.extra && a.active !== false; }).map(function (a) { return '<option value="' + a.id + '"' + (a.id === cur ? ' selected' : '') + '>' + esc(a.name) + ' (' + esc(a.short) + ')</option>'; }).join('') + '</select></label>';
   }
 
   function appShell(def, ctx, body) {
@@ -212,7 +218,7 @@
       '<header class="appbar">' +
         '<button class="ab-icon-btn ab-menu-btn" data-sidenav-toggle title="Menu">' + icon('menu') + '</button>' +
         '<a class="ab-brand" href="#/home"><img src="assets/emblem.png" alt=""><span class="ab-title"><b>OSSC Single Window</b><span>Office of the Investment Board Nepal</span></span></a>' +
-        '<span class="ab-area">' + esc(O.data.AREA_LABELS[area] || '') + '</span>' +
+        '<span class="ab-area">' + esc(O.data.AREA_LABELS[area] || '') + '</span>' + (area === 'agency' ? orgSwitcher() : '') +
         '<div class="ab-search">' + icon('search') + '<input placeholder="Search applications, businesses, services…"></div>' +
         '<div class="ab-actions">' +
           '<a class="ab-icon-btn" href="#/M10-01" title="Notifications">' + icon('bell') + (unread ? '<span class="ab-badge">' + unread + '</span>' : '') + '</a>' +
@@ -242,6 +248,8 @@
     if (nt) nt.addEventListener('click', function () { O.$('.gov-nav', root).classList.toggle('open'); });
     var st = O.$('[data-sidenav-toggle]', root);
     if (st) st.addEventListener('click', function () { O.$('#app-shell', root).classList.toggle('nav-open'); });
+    var os = O.$('[data-org-switch]', root);
+    if (os) os.addEventListener('change', function () { var v = os.value; O.store.update(function (s) { s.session.orgId = v; }, { action: 'Agency workspace switched organisation', target: v }); O.ui.toast('Switched to ' + O.agency(v).name, 'Dashboard, queue, checklists and consultations now show this organisation.', 'info'); O.router.refresh(); });
     var sf = O.$('[data-search]', root);
     if (sf) sf.addEventListener('submit', function (e) { e.preventDefault(); O.go('/search?q=' + encodeURIComponent(O.$('input', sf).value)); });
     if (O.demobar) O.demobar.ensure();

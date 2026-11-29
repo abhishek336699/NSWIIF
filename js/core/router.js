@@ -65,8 +65,10 @@
     var r = parse();
     var m = match(r.path);
     var def = m.def;
-    /* Screens shared by several roles pick their workspace from the persona */
-    if (def.areaFor) { var pp = O.persona(); def = Object.assign({}, def, { area: def.areaFor(pp) }); }
+    /* Workspace screens open inside the current profile's own workspace shell
+       (4 profiles: investor, agency, manager, admin — spec §1) */
+    var WS = { investor: 1, agency: 1, manager: 1, admin: 1 }, pp = O.persona();
+    if (WS[def.area] && pp && O.shell.AREA_FOR_ROLE[pp.role] && O.shell.AREA_FOR_ROLE[pp.role] !== def.area) def = Object.assign({}, def, { area: O.shell.AREA_FOR_ROLE[pp.role] });
     current = { def: def, params: m.params, query: r.query, path: r.path };
     O.i18n.scope = (def.area === 'public') ? 'public' : 'app';
     if (O.charts) O.charts.disposeAll();

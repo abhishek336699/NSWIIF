@@ -58,11 +58,11 @@
 
   O.screen({
     id: 'MOB-HOME', route: '/app', area: 'mobile', title: 'App home', lightStatus: true,
-    mount: function (ctx, root) { var p = ctx.persona; if (p && p.role === 'inspector' && O.screenDef('M12-02')) O.screenDef('M12-02').mount(ctx, root); },
+    mount: function (ctx, root) { var p = ctx.persona; if (p && p.role === 'agency' && O.screenDef('M12-02')) O.screenDef('M12-02').mount(ctx, root); },
     render: function (ctx) {
       var p = ctx.persona, s = ctx.state;
       if (!s.session.loggedIn || !p) return signedOut();
-      if (p.role === 'inspector') return O.screenDef('M12-02') ? O.screenDef('M12-02').render(ctx) : inspectorHome(p);
+      if (p.role === 'agency') return O.screenDef('M12-02') ? O.screenDef('M12-02').render(ctx) : inspectorHome(p);
       if (p.role === 'investor') return investorHome(p, s);
       return O.m.header('OSSC Nepal', p.name) + O.m.body('<div class="m-card">' + ui.empty({ icon: 'smartphone', title: 'Not a mobile persona', text: p.name + ' works on the ' + (p.device === 'tablet' ? 'iPad' : 'web') + ' view. Choose an investor or the inspector in the demo bar.' }) + '</div>');
     }

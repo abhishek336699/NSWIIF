@@ -296,7 +296,7 @@
     id: 'M18-11', route: '/M18-11', area: 'admin', roles: R, title: 'Audit logs',
     render: function (ctx) {
       var s = ctx.state, q = (ctx.query.q || '').toLowerCase();
-      var base = [{ at: s.meta.today + 'T08:02', by: 'u-desk', action: 'Login (MFA)', target: '', detail: 'Kathmandu, Chrome' }, { at: s.meta.today + 'T08:05', by: 'u-oibn', action: 'Login (MFA)', target: '', detail: 'iPad' }, { at: s.meta.today + 'T07:58', by: 'u-admin', action: 'Login (MFA)', target: '', detail: 'Kathmandu, Edge' }];
+      var base = [{ at: s.meta.today + 'T08:02', by: 'u-desk', action: 'Login (MFA)', target: '', detail: 'Kathmandu, Chrome' }, { at: s.meta.today + 'T08:05', by: 'u-case', action: 'Login (MFA)', target: '', detail: 'iPad' }, { at: s.meta.today + 'T07:58', by: 'u-admin', action: 'Login (MFA)', target: '', detail: 'Kathmandu, Edge' }];
       var rows = s.audit.concat(base).sort(function (a, b) { return a.at < b.at ? 1 : -1; });
       var prev = 'genesis'; rows.slice().reverse().forEach(function (r) { r.hash = hash(prev + r.at + r.by + r.action + (r.target || '')); r.prev = prev; prev = r.hash; });
       var list = rows.filter(function (r) { return !q || (r.action + ' ' + (r.target || '') + ' ' + (r.detail || '') + ' ' + ((s.users.find(function (u) { return u.id === r.by; }) || {}).name || '')).toLowerCase().indexOf(q) > -1; });

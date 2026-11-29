@@ -31,5 +31,35 @@
     { id: 'DOT',     short: 'DoT',     name: 'Department of Tourism',                                             ne: 'पर्यटन विभाग', tier: 'paper', system: '—', extra: true }
   ];
 
+  /* §19.5 organisation master data — services, systems and coordination from the
+     Key Findings deck (slides 12 and 16–19, Feb 2026). One place for every module. */
+  var MASTER = {
+    OCR:     { type: 'Government office', desc: 'Company name approval, registration, amendments, changes in administration, share transactions, certified copies, dissolution and restoration.', links: ['DOC', 'DOLOS', 'DOI', 'DOIMM'], concern: 'Document validation and authenticity; reliance on notarised documents.' },
+    DOC:     { type: 'Department', desc: 'Customs approvals, duty concessions and approvals for import of machinery and equipment.', links: ['OCR', 'DOLOS'], concern: 'Registration, quota and EXIM code steps not synchronised with company and industry registration.' },
+    DOIMM:   { type: 'Department', desc: 'Visa issuance and extensions, including business and residential visas.', links: ['DOI', 'DOLOS'], concern: 'Integrating with external systems that do not meet equivalent security standards.' },
+    NTA:     { type: 'Regulatory authority', desc: 'Telecom service licences, spectrum and frequency allocation, equipment import permissions, compliance certification, interconnection approvals and network clearances.', links: ['OCR', 'DOC'], concern: 'No robust e-KYC at company registration; cloud infrastructure coordination.' },
+    DOI:     { type: 'Department', desc: 'Industry registration and amendments, renewals, incentives and concessions, foreign investment approvals, technology transfer approvals.', links: ['OCR', 'DOC', 'DOLOS', 'DOIMM', 'NRB'], concern: 'Runs its own OSSC (below NPR 6 bn) in hybrid mode; manual steps to digitise.' },
+    DOLOS:   { type: 'Department', desc: 'Work permit issuance, renewal and extension for foreign nationals (target 7–10 working days).', links: ['DOC', 'OCR', 'DOIMM'], concern: 'Physical interviews and physically signed work permits.' },
+    IRD:     { type: 'Department', desc: 'PAN and VAT registration and amendments; tax clearance certificates.', links: ['OCR', 'DOC'], concern: 'Physical biometric verification for business PAN; certificates issued at local offices.' },
+    MOFE:    { type: 'Ministry', desc: 'Approval of scoping documents, terms of reference and EIA reports; forest land for national priority projects.', links: ['DOED', 'DOMG', 'MOLMCPA'], concern: 'Multi-level review hierarchy; needs document management and structured review workflows.' },
+    MOLMCPA: { type: 'Ministry', desc: 'Land registration, acquisition and lease processing through departments and district offices; the ministry mainly facilitates.', links: ['MOFE'], concern: 'Coordination with MoFE, local bodies, land revenue and survey offices and the Council of Ministers.' },
+    MOPIT:   { type: 'Ministry', desc: 'Reviews technical standards and value-for-money of PPP-related projects; provides recommendations as required.', links: ['MOFE'], concern: 'Service scope still to be finalised with OIBN.' },
+    DOED:    { type: 'Department', desc: 'Technical clearances, licences (issue, extension, revocation), capacity revisions, area amendments, facilitation during construction and operation.', links: ['MOFE', 'NEA'], concern: 'Overlapping jurisdiction between the Electricity Act and the PPP Act.' },
+    NEA:     { type: 'Public utility (authority)', desc: 'Power purchase agreements and power connection facilitation for large projects.', links: ['DOED'], concern: 'Many internal departments; existing DMS supports future integration.' },
+    DOMG:    { type: 'Department', desc: 'Mineral extraction permits, mining permit grant and renewal, mineral export recommendations, processing consent, royalty, monitoring.', links: ['MOFE', 'OCR', 'DOC'], concern: 'Large legacy records to digitise; GIOMS not implemented.' },
+    NRB:     { type: 'Central bank', desc: 'Foreign investment and loan recording, repatriation, payment schedules and related approvals.', links: ['OCR', 'DOI'], concern: 'Service starts on information from OCR and bank statements; IT approval needed for integration.' },
+    DOT:     { type: 'Department', desc: 'Tourism (hotel) licences — outside the 14 consulted agencies; facilitated by the OSSC.', links: ['DOI'], concern: '' }
+  };
+  O.data.agencies.forEach(function (a) {
+    var m = MASTER[a.id] || {};
+    a.type = m.type || 'Government organisation'; a.description = m.desc || ''; a.links = m.links || []; a.concern = m.concern || '';
+    a.active = a.extra ? false : true;
+    a.checklist = a.id;                      /* key into O.engine.CHECKLISTS / service metadata checklists */
+    a.workflow = ['OSSC intake and completeness', 'Desk scrutiny (AI-assisted)', a.tier === 'paper' ? 'Document review in the OSSC workspace' : 'Processing in ' + a.system, 'Decision and e-signature'];
+  });
+  /* Services mapped to an organisation — derived from the catalogue, never hard-coded twice */
+  O.orgServices = function (id) { return (O.data.services || []).filter(function (s) { return s.agency === id; }); };
+  O.orgs = function () { return O.data.agencies.filter(function (a) { return a.active; }); };
+
   O.agency = function (id) { return O.data.agencies.find(function (a) { return a.id === id; }) || { id: id, short: id, name: id }; };
 })(window.OSSC);

@@ -11,10 +11,10 @@
   function offline() { return !!O.store.get().session.offline; }
   function bar() { return offline() ? '<div class="m-offline">' + icon('wifi-off', 'ic-sm') + ' Offline — everything is saved on this phone and syncs later</div>' : ''; }
   function tabs(a) { return O.m.tabbar(O.m.INSPECTOR_TABS, a); }
-  function mine(s) { return s.inspections.filter(function (j) { return j.kind === 'joint' && j.inspectorId === 'u-insp' && ['confirmed', 'pending_sync', 'done', 'reported', 'proposed'].indexOf(j.status) > -1; }); }
+  function mine(s) { return s.inspections.filter(function (j) { return j.kind === 'joint' && j.inspectorId === 'u-desk' && ['confirmed', 'pending_sync', 'done', 'reported', 'proposed'].indexOf(j.status) > -1; }); }
   function joint(s, id) { var j = E().insp(s, id); return j && j.kind === 'joint' ? j : mine(s)[0]; }
   function biz(s, id) { return s.businesses.find(function (b) { return b.id === id; }) || {}; }
-  function guard(ctx) { if (!ctx.persona || ctx.persona.role !== 'inspector') return O.m.nav('Inspection app', '#/app') + O.m.body('<div class="m-card">' + ui.empty({ icon: 'user-round-cog', title: 'For inspectors', text: 'Choose Suresh Gurung (inspector) in the demo bar.', action: '<button class="btn btn-primary" data-open-demobar>Choose persona</button>' }) + '</div>'); return null; }
+  function guard(ctx) { if (!ctx.persona || ctx.persona.role !== 'agency') return O.m.nav('Inspection app', '#/app') + O.m.body('<div class="m-card">' + ui.empty({ icon: 'user-round-cog', title: 'For inspectors', text: 'Choose Suresh Gurung (inspector) in the demo bar.', action: '<button class="btn btn-primary" data-open-demobar>Choose persona</button>' }) + '</div>'); return null; }
 
   /* ---------- M12-02 Today's inspections ---------- */
   O.screen({

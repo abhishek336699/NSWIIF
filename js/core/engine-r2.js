@@ -25,7 +25,7 @@
     var reqs = s.inspections.filter(function (i) { return reqIds.indexOf(i.id) > -1; });
     var j = { id: 'INSP-' + String(s.inspections.length + 101), kind: 'joint', businessId: reqs[0].businessId, site: reqs[0].site,
       agencies: reqs.map(function (r) { return r.agency; }), fromRequests: reqIds, date: date, time: time, status: 'proposed', risk: 'Medium',
-      inspectorId: 'u-insp', checklist: {}, photos: [], signatures: {}, createdAt: O.store.now(), history: [{ at: O.store.now(), by: by, text: 'Joint slot proposed combining ' + reqs.length + ' requests' }] };
+      inspectorId: 'u-desk', checklist: {}, photos: [], signatures: {}, createdAt: O.store.now(), history: [{ at: O.store.now(), by: by, text: 'Joint slot proposed combining ' + reqs.length + ' requests' }] };
     j.agencies.forEach(function (a) { j.checklist[a] = (E.CHECKLISTS[a] || []).map(function (q) { return { q: q, ans: null, comment: '' }; }); });
     reqs.forEach(function (r) { r.status = 'combined'; r.jointId = j.id; });
     s.inspections.unshift(j);
@@ -38,8 +38,8 @@
     if (reschedule) { j.date = O.clock.addWorkingDays(j.date, 2); j.history.push({ at: O.store.now(), by: by, text: 'Investor asked to reschedule — new slot ' + O.fmt.date(j.date) }); }
     j.status = 'confirmed';
     j.history.push({ at: O.store.now(), by: by, text: 'Slot confirmed by the investor' });
-    O.notify.add(s, { to: 'u-insp', type: 'inspection', title: 'Inspection confirmed', body: bizName(s, j.businessId) + ' — ' + O.fmt.date(j.date) + ' ' + j.time, link: 'mobile.html#/M12-03/' + j.id, channels: ['app'] });
-    O.notify.add(s, { to: 'role:ossc', type: 'inspection', title: 'Inspection confirmed', body: j.id + ' confirmed by the investor', link: '#/M12-01', channels: ['app'] });
+    O.notify.add(s, { to: 'u-desk', type: 'inspection', title: 'Inspection confirmed', body: bizName(s, j.businessId) + ' — ' + O.fmt.date(j.date) + ' ' + j.time, link: 'mobile.html#/M12-03/' + j.id, channels: ['app'] });
+    O.notify.add(s, { to: 'role:manager', type: 'inspection', title: 'Inspection confirmed', body: j.id + ' confirmed by the investor', link: '#/M12-01', channels: ['app'] });
   };
   E.addPhoto = function (s, j, caption) {
     var n = j.photos.length;
@@ -71,9 +71,9 @@
   /* ================= Grievances (M13) — SoP Ch. 8 tiers ================= */
   E.GRIEVANCE_LEVELS = [
     null,
-    { level: 1, body: 'Grievance Redressal Cell (OSSC)', role: 'grievance', days: 5, kind: 'Routine' },
-    { level: 2, body: 'OSSC Management Committee (IPF Joint Secretary)', role: 'oversight', days: 15, kind: 'Complex' },
-    { level: 3, body: 'Inter-Agency Coordination Committee (chaired by the IBN CEO)', role: 'oversight', days: 30, kind: 'Critical' }
+    { level: 1, body: 'Grievance Redressal Cell (OSSC)', role: 'manager', days: 5, kind: 'Routine' },
+    { level: 2, body: 'OSSC Management Committee (IPF Joint Secretary)', role: 'manager', days: 15, kind: 'Complex' },
+    { level: 3, body: 'Inter-Agency Coordination Committee (chaired by the IBN CEO)', role: 'manager', days: 30, kind: 'Critical' }
   ];
   E.raiseGrievance = function (s, user, g) {
     var L = E.GRIEVANCE_LEVELS[1];
@@ -82,7 +82,7 @@
     gr.history.push({ at: O.store.now(), level: 1, by: user.id, text: 'Grievance filed through the portal' });
     s.grievances.unshift(gr);
     O.notify.add(s, { to: user.id, type: 'grievance', title: 'Grievance received', body: gr.id + ' — acknowledged within 24 hours. Level 1: ' + L.body + ', resolve by ' + O.fmt.date(gr.deadline) + '.', link: '#/M13-03/' + gr.id });
-    O.notify.add(s, { to: 'role:grievance', type: 'grievance', title: 'New grievance', body: gr.id + ' — ' + gr.category, link: '#/M13-04?open=' + gr.id, channels: ['app'] });
+    O.notify.add(s, { to: 'role:manager', type: 'grievance', title: 'New grievance', body: gr.id + ' — ' + gr.category, link: '#/M13-04?open=' + gr.id, channels: ['app'] });
     return gr;
   };
   E.grievanceAct = function (s, gr, act, by, note) {
@@ -92,7 +92,7 @@
     if (act === 'resolve') {
       /* At level 2+ the OSSC Management Committee gets the stuck case cleared */
       var app = gr.appId && E.app(s, gr.appId);
-      if (app && O.workflow.isOpen(app.status) && gr.level >= 2) E.approve(s, app, 'u-approver', 'Cleared after grievance ' + gr.id + ' was escalated');
+      if (app && O.workflow.isOpen(app.status) && gr.level >= 2) E.approve(s, app, 'u-desk', 'Cleared after grievance ' + gr.id + ' was escalated');
       gr.status = 'resolved'; gr.resolution = { at: O.store.now(), by: by, note: note };
       gr.history.push({ at: O.store.now(), level: gr.level, by: by, text: 'Resolved: ' + note });
       O.notify.add(s, { to: gr.userId, type: 'grievance', title: 'Grievance resolved', body: gr.id + ': ' + note + ' Please rate the resolution.', link: '#/M13-05/' + gr.id });
@@ -106,7 +106,7 @@
     gr.history.push({ at: s.meta.today + 'T09:00', level: gr.level, by: by || 'system', text: (why || 'Not resolved within the deadline') + ' — moved to level ' + gr.level + ': ' + L.body });
     O.notify.add(s, { to: gr.userId, type: 'grievance', title: 'Grievance escalated to level ' + gr.level, body: gr.id + ' is now with the ' + L.body + '. New deadline ' + O.fmt.date(gr.deadline) + '.', link: '#/M13-03/' + gr.id });
     O.notify.add(s, { to: 'role:' + L.role, type: 'grievance', title: 'Escalated grievance (L' + gr.level + ')', body: gr.id + ' — ' + gr.category, link: '#/M13-04?open=' + gr.id, channels: ['app', 'email'] });
-    O.notify.add(s, { to: 'role:grievance', type: 'grievance', title: 'Escalated grievance (L' + gr.level + ')', body: gr.id + ' moved to level ' + gr.level, link: '#/M13-04?open=' + gr.id, channels: ['app'] });
+    O.notify.add(s, { to: 'role:manager', type: 'grievance', title: 'Escalated grievance (L' + gr.level + ')', body: gr.id + ' moved to level ' + gr.level, link: '#/M13-04?open=' + gr.id, channels: ['app'] });
   };
   /* Automatic escalation when demo time passes a deadline */
   O.onTimeTravel = O.onTimeTravel || [];

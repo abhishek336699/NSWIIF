@@ -10,8 +10,7 @@
 (function (O) {
   'use strict';
   var icon = O.icon, esc = O.esc, ui = O.ui, C = function () { return O.charts; }, S = function () { return O.data.stats; };
-  var ROLES = ['oversight', 'admin', 'agency', 'ossc', 'approver', 'grievance'];
-  var areaFor = function (p) { return p && (p.role === 'oversight' || p.role === 'admin') ? 'oversight' : 'agency'; };
+  var ROLES = ['manager', 'admin', 'agency'];
   var NAV = [['M17-01', 'Management'], ['M17-02', 'Time and bottlenecks'], ['M17-03', 'Workload'], ['M17-04', 'Quality'], ['M17-05', 'Drill-down']];
 
   function F(ctx) { var q = ctx.query; return { period: q.period || '12m', agency: q.agency || '', sector: q.sector || '', province: q.province || '', service: q.service || '' }; }
@@ -41,7 +40,7 @@
 
   /* ---------------- M17-01 Management dashboard ---------------- */
   O.screen({
-    id: 'M17-01', route: '/M17-01', area: 'oversight', areaFor: areaFor, roles: ROLES, title: 'MIS — management dashboard',
+    id: 'M17-01', route: '/M17-01', area: 'manager', roles: ROLES, title: 'MIS — management dashboard',
     render: function (ctx) {
       var f = F(ctx), s = S(), k = factor(f), live = liveOpen();
       var rec = Math.round(s.total * k), dec = Math.round(rec * 0.89), back = Math.round(rec * 0.11) + live.length;
@@ -95,7 +94,7 @@
 
   /* ---------------- M17-02 Time analysis ---------------- */
   O.screen({
-    id: 'M17-02', route: '/M17-02', area: 'oversight', areaFor: areaFor, roles: ROLES, title: 'MIS — time and bottlenecks',
+    id: 'M17-02', route: '/M17-02', area: 'manager', roles: ROLES, title: 'MIS — time and bottlenecks',
     render: function (ctx) {
       var f = F(ctx), s = S(), live = liveOpen().filter(function (a) { return O.clock.evaluate(a.clock).state === 'red'; });
       return header('M17-02', 'Time and bottlenecks', 'Where time is spent and which cases breach their standard', f, ctx) +
@@ -125,7 +124,7 @@
 
   /* ---------------- M17-03 Workload ---------------- */
   O.screen({
-    id: 'M17-03', route: '/M17-03', area: 'oversight', areaFor: areaFor, roles: ROLES, title: 'MIS — workload',
+    id: 'M17-03', route: '/M17-03', area: 'manager', roles: ROLES, title: 'MIS — workload',
     render: function (ctx) {
       var f = F(ctx), s = S(), w = s.workload.slice().sort(function (a, b) { return b.open - a.open; });
       return header('M17-03', 'Workload', 'Open cases per officer and desk, and their age', f, ctx) +
@@ -150,7 +149,7 @@
 
   /* ---------------- M17-04 Quality ---------------- */
   O.screen({
-    id: 'M17-04', route: '/M17-04', area: 'oversight', areaFor: areaFor, roles: ROLES, title: 'MIS — quality',
+    id: 'M17-04', route: '/M17-04', area: 'manager', roles: ROLES, title: 'MIS — quality',
     render: function (ctx) {
       var f = F(ctx), s = S(), tq = s.queryReasons.reduce(function (n, x) { return n + x[1]; }, 0);
       return header('M17-04', 'Quality', 'Why applications are queried or rejected, grievances and investor satisfaction', f, ctx) +
@@ -184,7 +183,7 @@
 
   /* ---------------- M17-05 Drill-down ---------------- */
   O.screen({
-    id: 'M17-05', route: '/M17-05', area: 'oversight', areaFor: areaFor, roles: ROLES, title: 'MIS — drill-down',
+    id: 'M17-05', route: '/M17-05', area: 'manager', roles: ROLES, title: 'MIS — drill-down',
     render: function (ctx) {
       var f = F(ctx), q = ctx.query, st = O.store.get();
       var rows = st.applications.map(function (a) { return { id: a.id, live: true, agency: O.agency(a.agency).short, service: O.service(a.serviceId).name, business: (st.businesses.find(function (b) { return b.id === a.businessId; }) || {}).name, status: a.status, clock: a.clock }; });

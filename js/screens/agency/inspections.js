@@ -9,7 +9,7 @@
 (function (O) {
   'use strict';
   var icon = O.icon, esc = O.esc, ui = O.ui, E = function () { return O.engine; };
-  var OFF = ['ossc', 'agency', 'approver', 'inspector', 'oversight'];
+  var OFF = ['manager', 'agency'];
   var ST = { requested: ['Requested', 'info'], combined: ['Combined', 'idle'], proposed: ['Proposed — awaiting investor', 'warn'], confirmed: ['Confirmed', 'ok'], pending_sync: ['Done — waiting to sync', 'purple'], done: ['Done', 'ok'], reported: ['Report issued', 'ok'] };
   function chip(st) { var x = ST[st] || [st, 'idle']; return ui.chip(x[0], x[1]); }
   function biz(s, id) { return s.businesses.find(function (b) { return b.id === id; }) || {}; }
@@ -90,7 +90,6 @@
   /* ---------------- M12-06 Inspection report ---------------- */
   O.screen({
     id: 'M12-06', route: '/M12-06/:id', area: 'agency', roles: ['investor'].concat(OFF), title: 'Inspection report',
-    areaFor: function (p) { return p && p.role === 'investor' ? 'investor' : 'agency'; },
     render: function (ctx) {
       var s = ctx.state, j = E().insp(s, ctx.params.id || ctx.params.rest) || s.inspections.find(function (x) { return x.kind === 'joint'; });
       if (!j) return ui.empty({ icon: 'file-x', title: 'No inspection selected', action: '<a class="btn btn-primary" href="#/M12-01">Calendar</a>' });

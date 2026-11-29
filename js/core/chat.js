@@ -98,10 +98,10 @@
     var p = O.persona(), hour = new Date().getHours(), winter = [10, 11, 0].indexOf(O.parseDate(s.meta.today).getMonth()) > -1, /* Kartik 16 – Magh 15, approx. Nov–Jan */
       open = O.clock.isWorkingDay(s.meta.today) && hour >= 9 && hour < (winter ? 16 : 17);
     var t = { id: 'TKT-2026-' + String(1400 + (s.tickets || []).length), channel: 'chat', userId: p ? p.id : null, name: p ? p.name : 'Website visitor', subject: (ch.messages.filter(function (m) { return m.from === 'user'; })[0] || {}).text || 'Chat with assistant',
-      status: 'open', at: O.store.now(), assignedTo: 'u-griev', chatKey: C.key(), lang: ch.lang, history: ch.messages.map(function (m) { return { from: m.from, text: m.text, at: m.at }; }) };
+      status: 'open', at: O.store.now(), assignedTo: 'u-case', chatKey: C.key(), lang: ch.lang, history: ch.messages.map(function (m) { return { from: m.from, text: m.text, at: m.at }; }) };
     s.tickets.unshift(t);
     ch.ticketId = t.id;
-    O.notify.add(s, { to: 'role:grievance', type: 'info', title: 'Chat handed over', body: t.id + ' — ' + t.name + ': "' + t.subject.slice(0, 60) + '"', link: '#/M13-04?open=' + t.id, channels: ['app'] });
+    O.notify.add(s, { to: 'role:manager', type: 'info', title: 'Chat handed over', body: t.id + ' — ' + t.name + ': "' + t.subject.slice(0, 60) + '"', link: '#/M13-04?open=' + t.id, channels: ['app'] });
     if (open) sys(ch, L(ch, 'Connecting you to a helpdesk agent. Your conversation so far has been shared, so you do not need to repeat anything. Ticket ' + t.id + '.', 'तपाईंलाई सहायता कक्षका कर्मचारीसँग जोडिँदैछ। अहिलेसम्मको कुराकानी पठाइएको छ, दोहोर्याउनु पर्दैन। टिकट ' + t.id + '।'));
     else sys(ch, L(ch, 'Our agents work Monday–Friday, 09:00–16:00 in winter and 09:00–17:00 in summer. I have created ticket ' + t.id + ' with this conversation; an agent will reply by the next working day.', 'हाम्रा कर्मचारी सोमबार–शुक्रबार ०९:००–१७:०० उपलब्ध हुन्छन्। यो कुराकानीसहित टिकट ' + t.id + ' बनाइएको छ; अर्को कार्यदिनभित्र जवाफ आउनेछ।'));
   };

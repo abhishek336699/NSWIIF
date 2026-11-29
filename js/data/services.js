@@ -96,6 +96,9 @@
     /* ---- Land (Annex 5) ---- */
     S('LAND-LEASE', 'MOLMCPA', 'Land lease registration and facilitation', '60-270', 'Lease certificate', 'preconstruction', { mode: 'assisted', fee: 5000, feeTodo: false }),
 
+    /* ---- Ministry of Physical Infrastructure and Transport (Key Findings deck, slide 18) ---- */
+    S('MOPIT-REVIEW', 'MOPIT', 'Technical and value-for-money review (PPP)', '20', 'Recommendation letter', 'preconstruction', { sectors: ['transport', 'urban'], mode: 'assisted', assumed: 'Time standard assumed; the deck notes the ministry\'s service scope is still to be finalised with OIBN.' }),
+
     /* ---- Department of Mines and Geology (Annex 9) ---- */
     S('DOMG-MINE', 'DOMG', 'Mining permit (grant)', '5', 'Mining permit', 'preconstruction', { sectors: ['mining'], mode: 'assisted' }),
 

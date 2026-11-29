@@ -6,7 +6,7 @@
 (function (O) {
   'use strict';
 
-  O.SEED_VERSION = 'r2-1';
+  O.SEED_VERSION = 'p1-3';
   var TODAY = '2026-11-30'; // Monday — demo start date
 
   /* Working days back from TODAY (weekends skipped), for seeding dates */
@@ -34,6 +34,48 @@
     return a;
   }
 
+  function biz(id, name, sector, activity, prov, dist, inv, fshare, status) {
+    return { id: id, name: name, type: fshare >= 100 ? 'foreign' : fshare > 0 ? 'jv' : 'domestic', status: status, sector: sector, activity: activity, location: { province: prov, district: dist, municipality: '', ward: 1 },
+      investment: inv, foreignShare: fshare, uid: 'OSSC-B-' + id.slice(2).toUpperCase(), companyNo: '2' + Math.abs(id.charCodeAt(2) * 7919 % 90000) + '/080/081', pan: '61' + (id.charCodeAt(3) * 104729 % 9000000), completeness: 80,
+      profile: { legalForm: 'Private limited company', shareholders: [], directors: [], products: activity, capacity: activity, employees: { nepali: 120, foreign: 4 } } };
+  }
+  /* Spec §19.7: distinct volumes, services and stages for every participating organisation */
+  function orgQueues() {
+    var n = 4950, out = [];
+    var T = [
+      ['OCR', [['b-kgs', 'OCR-REG', 'submitted', 1], ['b-hpp', 'OCR-SHARE', 'scrutiny', 3], ['b-ktd', 'OCR-AMEND', 'approved', 9], ['b-smx', 'OCR-NAME', 'approved', 4], ['b-dmc', 'OCR-COPY', 'scrutiny', 1], ['b-bdp', 'OCR-AMEND', 'query', 6]]],
+      ['DOC', [['b-bdp', 'DOC-EXEMPT', 'scrutiny', 4], ['b-ktd', 'DOC-EXEMPT', 'approved', 12], ['b-kgs', 'DOC-EXIM', 'submitted', 1]]],
+      ['DOIMM', [['b-ktd', 'IMM-BIZ', 'scrutiny', 3], ['b-dmc', 'IMM-PROJ', 'approved', 8], ['b-hpp', 'IMM-RES', 'replied', 9], ['b-kgs', 'IMM-BIZ', 'submitted', 0]]],
+      ['NTA', [['b-ktd', 'NTA-LIC', 'scrutiny', 8, { incomplete: ['Spectrum requirements'] }], ['b-ktd', 'NTA-SPEC', 'submitted', 2]]],
+      ['DOI', [['b-hpp', 'DOI-IND', 'submitted', 1], ['b-dmc', 'DOI-RENEW', 'approved', 7], ['b-kgs', 'DOI-FDI', 'replied', 11]]],
+      ['DOLOS', [['b-dmc', 'DOLOS-WP', 'scrutiny', 6], ['b-bdp', 'DOLOS-WP', 'query', 9], ['b-ktd', 'DOLOS-WPR', 'approved', 5], ['b-hpp', 'DOLOS-WP', 'submitted', 1], ['b-thp', 'DOLOS-WP', 'escalated', 14]]],
+      ['IRD', [['b-kgs', 'IRD-PAN', 'scrutiny', 2], ['b-smx', 'IRD-TCC', 'approved', 4], ['b-bdp', 'IRD-VAT', 'submitted', 1]]],
+      ['MOFE', [['b-hpp', 'MOFE-EIA', 'scrutiny', 40, { incomplete: ['Public hearing records'] }], ['b-smx', 'MOFE-IEE', 'query', 25], ['b-kgs', 'MOFE-FOREST', 'referred', 30]]],
+      ['MOLMCPA', [['b-kgs', 'LAND-LEASE', 'scrutiny', 45], ['b-smx', 'LAND-LEASE', 'escalated', 75]]],
+      ['MOPIT', [['b-bdp', 'MOPIT-REVIEW', 'scrutiny', 12], ['b-ktd', 'MOPIT-REVIEW', 'submitted', 2]]],
+      ['DOED', [['b-kgs', 'DOED-SURVEY', 'scrutiny', 18], ['b-kgs', 'DOED-GRID', 'submitted', 3]]],
+      ['NEA', [['b-ktd', 'NEA-PERM', 'scrutiny', 9], ['b-dmc', 'NEA-PERM', 'approved', 15], ['b-hpp', 'NEA-TEMP', 'replied', 6]]],
+      ['DOMG', [['b-smx', 'DOMG-MINE', 'scrutiny', 4, { incomplete: ['Approved mining scheme'] }]]],
+      ['NRB', [['b-kgs', 'NRB-FDI', 'scrutiny', 7], ['b-ktd', 'NRB-LOAN', 'query', 16], ['b-dmc', 'NRB-REPAT', 'approved', 14], ['b-hpp', 'NRB-FX', 'submitted', 1]]]
+    ];
+    T.forEach(function (o) {
+      o[1].forEach(function (r) {
+        var a = app('OSSC-2026-00' + (n++), r[0], r[1], r[2], r[3], Object.assign({ assignedTo: r[2] === 'submitted' ? null : 'u-desk' }, r[4] || {}));
+        if (r[2] === 'query' || r[2] === 'replied') {
+          var asked = wdAgo(Math.max(1, Math.floor(r[3] / 2)));
+          a.queries.push({ id: 'q-' + a.id, round: 1, text: 'Please submit the missing supporting document listed in the checklist and confirm the figures in section 3.', by: 'u-desk', at: asked + 'T13:10', due: addWd(asked, 7),
+            reply: r[2] === 'replied' ? { text: 'The document is now attached and the figures are confirmed as per the audited report.', at: wdAgo(1) + 'T10:30', docs: [] } : null });
+          a.clock.pauses.push({ from: asked, to: r[2] === 'replied' ? wdAgo(1) : null, reason: 'Query raised — waiting for investor' });
+          a.timeline.push({ at: asked + 'T13:10', status: 'query', by: 'u-desk', note: 'Query raised' });
+          if (r[2] === 'replied') a.timeline.push({ at: wdAgo(1) + 'T10:30', status: 'replied', by: 'investor', note: 'Clarification submitted by the investor' });
+        }
+        if (r[2] === 'referred') a.timeline.push({ at: wdAgo(5) + 'T12:00', status: 'referred', by: 'u-desk', note: 'Referred to DoED and MoLMCPA for comment' });
+        out.push(a);
+      });
+    });
+    return out;
+  }
+
   O.seed = function () {
     var journeyB = app('OSSC-2026-004812', 'b-nsc', 'DOI-IND', 'scrutiny', 10, {
       assignedTo: 'u-desk', priority: 'high',
@@ -52,20 +94,15 @@
         /* Demo holiday calendar (admin master data) — illustrative */
         holidays: ['2026-12-25', '2027-01-11', '2027-01-15', '2027-02-19', '2027-03-08']
       },
-      session: { personaId: null, loggedIn: false, businessId: 'b-avr', kyaDraft: null },
+      session: { personaId: null, loggedIn: false, businessId: 'b-avr', orgId: 'DOI', kyaDraft: null },
 
       /* ---------- Demo personas (fictional) ---------- */
       users: [
-        { id: 'u-fdi',      name: 'Ingrid Larsen',        role: 'investor',  title: 'Director, Annapurna Valley Resorts (JV partner, Norway)', businesses: ['b-avr'], device: 'web', kyc: 'none', nationality: 'Norwegian', email: 'ingrid.larsen@nordichospitality.example', mobile: '+47 912 34 567', passport: 'NO-31847502', color: '#264f8b' },
-        { id: 'u-dom',      name: 'Ramesh Adhikari',      role: 'investor',  title: 'Managing Director, Himal Agro Foods', businesses: ['b-haf'], device: 'web', kyc: 'verified', nationality: 'Nepali', email: 'ramesh@himalagro.example', mobile: '+977 98510 23456', color: '#1e8e3e' },
-        { id: 'u-cons',     name: 'Sabina Shrestha',      role: 'investor',  title: 'Consultant, Everest Investment Advisory (3 clients)', businesses: ['b-nsc', 'b-thp', 'b-haf'], device: 'web', kyc: 'verified', consultant: true, nationality: 'Nepali', email: 'sabina@everestadvisory.example', mobile: '+977 98410 77881', color: '#8e5bd0' },
-        { id: 'u-case',     name: 'Bikash Thapa',         role: 'ossc',      title: 'OSSC Case Manager, IPF Directorate', agency: 'OIBN', device: 'web', color: '#00a3a3' },
-        { id: 'u-desk',     name: 'Anjana K.C.',          role: 'agency',    title: 'Focal Officer (Desk), Department of Industry', agency: 'DOI', device: 'web', color: '#3b78d8' },
-        { id: 'u-approver', name: 'Hari Prasad Koirala',  role: 'approver',  title: 'Director General, Department of Industry', agency: 'DOI', device: 'tablet', color: '#004289' },
-        { id: 'u-insp',     name: 'Suresh Gurung',        role: 'inspector', title: 'Inspector, Department of Labour and Occupational Safety', agency: 'DOLOS', device: 'mobile', color: '#c77700' },
-        { id: 'u-griev',    name: 'Puja Maharjan',        role: 'grievance', title: 'Grievance Redressal Cell, OSSC', agency: 'OIBN', device: 'web', color: '#c62828' },
-        { id: 'u-oibn',     name: 'Deepak Raj Joshi',     role: 'oversight', title: 'Joint Secretary, IPF Directorate, OIBN', agency: 'OIBN', device: 'tablet', color: '#305489' },
-        { id: 'u-admin',    name: 'Kritika Rai',          role: 'admin',     title: 'System Administrator, OSSC', agency: 'OIBN', device: 'web', color: '#5f6773' }
+        /* Spec §1: only four demonstration profiles */
+        { id: 'u-cons',  name: 'Sabina Shrestha', role: 'investor', demo: true, title: 'Investor — authorised representative of 4 companies', businesses: ['b-avr', 'b-haf', 'b-nsc', 'b-thp'], device: 'web', kyc: 'verified', nationality: 'Nepali', email: 'sabina@everestadvisory.example', mobile: '+977 98410 77881', color: '#8e5bd0' },
+        { id: 'u-desk',  name: 'Anjana K.C.',     role: 'agency',   demo: true, title: 'Agency officer', device: 'web', color: '#3b78d8' },
+        { id: 'u-case',  name: 'Bikash Thapa',    role: 'manager',  demo: true, title: 'OSSC Manager, IPF Directorate, OIBN', agency: 'OIBN', device: 'web', color: '#00a3a3' },
+        { id: 'u-admin', name: 'Kritika Rai',     role: 'admin',    demo: true, title: 'System Administrator, OSSC', agency: 'OIBN', device: 'web', color: '#5f6773' }
       ],
 
       /* ---------- Businesses (brief §9.5, adjusted to the NPR 6 bn OIBN threshold) ---------- */
@@ -95,7 +132,14 @@
           profile: { legalForm: 'Private limited company', incorporated: '2023-08-01', authorisedCapital: 9800000000, paidUpCapital: 4900000000,
             shareholders: [{ name: 'Ganga Cement Holdings Ltd.', nationality: 'India', share: 51 }, { name: 'Palpa Industrial Group', nationality: 'Nepal', share: 49 }],
             directors: [{ name: 'Arvind Mehta', nationality: 'Indian', role: 'Director' }, { name: 'Krishna Bahadur Thapa', nationality: 'Nepali', role: 'Managing Director' }],
-            products: 'Ordinary Portland Cement, Portland Pozzolana Cement', capacity: '3,000 tonnes of clinker per day', employees: { nepali: 420, foreign: 12 } } }
+            products: 'Ordinary Portland Cement, Portland Pozzolana Cement', capacity: '3,000 tonnes of clinker per day', employees: { nepali: 420, foreign: 12 } } },
+        /* Other investors' companies (no demo login) — give every organisation its own queue */
+        biz('b-kgs', 'Western Terai Solar Park Pvt. Ltd.', 'energy', 'Solar farm, 120 MW', 'Lumbini', 'Kapilvastu', 11.5e9, 100, 'setup'),
+        biz('b-bdp', 'Birgunj Dry Port Operations Ltd.', 'transport', 'Dry port expansion (PPP)', 'Madhesh', 'Parsa', 8.6e9, 40, 'construction'),
+        biz('b-ktd', 'Kathmandu Valley Data Centre Pvt. Ltd.', 'ict', 'Tier III data centre and cloud services', 'Bagmati', 'Lalitpur', 6.9e9, 70, 'construction'),
+        biz('b-hpp', 'Hetauda Pharmaceutical Park Pvt. Ltd.', 'manufacturing', 'Pharmaceutical manufacturing park', 'Bagmati', 'Makwanpur', 7.4e9, 35, 'setup'),
+        biz('b-dmc', 'Dhulikhel Medical City Pvt. Ltd.', 'health', 'Hospital and medical college', 'Bagmati', 'Kavrepalanchok', 6.2e9, 30, 'operating'),
+        biz('b-smx', 'Siwalik Minerals and Cement Pvt. Ltd.', 'mining', 'Limestone mining for cement', 'Lumbini', 'Palpa', 6.4e9, 49, 'setup')
       ],
 
       /* ---------- Applications ---------- */
@@ -109,8 +153,12 @@
         app('OSSC-2026-004902', 'b-haf', 'DOI-AMEND', 'submitted', 1, {}),
         app('OSSC-2026-004377', 'b-thp', 'DOED-GEN', 'referred', 41, {}),
         app('OSSC-2026-004121', 'b-thp', 'NEA-PPA', 'escalated', 64, {}),
-        app('OSSC-2026-003980', 'b-haf', 'IRD-TCC', 'approved', 20, {})
-      ],
+        app('OSSC-2026-003980', 'b-haf', 'IRD-TCC', 'approved', 20, {}),
+        /* Annapurna Valley Resorts — plan PLAN-AVR-1: some approvals applied, others pending */
+        app('OSSC-2026-004701', 'b-avr', 'OCR-REG', 'approved', 18, { planId: 'PLAN-AVR-1', cafId: 'CAF-004700' }),
+        app('OSSC-2026-004702', 'b-avr', 'IRD-PAN', 'approved', 15, { planId: 'PLAN-AVR-1', cafId: 'CAF-004700' }),
+        app('OSSC-2026-004703', 'b-avr', 'DOI-FDI', 'scrutiny', 6, { planId: 'PLAN-AVR-1', cafId: 'CAF-004700', assignedTo: 'u-desk' })
+      ].concat(orgQueues()),
 
       documents: [
         { id: 'd-haf-inc', businessId: 'b-haf', type: 'incorporation', title: 'Certificate of Incorporation', issuer: 'Office of the Company Registrar', number: '187654/074/075', issued: '2017-09-12', expiry: null, status: 'issued', kind: 'issued' },
@@ -134,12 +182,23 @@
       ],
 
       kyaPlans: [],
+      /* Spec §13: project ↔ business, plan ↔ project; plans lock once an application uses them */
+      projects: [
+        { id: 'PRJ-AVR', businessId: 'b-avr', name: 'Annapurna Valley Resort — 60 rooms, Pokhara', stage: 'pre-establishment', established: false },
+        { id: 'PRJ-HAF', businessId: 'b-haf', name: 'Himal Agro Foods processing unit, Bharatpur', stage: 'post-establishment', established: true, establishedOn: '2018-03-15' },
+        { id: 'PRJ-NSC', businessId: 'b-nsc', name: 'Nilgiri Cement plant, Palpa', stage: 'pre-establishment', established: false },
+        { id: 'PRJ-THP', businessId: 'b-thp', name: 'Trishuli 25 MW hydropower, Nuwakot', stage: 'pre-establishment', established: false }
+      ],
+      plans: [
+        { id: 'PLAN-AVR-1', projectId: 'PRJ-AVR', businessId: 'b-avr', userId: 'u-cons', title: 'Hotel or resort — Pokhara Metropolitan City', createdAt: wdAgo(22) + 'T16:40', source: 'guided',
+          answers: O.clone(O.data.KYA_SAMPLE), approvals: O.data.KYA_RULES.filter(function (r) { return r.when(O.data.KYA_SAMPLE); }).map(function (r) { return r.svc; }) /* rules applied directly: the engine reads the store, which is being seeded */, conversation: [], locked: true }
+      ],
       drafts: [],
       payments: [
         { id: 'PAY-77120394', businessId: 'b-nsc', method: 'connectIPS', amount: 25500, status: 'success', at: wdAgo(10) + 'T10:12', ref: 'CIPS-551902', lines: [{ svc: 'DOI-IND', agency: 'DOI', amount: 25000 }] }
       ],
       notifications: [
-        { id: 'nt-1', to: 'u-dom', type: 'expiry', icon: 'calendar-x', title: 'Licence expiring in 58 days', body: 'Industry registration certificate DOI-IR-2074-1182 expires soon. Renew now to avoid penalties.', link: '#/M14-01', channels: ['app', 'sms', 'email'], at: TODAY + 'T08:00', read: false },
+        { id: 'nt-1', to: 'u-cons', type: 'expiry', icon: 'calendar-x', title: 'Licence expiring in 58 days', body: 'Industry registration certificate DOI-IR-2074-1182 expires soon. Renew now to avoid penalties.', link: '#/M14-01', channels: ['app', 'sms', 'email'], at: TODAY + 'T08:00', read: false },
         { id: 'nt-2', to: 'role:agency', type: 'sla_risk', icon: 'timer', title: '3 cases due today', body: 'Three applications in your queue reach their time standard today.', link: '#/M11-02', channels: ['app'], at: TODAY + 'T08:05', read: false },
         { id: 'nt-3', to: 'u-cons', type: 'query', icon: 'message-circle-question', title: 'Query raised', body: 'OSSC-2026-004870 — Industrial incentives: please attach audited statements and tax clearance.', link: '#/M10-02/OSSC-2026-004870', channels: ['app', 'sms', 'email'], at: wdAgo(3) + 'T14:21', read: false }
       ],
@@ -152,10 +211,10 @@
       ],
       /* Helpdesk queue (all channels) */
       tickets: [
-        { id: 'TKT-2026-1391', channel: 'phone', userId: null, name: 'Caller (+977 98510 xxxxx)', subject: 'How to get a business visa extension for our CFO?', status: 'open', at: wdAgo(1) + 'T11:20', assignedTo: 'u-griev', history: [{ from: 'agent', text: 'Logged from phone call: caller wants to extend a business visa; asked to share passport and tax clearance.', at: wdAgo(1) + 'T11:24' }] },
-        { id: 'TKT-2026-1393', channel: 'email', userId: 'u-cons', name: 'Sabina Shrestha', subject: 'Receipt for payment PAY-77120394 not received by email', status: 'open', at: wdAgo(1) + 'T15:02', assignedTo: 'u-griev', history: [{ from: 'user', text: 'We paid for the industry registration of Nilgiri Cement but did not get the receipt by email.', at: wdAgo(1) + 'T15:02' }] },
-        { id: 'TKT-2026-1395', channel: 'whatsapp', userId: null, name: 'WhatsApp +91 98xxx', subject: 'Is 100% foreign ownership allowed for a resort?', status: 'open', at: TODAY + 'T08:41', assignedTo: 'u-griev', history: [{ from: 'user', text: 'Is 100% foreign ownership allowed for a resort?', at: TODAY + 'T08:41' }] },
-        { id: 'TKT-2026-1388', channel: 'walkin', userId: 'u-dom', name: 'Ramesh Adhikari', subject: 'Help to fill the amendment form', status: 'closed', at: wdAgo(4) + 'T10:05', assignedTo: 'u-griev', history: [{ from: 'agent', text: 'Helped at the OSSC desk in assisted mode; application submitted.', at: wdAgo(4) + 'T10:40' }] }
+        { id: 'TKT-2026-1391', channel: 'phone', userId: null, name: 'Caller (+977 98510 xxxxx)', subject: 'How to get a business visa extension for our CFO?', status: 'open', at: wdAgo(1) + 'T11:20', assignedTo: 'u-case', history: [{ from: 'agent', text: 'Logged from phone call: caller wants to extend a business visa; asked to share passport and tax clearance.', at: wdAgo(1) + 'T11:24' }] },
+        { id: 'TKT-2026-1393', channel: 'email', userId: 'u-cons', name: 'Sabina Shrestha', subject: 'Receipt for payment PAY-77120394 not received by email', status: 'open', at: wdAgo(1) + 'T15:02', assignedTo: 'u-case', history: [{ from: 'user', text: 'We paid for the industry registration of Nilgiri Cement but did not get the receipt by email.', at: wdAgo(1) + 'T15:02' }] },
+        { id: 'TKT-2026-1395', channel: 'whatsapp', userId: null, name: 'WhatsApp +91 98xxx', subject: 'Is 100% foreign ownership allowed for a resort?', status: 'open', at: TODAY + 'T08:41', assignedTo: 'u-case', history: [{ from: 'user', text: 'Is 100% foreign ownership allowed for a resort?', at: TODAY + 'T08:41' }] },
+        { id: 'TKT-2026-1388', channel: 'walkin', userId: 'u-cons', name: 'Sabina Shrestha', subject: 'Help to fill the amendment form', status: 'closed', at: wdAgo(4) + 'T10:05', assignedTo: 'u-case', history: [{ from: 'agent', text: 'Helped at the OSSC desk in assisted mode; application submitted.', at: wdAgo(4) + 'T10:40' }] }
       ],
       chats: {},
       audit: []

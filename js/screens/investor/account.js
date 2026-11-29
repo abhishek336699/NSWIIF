@@ -122,7 +122,7 @@
 
   /* ---------------- M11-07 Inter-agency consultation ---------------- */
   O.screen({
-    id: 'M11-07', route: '/M11-07', area: 'agency', roles: ['agency', 'ossc', 'approver'], title: 'Inter-agency consultation', keep: true,
+    id: 'M11-07', route: '/M11-07', area: 'agency', roles: ['agency', 'manager'], title: 'Inter-agency consultation', keep: true,
     render: function (ctx) {
       var s = ctx.state, p = ctx.persona, list = s.consultations || [], app = ctx.query.app;
       var mine = s.applications.filter(function (a) { return (p.agency === 'OIBN' || a.agency === p.agency) && O.workflow.isOpen(a.status); });
@@ -153,7 +153,7 @@
 
   /* ---------------- M11-08 Assisted mode (OSSC desk) ---------------- */
   O.screen({
-    id: 'M11-08', route: '/M11-08', area: 'agency', roles: ['ossc', 'agency'], title: 'Assisted mode', keep: true,
+    id: 'M11-08', route: '/M11-08', area: 'agency', roles: ['manager', 'agency'], title: 'Assisted mode', keep: true,
     render: function (ctx) {
       var step = +(ctx.query.step || 1), s = ctx.state;
       var walk = s.session.walkin || {};

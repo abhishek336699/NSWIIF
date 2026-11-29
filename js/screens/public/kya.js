@@ -1,22 +1,29 @@
 /* =====================================================================
-   M2 — AI-based Know Your Approvals (public, works logged out)
-   M2-01 start (welcome; guided or free text)   M2-02 questionnaire
-   M2-03 "We understood your project as…"        M2-04 results
-   M2-05 save / share / apply
-   Answers live in session.kyaDraft so the visitor can sign up and
-   keep them. Approvals come only from O.data.KYA_RULES.
+   M2 — Know Your Approvals as an OSSC AI conversation (spec §3, §4)
+   M2-01 chat (guided questions or free description; Explain/FAQs in chat;
+         Save → in-chat registration with simulated OTP)
+   M2-02 / M2-03 open the same conversation
+   M2-04 results: computed dashboard → 3-stage roadmap with Apply per stage
+         → application options → indicative timeline (bottom)
+   M2-05 save/apply → results
+   The conversation and answers persist in session.kyaDraft (browser storage)
+   and attach to the investor's profile on save / login. Approvals come only
+   from O.data.KYA_RULES (O.engine.kya). AI is SIMULATED (rule-based).
    ===================================================================== */
 (function (O) {
   'use strict';
-  var icon = O.icon, esc = O.esc, ui = O.ui;
+  var icon = O.icon, esc = O.esc, ui = O.ui, E = function () { return O.engine; };
   var QS = function () { return O.data.KYA_QUESTIONS; };
+  var Q = function (k) { return QS().find(function (q) { return q.key === k; }) || {}; };
 
-  function draft() { return O.store.get().session.kyaDraft || { answers: {}, step: 0, mode: 'guided', uncertain: [] }; }
-  function saveDraft(fn) { O.store.update(function (s) { var d = s.session.kyaDraft || { answers: {}, step: 0, mode: 'guided', uncertain: [] }; fn(d); s.session.kyaDraft = d; }); }
+  function blank() { return { answers: {}, messages: [], mode: 'welcome', step: null, uncertain: [] }; }
+  function draft() { return Object.assign(blank(), O.store.get().session.kyaDraft || {}); }
+  function saveDraft(fn) { O.store.update(function (s) { var d = Object.assign(blank(), s.session.kyaDraft || {}); fn(d); s.session.kyaDraft = d; }); }
   function sectorLabel(id) { return (O.data.SECTORS.find(function (s) { return s.id === id; }) || {}).label || '—'; }
   function unitFor(sector) { return { tourism: 'rooms', energy: 'MW', manufacturing: 'tonnes per day', agro: 'tonnes per day', health: 'beds', ict: 'racks' }[sector] || 'units'; }
+  function investor() { var p = O.persona(), s = O.store.get(); return s.session.loggedIn && p && p.role === 'investor' ? p : null; }
 
-  /* Human summary of each answer (used in chips and "why" links) */
+  /* Human summary of each answer */
   function answerText(key, a) {
     var q = QS().find(function (x) { return x.key === key; });
     switch (key) {
@@ -32,58 +39,7 @@
   }
   function answered(key, a) { return answerText(key, a) != null; }
 
-  function kyaHead(title, lead, crumb) {
-    return O.shell.pageHead(title, lead, [{ label: 'Home', href: '#/home' }, { label: 'Know Your Approvals', href: '#/M2-01' }].concat(crumb ? [{ label: crumb }] : []));
-  }
-  function disclaimer() { return '<p class="text-xs text-muted">' + icon('info', 'ic-sm') + ' Indicative. The agency confirms the final list. Results come from the published rules; the assistant only helps you describe your project.</p>'; }
-
-  /* ---------------- M2-01 Start ---------------- */
-  O.screen({
-    id: 'M2-01', route: '/M2-01', aliases: ['/kya'], area: 'public', title: 'Know Your Approvals', keep: true,
-    render: function (ctx) {
-      var d = draft(), started = Object.keys(d.answers).length;
-      return kyaHead('Know Your Approvals', 'Find out which approvals, registrations and clearances your project needs — in what order, how long they take and what they cost.') +
-        '<div class="container kya-start">' +
-          '<div class="kya-welcome card"><div class="kw-bot">' + icon('bot', 'ic-lg') + '</div><div>' +
-            '<h3>Namaste! 🙏 I am the OSSC approvals assistant.</h3>' +
-            '<p>I will ask about ten short questions about your project — who is investing, the sector, the size, the location and the land. It takes about five minutes. At the end you get your personal list of approvals, grouped by stage, with indicative time and fees.</p>' +
-            '<p class="text-sm text-2 mb-0">' + icon('lightbulb', 'ic-sm') + ' Every question has an <b>Explain</b> button and <b>FAQs</b>. You can go back and change any answer. Nothing is submitted to any agency.</p></div></div>' +
-          '<div class="grid grid-2 mt-5">' +
-            '<div class="card card-pad kya-way"><span class="t-icon">' + icon('list-checks') + '</span><h3>Answer guided questions</h3><p class="text-2">One question at a time, with options to choose from. Best if you are new to investing in Nepal.</p>' +
-              '<button class="btn btn-primary btn-lg" data-guided>' + icon('play') + (started ? 'Continue where I left off' : 'Start the questions') + '</button>' + (started ? ' <button class="btn btn-ghost" data-restart>Start again</button>' : '') + '</div>' +
-            '<div class="card card-pad kya-way"><span class="t-icon">' + icon('message-square-text') + '</span><h3>Describe your project in your own words</h3><p class="text-2">Write a few lines in English or Nepali. The assistant turns them into answers that you then confirm.</p>' +
-              '<textarea class="textarea" data-freetext rows="4" placeholder="e.g. We are a Norwegian–Nepali joint venture planning a 60-room hotel in Pokhara…">' + esc(d.freeText || '') + '</textarea>' +
-              '<div class="row row-between mt-2"><button class="link-btn text-sm" data-example>' + icon('wand-sparkles', 'ic-sm') + 'Use an example</button><button class="btn btn-secondary" data-read>' + icon('sparkles') + 'Read my description</button></div></div>' +
-          '</div>' +
-          '<div class="row row-between row-wrap mt-5">' + disclaimer() + '<button class="btn btn-ghost" data-officer>' + icon('headset') + 'Talk to an officer instead</button></div>' +
-        '</div>';
-    },
-    mount: function (ctx, root) {
-      if (ctx.query.sector) saveDraft(function (d) { d.answers.sector = ctx.query.sector; });
-      O.on(root, 'click', '[data-guided]', function () {
-        var a = draft().answers, idx = QS().findIndex(function (q) { return !answered(q.key, a); });
-        saveDraft(function (d) { d.mode = 'guided'; });
-        O.go('/M2-02?q=' + Math.max(0, idx));
-      });
-      O.on(root, 'click', '[data-restart]', function () { saveDraft(function (d) { d.answers = {}; d.step = 0; d.uncertain = []; d.freeText = ''; }); O.go('/M2-02?q=0'); });
-      O.on(root, 'click', '[data-example]', function () {
-        O.$('[data-freetext]', root).value = 'We are a Norwegian–Nepali joint venture (60:40) planning a 60-room luxury hotel and resort in Pokhara, Kaski. Total investment about NPR 7.2 billion. The land will be leased. We will import kitchen, laundry and lift equipment and bring 4 foreign managers; about 140 staff in total.';
-      });
-      O.on(root, 'click', '[data-read]', function () {
-        var text = O.$('[data-freetext]', root).value.trim();
-        if (text.length < 20) { O.ui.toast('Please write a little more', 'Describe who is investing, what, where and how big.', 'warn'); return; }
-        O.simulate({ system: 'agency', title: 'OSSC approvals assistant', subtitle: 'Reading your description (AI)', steps: ['Reading your description…', 'Matching to sectors and activities…', 'Preparing answers for you to confirm…'], result: 'Answers ready — please check them' })
-          .then(function () {
-            var r = readText(text);
-            saveDraft(function (d) { d.freeText = text; d.mode = 'text'; d.answers = r.answers; d.uncertain = r.uncertain; });
-            O.go('/M2-03');
-          });
-      });
-      O.on(root, 'click', '[data-officer]', function () { O.ui.toast('Request sent', 'An OSSC officer will contact you within one working day.', 'ok'); });
-    }
-  });
-
-  /* Simulated "AI" reading of free text: keyword extraction, never guesses silently */
+  /* Free-text reader (simulated NLP): picks facts out of the description */
   function readText(t) {
     var l = t.toLowerCase(), a = {}, unc = [];
     if (/joint venture|jv|partner|nepali.*(norwegian|indian|chinese)|(norwegian|indian|chinese).*nepali/.test(l)) a.investorType = 'jv';
@@ -111,239 +67,348 @@
     return { answers: a, uncertain: unc };
   }
 
-  /* ---------------- M2-02 Questionnaire ---------------- */
-  O.screen({
-    id: 'M2-02', route: '/M2-02', area: 'public', title: 'Know Your Approvals — questions', keep: true,
-    render: function (ctx) {
-      var i = Math.min(QS().length - 1, Math.max(0, +(ctx.query.q || 0)));
-      var q = QS()[i], d = draft(), a = d.answers;
-      var steps = QS().map(function (x, j) { return { label: x.title.replace(/\?$/, ''), state: j === i ? 'current' : answered(x.key, a) ? 'done' : '', href: '#/M2-02?q=' + j }; });
-      return kyaHead('Know Your Approvals', null, 'Question ' + (i + 1) + ' of ' + QS().length) +
-        '<div class="container grid kya-grid">' +
-          '<aside class="card card-pad kya-steps"><div class="row row-between mb-2"><b>Your project</b><span class="text-sm text-muted">' + QS().filter(function (x) { return answered(x.key, a); }).length + '/' + QS().length + '</span></div>' +
-            '<div class="progress mb-4"><span style="width:' + Math.round((i / QS().length) * 100) + '%"></span></div>' + ui.stepper(steps) + '</aside>' +
-          '<section class="card kya-q">' +
-            '<div class="kq-head"><span class="kw-bot sm">' + icon('bot') + '</span><div><span class="text-sm text-muted">Question ' + (i + 1) + ' of ' + QS().length + '</span><h2>' + esc(q.title) + '</h2></div></div>' +
-            '<div class="kq-body">' + questionBody(q, a) + '</div>' +
-            '<div class="kq-help">' +
-              '<button class="btn btn-secondary btn-sm" data-toggle="explain">' + icon('lightbulb', 'ic-sm') + 'Explain</button>' +
-              '<button class="btn btn-secondary btn-sm" data-toggle="faqs">' + icon('circle-help', 'ic-sm') + 'FAQs (' + (q.faqs || []).length + ')</button>' +
-              '<button class="btn btn-ghost btn-sm" data-officer>' + icon('headset', 'ic-sm') + 'Talk to an officer</button></div>' +
-            '<div class="kq-panel hidden" data-panel="explain"><b>' + icon('lightbulb', 'ic-sm') + ' Why we ask this</b><p class="mb-0">' + esc(q.explain) + '</p></div>' +
-            '<div class="kq-panel hidden" data-panel="faqs">' + (q.faqs || []).map(function (f) { return '<details class="acc"><summary>' + esc(f[0]) + icon('chevron-down') + '</summary><div class="acc-body">' + esc(f[1]) + '</div></details>'; }).join('') + '</div>' +
-            '<div class="kq-foot"><button class="btn btn-ghost" data-nav="' + (i - 1) + '"' + (i === 0 ? ' disabled' : '') + '>' + icon('arrow-left') + 'Back</button>' +
-              '<span class="row gap-2"><button class="btn btn-ghost" data-skip>Skip</button><button class="btn btn-primary" data-next>' + (i === QS().length - 1 ? 'See summary' : 'Continue') + icon('arrow-right') + '</button></span></div>' +
-          '</section>' +
-          '<aside class="col gap-4 kya-side"><div class="help-panel"><h5>' + icon('route') + ' So far</h5><div class="col gap-2 text-sm">' +
-            QS().filter(function (x) { return answered(x.key, a); }).map(function (x) { return '<span>' + icon('check', 'ic-sm') + ' ' + esc(answerText(x.key, a)) + '</span>'; }).join('') +
-            (Object.keys(a).length ? '' : '<span class="text-muted">Your answers will appear here.</span>') + '</div></div>' +
-            (O.persona() ? '' : '<div class="card card-pad text-sm"><b>' + icon('save', 'ic-sm') + ' Your answers are kept on this device.</b> Sign up at the end to save the plan to your account.</div>') + '</aside>' +
-        '</div>';
-    },
-    mount: function (ctx, root) {
-      var i = Math.min(QS().length - 1, Math.max(0, +(ctx.query.q || 0))), q = QS()[i];
-      function next() { O.go(i === QS().length - 1 ? '/M2-03' : '/M2-02?q=' + (i + 1)); }
-      O.on(root, 'click', '[data-toggle]', function (e, el) { O.$('[data-panel="' + el.getAttribute('data-toggle') + '"]', root).classList.toggle('hidden'); el.classList.toggle('btn-primary'); });
-      O.on(root, 'click', '[data-nav]', function (e, el) { O.go('/M2-02?q=' + el.getAttribute('data-nav')); });
-      O.on(root, 'click', '[data-skip]', next);
-      O.on(root, 'click', '[data-officer]', function () { O.ui.toast('Request sent', 'An OSSC officer will contact you within one working day.', 'ok'); });
-      /* single choice → save and move on */
-      O.on(root, 'click', '[data-opt]', function (e, el) {
-        var v = el.getAttribute('data-opt'), key = el.getAttribute('data-key');
-        if (q.type === 'multi') {
-          saveDraft(function (d) {
-            var cur = (d.answers[key] || []).filter(function (x) { return x !== 'none'; });
-            if (v === 'none') cur = ['none']; else cur = cur.indexOf(v) > -1 ? cur.filter(function (x) { return x !== v; }) : cur.concat([v]);
-            d.answers[key] = cur; d.uncertain = (d.uncertain || []).filter(function (u) { return u !== key; });
-          });
-          O.router.refresh(); return;
+  /* ---------- Conversation steps (existing questionnaire, one at a time) ---------- */
+  function num(t) { var m = String(t).replace(/,/g, '').match(/(\d+(?:\.\d+)?)/); return m ? parseFloat(m[1]) : null; }
+  function money(t) {
+    var l = String(t).toLowerCase(), n = num(l); if (n == null) return null;
+    if (/crore|cr\b/.test(l)) return n * 1e7; if (/lakh/.test(l)) return n * 1e5; if (/million|mn\b/.test(l)) return n * 1e6;
+    return /billion|bn|arba/.test(l) || n < 1000 ? n * 1e9 : n;
+  }
+  function pickOption(list, t) { var l = String(t).toLowerCase(); return list.find(function (o) { return o.v.toLowerCase() === l || o.label.toLowerCase() === l; }) || list.find(function (o) { return l.indexOf(o.label.toLowerCase().split(' ')[0]) > -1 || o.label.toLowerCase().indexOf(l) > -1; }); }
+  var KEYWORDS = { investorType: { jv: /joint|jv|partner/, foreign: /foreign|100%|overseas/, domestic: /nepali|domestic|local/ } };
+
+  var STEPS = [
+    { key: 'investorType', q: 'investorType', ask: function () { return Q('investorType').title; },
+      chips: function () { return Q('investorType').options.map(function (o) { return { value: o.v, label: o.label }; }); },
+      parse: function (t) { var o = pickOption(Q('investorType').options, t); if (o) return o.v; var k = KEYWORDS.investorType; return k.jv.test(t.toLowerCase()) ? 'jv' : k.foreign.test(t.toLowerCase()) ? 'foreign' : k.domestic.test(t.toLowerCase()) ? 'domestic' : null; },
+      apply: function (a, v) { a.investorType = v; }, done: function (a) { return !!a.investorType; } },
+    { key: 'sector', q: 'sector', ask: function () { return Q('sector').title; },
+      chips: function () { return O.data.SECTORS.map(function (s) { return { value: s.id, label: s.label }; }); },
+      parse: function (t) { var l = t.toLowerCase(); var s = O.data.SECTORS.find(function (x) { return x.id === l || x.label.toLowerCase() === l; }) || O.data.SECTORS.find(function (x) { return x.label.toLowerCase().indexOf(l) > -1 || l.indexOf(x.id) > -1 || x.activities.some(function (y) { return l.indexOf(y.split(' ')[0].toLowerCase()) > -1; }); }); if (/hotel|resort|tour/.test(l)) return 'tourism'; if (/hydro|solar|power|energy/.test(l)) return 'energy'; return s ? s.id : null; },
+      apply: function (a, v) { if (a.sector !== v) { a.activity = null; a.capacityUnit = unitFor(v); } a.sector = v; }, done: function (a) { return !!a.sector; } },
+    { key: 'activity', q: 'activity', ask: function (a) { return Q('activity').title + ' (' + sectorLabel(a.sector) + ')'; },
+      chips: function (a) { var s = O.data.SECTORS.find(function (x) { return x.id === a.sector; }); return (s ? s.activities : []).concat(['Other']); },
+      parse: function (t, a) { var s = O.data.SECTORS.find(function (x) { return x.id === a.sector; }), l = t.toLowerCase(); var m = s && s.activities.find(function (x) { return x.toLowerCase() === l || l.indexOf(x.split(' ')[0].toLowerCase()) > -1; }); return m || (t.trim().length > 2 ? t.trim() : null); },
+      apply: function (a, v) { a.activity = v; }, done: function (a) { return !!a.activity; } },
+    { key: 'investment', q: 'size', ask: function () { return 'What is the total investment? You can write, for example, **7.2 billion** or **85 crore**.'; },
+      chips: function () { return [{ value: '2 bn', label: 'NPR 2 bn' }, { value: '6 bn', label: 'NPR 6 bn' }, { value: '7.2 bn', label: 'NPR 7.2 bn' }, { value: '10 bn', label: 'NPR 10 bn' }]; },
+      parse: function (t) { var v = money(t); return v && v > 0 ? v : null; }, apply: function (a, v) { a.investment = v; }, done: function (a) { return !!a.investment; } },
+    { key: 'capacity', q: 'size', ask: function (a) { return 'What is the capacity, in **' + (a.capacityUnit || unitFor(a.sector)) + '**?'; },
+      chips: function (a) { return ({ tourism: ['30', '60', '120'], energy: ['25', '120', '250'], manufacturing: ['500', '3000'] }[a.sector] || ['10', '50', '100']); },
+      parse: function (t) { var v = num(t); return v != null ? v : null; }, apply: function (a, v) { a.capacity = v; a.capacityUnit = a.capacityUnit || unitFor(a.sector); }, done: function (a) { return a.capacity != null; } },
+    { key: 'beds', q: 'size', when: function (a) { return a.sector === 'tourism'; }, ask: function () { return 'How many **beds** will the hotel have? (51–100 beds need an IEE; more than 100 an EIA.)'; },
+      chips: function (a) { return [String((a.capacity || 50) * 2), '50', '100', '150']; },
+      parse: function (t) { var v = num(t); return v != null ? v : null; }, apply: function (a, v) { a.beds = v; }, done: function (a) { return a.beds != null; } },
+    { key: 'province', q: 'location', ask: function () { return 'Which **province** will the project be in?'; },
+      chips: function () { return Object.keys(O.data.PROVINCES); },
+      parse: function (t) { var l = t.toLowerCase(); if (/pokhara|kaski/.test(l)) return 'Gandaki'; return Object.keys(O.data.PROVINCES).find(function (p) { return l.indexOf(p.toLowerCase()) > -1 || O.data.PROVINCES[p].some(function (d) { return l.indexOf(d.toLowerCase()) > -1; }); }) || null; },
+      apply: function (a, v, t) { a.province = v; var l = String(t || '').toLowerCase(); var d = O.data.PROVINCES[v].find(function (x) { return l.indexOf(x.toLowerCase()) > -1; }); if (d) a.district = d; if (/pokhara/.test(l)) { a.district = 'Kaski'; a.municipality = 'Pokhara Metropolitan City'; } },
+      done: function (a) { return !!a.province; } },
+    { key: 'district', q: 'location', when: function (a) { return !!a.province; }, ask: function (a) { return 'And which **district** in ' + a.province + '?'; },
+      chips: function (a) { return O.data.PROVINCES[a.province] || []; },
+      parse: function (t, a) { var l = t.toLowerCase(); return (O.data.PROVINCES[a.province] || []).find(function (d) { return l.indexOf(d.toLowerCase()) > -1; }) || null; },
+      apply: function (a, v) { a.district = v; if (v === 'Kaski' && !a.municipality) a.municipality = 'Pokhara Metropolitan City'; }, done: function (a) { return !!a.district; } },
+    { key: 'land', q: 'land', ask: function () { return Q('land').title; },
+      chips: function () { return Q('land').options.map(function (o) { return { value: o.v, label: o.label }; }); },
+      parse: function (t) { var o = pickOption(Q('land').options, t); if (o) return o.v; var l = t.toLowerCase(); return /govern/.test(l) ? 'lease_govt' : /lease|rent/.test(l) ? 'lease_private' : /own|buy/.test(l) ? 'own' : /acqui/.test(l) ? 'acquire' : null; },
+      apply: function (a, v) { a.land = v; }, done: function (a) { return !!a.land; } },
+    { key: 'env', q: 'env', multi: true, ask: function () { return Q('env').title + ' Choose all that apply, then **Done**.'; } },
+    { key: 'staff', q: 'staff', ask: function () { return 'How many people will you **employ** when operating?'; },
+      chips: function () { return ['50', '140', '300', '1000']; }, parse: function (t) { var v = num(t); return v != null ? v : null; },
+      apply: function (a, v) { a.staff = v; }, done: function (a) { return a.staff != null; } },
+    { key: 'foreignStaff', q: 'staff', ask: function () { return 'How many of them will be **foreign nationals**? (They need work permits and visas.)'; },
+      chips: function () { return ['0', '4', '12']; }, parse: function (t) { if (/none|no /.test(t.toLowerCase())) return 0; var v = num(t); return v != null ? v : null; },
+      apply: function (a, v) { a.foreignStaff = v; }, done: function (a) { return a.foreignStaff != null; } },
+    { key: 'trade', q: 'trade', multi: true, ask: function () { return Q('trade').title + ' Choose all that apply, then **Done**.'; } },
+    { key: 'fx', q: 'fx', multi: true, when: function (a) { return a.investorType !== 'domestic'; }, ask: function () { return Q('fx').title + ' Choose all that apply, then **Done**.'; } }
+  ];
+  /* multi-select steps use the questionnaire's option lists */
+  STEPS.forEach(function (st) {
+    if (!st.multi) return;
+    st.chips = function (a, picked) { return Q(st.key).options.filter(function (o) { return (picked || []).indexOf(o.v) === -1; }).map(function (o) { return { value: o.v, label: o.label }; }).concat((picked || []).length ? [{ value: '__done', label: 'Done' }] : []); };
+    st.done = function (a) { return (a[st.key] || []).length > 0; };
+  });
+  function stepDef(k) { return STEPS.find(function (s) { return s.key === k; }); }
+  function nextStep(a) { return STEPS.find(function (s) { return (!s.when || s.when(a)) && !s.done(a); }); }
+
+  /* ---------- The conversation controller (persisted turn by turn) ---------- */
+  function startChat(host, side, opts) {
+    var ctl, picked = [];
+    function log(from, text) { saveDraft(function (d) { d.messages.push({ from: from, text: text }); }); }
+    function bot(text, o) { log('bot', text); return ctl.say(text, o); }
+    function setMode(m, step) { saveDraft(function (d) { d.mode = m; if (step !== undefined) d.step = step; }); }
+    function refreshSide() { if (side) side.innerHTML = sideHtml(draft().answers); }
+
+    function ask(st, again) {
+      var a = draft().answers; setMode('guided', st.key);
+      var txt = (again ? '' : '') + st.ask(a);
+      return bot(txt, { chips: st.chips(a, picked), actions: [{ value: 'explain:' + st.q, label: 'Explain', icon: 'lightbulb' }, { value: 'faqs:' + st.q, label: 'FAQs', icon: 'circle-help' }] });
+    }
+    function proceed() {
+      refreshSide();
+      var st = nextStep(draft().answers);
+      if (st) { picked = []; return ask(st); }
+      return finish();
+    }
+    function finish() {
+      var a = draft().answers, r = E().kya(a); setMode('done', null);
+      var by = {}; E().ROADMAP.forEach(function (rm) { by[rm.key] = r.items.filter(function (i) { return E().roadmapStage(i.stage) === rm.key; }).length; });
+      var ags = r.items.map(function (i) { return i.agency.id; }).filter(function (v, i, x) { return x.indexOf(v) === i; }).length;
+      var txt = 'Thank you. Based on your answers, your project needs **' + r.count + ' approvals** from **' + ags + ' agencies**:\n• Pre-registration: ' + by.prereg + '\n• Pre-establishment: ' + by.preest + '\n• Post-establishment: ' + by.postest +
+        '\nIndicative time: about **' + E().roadmapDays(r.items) + ' working days**; government fees about **' + O.fmt.nprShort(r.totalFee) + '**. ' + (r.route === 'OIBN' ? 'Your project will be handled by the **OIBN One Stop Service Centre**.' : 'Your project will be handled by the **Department of Industry OSS**.') +
+        (r.belowMinFdi ? '\n⚠ Foreign investment must be at least NPR 20 million per project.' : '');
+      return bot(txt, { actions: [{ value: 'results', label: 'View my approval roadmap', icon: 'route', primary: true }, { value: 'save', label: 'Save my plan', icon: 'bookmark' }, { value: 'restart', label: 'Start again', icon: 'rotate-ccw' }] });
+    }
+
+    /* Save: logged-in investor saves directly; a guest registers in the chat (spec §3.3) */
+    function save() {
+      var a = draft().answers; if (!a.sector) return bot('Please answer a few questions first — at least the sector — so there is a plan to save.');
+      var p = investor();
+      if (p) return doSave(p, false);
+      setMode('register', 'name');
+      return bot('To save your plan I will create your investor profile. It takes a minute and your plan stays with you.\nWhat is your **full name**?');
+    }
+    function doSave(user, isNew) {
+      var plan, d = draft();
+      O.store.update(function (s) { var u = s.users.find(function (x) { return x.id === user.id; }); plan = E().savePlan(s, u, d.answers, { source: d.freeText ? 'free text' : 'guided', conversation: d.messages }); s.session.kyaDraft = Object.assign({}, d, { planId: plan.id, mode: 'saved' }); }, { action: 'KYA plan saved', target: user.id });
+      return bot((isNew ? 'Welcome, ' + user.name.split(' ')[0] + '! Your investor profile is created. ' : '') + 'Your plan **' + plan.id + '** (' + plan.items.length + ' approvals) is saved to your Investor Workspace, together with this conversation.',
+        { actions: [{ value: 'go:/M9-04', label: 'Open My Plans', icon: 'layout-dashboard', primary: true }, { value: 'results', label: 'View approval roadmap', icon: 'route' }] });
+    }
+    function registerStep(t) {
+      var d = draft(), r = d.reg || {};
+      if (d.step === 'name') { if (t.trim().length < 3) return bot('Please type your full name.'); r.name = t.trim(); saveDraft(function (x) { x.reg = r; x.step = 'mobile'; }); return bot('Thanks, ' + r.name.split(' ')[0] + '. Your **mobile number**? I will send a one-time password to it.'); }
+      if (d.step === 'mobile') {
+        if (E().normMobile(t).length < 7) return bot('That does not look like a mobile number — please type it with digits, for example +977 98XXXXXXXX.');
+        r.mobile = t.trim(); var ex = E().findInvestorByMobile(O.store.get(), r.mobile);
+        if (ex) { r.existing = ex.id; saveDraft(function (x) { x.reg = r; x.step = 'otp'; }); return bot('This number is already registered to **' + ex.name + '**. I have sent a 6-digit OTP to ' + r.mobile + ' to sign you in (demo code: **482913**). Please type it.'); }
+        saveDraft(function (x) { x.reg = r; x.step = 'email'; }); return bot('And your **email address**?');
+      }
+      if (d.step === 'email') { if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(t.trim())) return bot('Please type a valid email address.'); r.email = t.trim(); saveDraft(function (x) { x.reg = r; x.step = 'otp'; }); return bot('I have sent a 6-digit OTP to ' + r.mobile + ' and ' + r.email + ' (demo code: **482913**). Please type it.'); }
+      if (d.step === 'otp') {
+        if (!/^\d{6}$/.test(t.trim())) return bot('Please type the 6-digit code.');
+        return O.simulate({ system: 'otp', title: 'Verifying OTP', steps: ['Checking the one-time password…', 'Verified'], result: 'Verified' }).then(function () {
+          var user, isNew = false;
+          O.store.update(function (s) { var res = r.existing ? { user: s.users.find(function (u) { return u.id === r.existing; }) } : E().registerInvestor(s, { name: r.name, mobile: r.mobile, email: r.email }); user = res.user; isNew = !r.existing; E().login(s, user); }, { action: isNew ? 'Investor profile created (KYA save)' : 'Investor signed in (KYA save)' });
+          saveDraft(function (x) { x.reg = null; });
+          return doSave(user, isNew);
+        });
+      }
+    }
+
+    function onAction(v) {
+      var a = draft().answers;
+      if (v === 'guided') { log('user', 'Answer guided questions'); return proceed(); }
+      if (v === 'free') { log('user', 'Describe my project'); setMode('free', null); return bot('Please describe your project in a few lines — who is investing, what you will do, where, how big, the land and staff. For example: *A Norwegian–Nepali joint venture plans a 60-room, 120-bed resort in Pokhara worth 7.2 billion on leased private land, 140 staff with 4 foreigners, importing kitchen equipment.*'); }
+      if (v.indexOf('explain:') === 0) { var q = Q(v.slice(8)); return bot(q.explain || 'No explanation available.', { chips: chipsNow(), actions: [{ value: 'faqs:' + q.key, label: 'FAQs', icon: 'circle-help' }] }); }
+      if (v.indexOf('faqs:') === 0) { var q2 = Q(v.slice(5)); return bot((q2.faqs || []).map(function (f) { return '**' + f[0] + '**\n' + f[1]; }).join('\n\n') || 'No FAQs yet.', { chips: chipsNow() }); }
+      if (v === 'confirm') { log('user', 'Looks right'); return proceed(); }
+      if (v === 'change') { log('user', 'Change something'); saveDraft(function (d) { d.answers = {}; }); return bot('No problem — let us go through it step by step.').then(proceed); }
+      if (v === 'results') return O.go('/M2-04');
+      if (v === 'save') { log('user', 'Save my plan'); return save(); }
+      if (v === 'restart') return restart();
+      if (v.indexOf('go:') === 0) return O.go(v.slice(3));
+    }
+    function chipsNow() { var d = draft(), st = d.step && stepDef(d.step); return st ? st.chips(d.answers, picked) : []; }
+
+    function onSend(t, fromChip, noLog) {
+      var d = draft();
+      if (!noLog) { if (!fromChip) log('user', t); else log('user', (ctl.log.lastElementChild || {}).textContent || t); }
+      if (d.mode === 'register') return registerStep(t);
+      if (d.mode === 'free') {
+        var r = readText(t);
+        saveDraft(function (x) { x.freeText = t; x.answers = Object.assign({}, x.answers, r.answers); x.uncertain = r.uncertain; x.mode = 'confirm'; });
+        refreshSide();
+        var a = draft().answers, list = ['investorType', 'sector', 'activity', 'size', 'location', 'land', 'env', 'staff', 'trade', 'fx'].map(function (k) { var v = answerText(k, a); return v ? '• ' + Q(k).title.replace(/\?$/, '') + ': **' + v + '**' : null; }).filter(Boolean);
+        return bot('Here is what I understood from your description:\n' + list.join('\n') + (r.uncertain.length ? '\nI was not sure about: ' + r.uncertain.map(function (k) { return Q(k).title.replace(/\?$/, '').toLowerCase(); }).join(', ') + ' — I will ask about anything missing.' : ''),
+          { actions: [{ value: 'confirm', label: 'Looks right — continue', icon: 'check', primary: true }, { value: 'change', label: 'Change something', icon: 'pencil' }] });
+      }
+      if (d.mode === 'guided' && d.step) {
+        var st = stepDef(d.step);
+        if (st.multi) {
+          if (t === '__done' || /^(done|that'?s all|no more)$/i.test(t)) { saveDraft(function (x) { x.answers[st.key] = picked.length ? picked.slice() : ['none']; }); picked = []; return proceed(); }
+          var o = t === '__done' ? null : (Q(st.key).options.find(function (x) { return x.v === t; }) || pickOption(Q(st.key).options, t));
+          if (!o) return bot('Please choose one of the options, or **Done**.', { chips: st.chips(d.answers, picked) });
+          if (o.v === 'none') { picked = []; saveDraft(function (x) { x.answers[st.key] = ['none']; }); return proceed(); }
+          picked.push(o.v); ctl.system(icon('check', 'ic-sm') + ' Selected: ' + esc(o.label));
+          return ctl.chips(st.chips(d.answers, picked));
         }
-        saveDraft(function (d) {
-          d.answers[key] = v;
-          if (key === 'sector') { d.answers.activity = null; d.answers.capacityUnit = unitFor(v); }
-          d.uncertain = (d.uncertain || []).filter(function (u) { return u !== key; });
-        });
-        O.$$('[data-opt]', root).forEach(function (b) { b.classList.toggle('selected', b === el); });
-        setTimeout(next, 220);
-      });
-      /* inputs → save on change */
-      O.$$('[data-in]', root).forEach(function (el) {
-        el.addEventListener('change', function () {
-          var k = el.getAttribute('data-in'), v = el.value;
-          saveDraft(function (d) {
-            if (k === 'investment') d.answers.investment = parseFloat(v) * 1e9 || null;
-            else if (k === 'capacity' || k === 'beds' || k === 'staff' || k === 'foreignStaff') d.answers[k] = v === '' ? null : +v;
-            else d.answers[k] = v;
-            if (k === 'province') d.answers.district = O.data.PROVINCES[v][0];
-          });
-          if (k === 'province') O.router.refresh();
-        });
-      });
-      O.on(root, 'click', '[data-inv]', function (e, el) { O.$('[data-in=investment]', root).value = el.getAttribute('data-inv'); O.$('[data-in=investment]', root).dispatchEvent(new Event('change')); });
-      O.on(root, 'click', '[data-next]', function () { next(); });
-      /* map picker for location */
-      var mapEl = O.$('#kya-map', root);
-      if (mapEl) {
-        var cur = draft().answers.province;
-        var c = O.charts.make(mapEl, { tooltip: { formatter: '{b}' }, series: [{ type: 'map', map: 'nepal', selectedMode: 'single', label: { show: true, fontSize: 10 }, itemStyle: { areaColor: '#e6eefa', borderColor: '#fff' },
-          emphasis: { itemStyle: { areaColor: '#7fb2f0' } }, select: { itemStyle: { areaColor: '#264f8b' }, label: { color: '#fff' } },
-          data: Object.keys(O.data.PROVINCES).map(function (p) { return { name: p, selected: p === cur }; }) }] });
-        if (c) c.on('click', function (p) { var sel = O.$('[data-in=province]', root); sel.value = p.name; sel.dispatchEvent(new Event('change')); });
+        var val = st.parse(t, d.answers);
+        if (val == null) return bot('Sorry, I did not catch that. ' + st.ask(d.answers), { chips: st.chips(d.answers, picked) });
+        saveDraft(function (x) { st.apply(x.answers, val, t); });
+        return proceed();
       }
+      if (d.mode === 'done' || d.mode === 'saved') {
+        if (/save/i.test(t)) return save();
+        if (/roadmap|result|approval/i.test(t)) return O.go('/M2-04');
+        return bot('Your approval plan is ready. You can view the roadmap, save the plan, or start again.', { actions: [{ value: 'results', label: 'View my approval roadmap', icon: 'route', primary: true }, { value: 'save', label: 'Save my plan', icon: 'bookmark' }, { value: 'restart', label: 'Start again', icon: 'rotate-ccw' }] });
+      }
+      /* welcome: typed text → treat as a description */
+      saveDraft(function (x) { x.mode = 'free'; }); return onSend(t, false, true);
     }
-  });
+    function welcome() {
+      setMode('welcome', null);
+      return bot('Namaste! I am **OSSC AI**, your digital assistant from the Office of the Investment Board Nepal. I will help you identify the approvals, registrations, licences and permits required for establishing your business in Nepal.\nHow would you like to start?',
+        { actions: [{ value: 'guided', label: 'Answer guided questions', icon: 'list-checks', primary: true }, { value: 'free', label: 'Describe my project in my own words', icon: 'message-square-text' }] });
+    }
+    function restart() { saveDraft(function (d) { var keep = d.planId; Object.assign(d, blank()); d.prevPlan = keep; }); picked = []; ctl.clear(); refreshSide(); return welcome(); }
 
-  function opt(key, o, sel) {
-    return '<button class="option' + (sel ? ' selected' : '') + '" data-opt="' + esc(o.v) + '" data-key="' + key + '">' + (o.icon ? icon(o.icon) : '') + '<span><span class="o-title">' + esc(o.label) + '</span>' + (o.sub ? '<span class="o-sub">' + esc(o.sub) + '</span>' : '') + '</span></button>';
+    ctl = O.ai.chat(host, { subtitle: 'Know Your Approvals', placeholder: 'Type your answer or describe your project…', onSend: onSend, onAction: onAction,
+      headActions: '<button class="btn btn-secondary btn-sm" data-kya-save>' + icon('bookmark', 'ic-sm') + 'Save</button><button class="btn btn-ghost btn-sm" data-kya-restart title="Start again">' + icon('rotate-ccw', 'ic-sm') + '</button>' });
+    host.addEventListener('click', function (e) {
+      if (e.target.closest('[data-kya-save]')) { log('user', 'Save'); ctl.user('Save'); save(); }
+      if (e.target.closest('[data-kya-restart]')) restart();
+    });
+    /* resume a saved conversation (refresh, navigation, after login) */
+    var d = draft();
+    if (opts && opts.fresh) { restart(); return ctl; }
+    if (d.messages.length) {
+      ctl.replay(d.messages); ctl.system(icon('history', 'ic-sm') + ' Continuing where you left off');
+      if (d.mode === 'guided' && d.step) { ctl.chips(stepDef(d.step).chips(d.answers, [])); }
+      else if (d.mode === 'done' || d.mode === 'saved') ctl.say('Your plan is ready.', { instant: true, actions: [{ value: 'results', label: 'View my approval roadmap', icon: 'route', primary: true }, { value: 'save', label: d.planId ? 'Save again as a new plan' : 'Save my plan', icon: 'bookmark' }, { value: 'restart', label: 'Start again', icon: 'rotate-ccw' }] });
+      else if (d.mode === 'welcome') ctl.say('How would you like to start?', { instant: true, actions: [{ value: 'guided', label: 'Answer guided questions', icon: 'list-checks', primary: true }, { value: 'free', label: 'Describe my project in my own words', icon: 'message-square-text' }] });
+    } else welcome();
+    return ctl;
   }
 
-  function questionBody(q, a) {
-    switch (q.type) {
-      case 'options': return '<div class="option-grid">' + q.options.map(function (o) { return opt(q.key, o, a[q.key] === o.v); }).join('') + '</div>';
-      case 'multi': return '<p class="text-sm text-muted">Choose all that apply.</p><div class="option-grid">' + q.options.map(function (o) { return opt(q.key, o, (a[q.key] || []).indexOf(o.v) > -1); }).join('') + '</div>';
-      case 'sector': return '<div class="option-grid">' + O.data.SECTORS.map(function (s) { return opt('sector', { v: s.id, label: s.label, sub: s.activities.slice(0, 2).join(', '), icon: s.icon }, a.sector === s.id); }).join('') + '</div>';
-      case 'activity':
-        if (!a.sector) return ui.alert('info', 'Choose a sector first', 'Go back one question to pick your sector.');
-        var sec = O.data.SECTORS.find(function (s) { return s.id === a.sector; });
-        return '<p class="text-sm text-muted">' + esc(sec.label) + '</p><div class="option-grid">' + sec.activities.concat(['Other']).map(function (x) { return opt('activity', { v: x, label: x }, a.activity === x); }).join('') + '</div>';
-      case 'size':
-        return '<div class="grid grid-2"><div class="field"><label>Total investment</label><div class="input-group"><input class="input" type="number" step="0.1" min="0" data-in="investment" value="' + (a.investment ? +(a.investment / 1e9).toFixed(2) : '') + '" placeholder="e.g. 7.2"><span class="addon">NPR billion</span></div>' +
-          '<div class="row row-wrap gap-2 mt-2">' + ['0.5', '2', '6', '7.2', '10'].map(function (v) { return '<button class="chip chip-outline" data-inv="' + v + '">NPR ' + v + ' bn</button>'; }).join('') + '</div>' +
-          '<span class="help">Above NPR 6 billion (or energy above 200 MW) → OIBN One Stop Service Centre. Below → Department of Industry OSS.</span></div>' +
-          '<div class="field"><label>Capacity</label><div class="input-group"><input class="input" type="number" min="0" data-in="capacity" value="' + (a.capacity || '') + '" placeholder="e.g. 60"><span class="addon">' + esc(a.capacityUnit || unitFor(a.sector)) + '</span></div><span class="help">Rooms for hotels, MW for power, tonnes per day for factories.</span></div>' +
-          (a.sector === 'tourism' ? '<div class="field"><label>Number of beds</label><div class="input-group"><input class="input" type="number" min="0" data-in="beds" value="' + (a.beds || '') + '" placeholder="e.g. 120"><span class="addon">beds</span></div><span class="help">51–100 beds → IEE; more than 100 beds → EIA (Environment Protection Rules 2077).</span></div>' : '') + '</div>';
-      case 'location':
-        var prov = a.province || '';
-        return '<div class="grid" style="grid-template-columns:1fr 1.2fr;gap:20px"><div>' +
-          '<div class="field"><label>Province</label><select class="select" data-in="province"><option value="">Choose…</option>' + Object.keys(O.data.PROVINCES).map(function (p) { return '<option' + (p === prov ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></div>' +
-          '<div class="field"><label>District</label><select class="select" data-in="district"' + (prov ? '' : ' disabled') + '>' + (prov ? O.data.PROVINCES[prov].map(function (d) { return '<option' + (d === a.district ? ' selected' : '') + '>' + d + '</option>'; }).join('') : '<option>Choose a province first</option>') + '</select></div>' +
-          '<div class="field"><label>Municipality (optional)</label><input class="input" data-in="municipality" value="' + esc(a.municipality || '') + '" placeholder="e.g. Pokhara Metropolitan City"></div></div>' +
-          '<div><div class="text-sm text-muted mb-2">' + icon('map-pin', 'ic-sm') + ' Or click your province on the map</div><div id="kya-map" style="height:220px"></div></div></div>';
-      case 'staff':
-        return '<div class="grid grid-2"><div class="field"><label>Total staff when operating</label><input class="input" type="number" min="0" data-in="staff" value="' + (a.staff != null ? a.staff : '') + '" placeholder="e.g. 140"></div>' +
-          '<div class="field"><label>Of whom foreign nationals</label><input class="input" type="number" min="0" data-in="foreignStaff" value="' + (a.foreignStaff != null ? a.foreignStaff : '') + '" placeholder="e.g. 4"><span class="help">Each foreign employee needs a work permit and a visa.</span></div></div>';
-    }
-    return '';
+  function sideHtml(a) {
+    var rows = ['investorType', 'sector', 'activity', 'size', 'location', 'land', 'env', 'staff', 'trade', 'fx'].map(function (k) { var v = answerText(k, a); return '<div class="kya-fact' + (v ? ' set' : '') + '">' + icon(v ? 'circle-check' : 'circle', 'ic-sm') + '<span><span class="text-xs text-muted">' + esc(Q(k).title.replace(/\?$/, '')) + '</span><br>' + (v ? esc(v) : '<span class="text-muted">—</span>') + '</span></div>'; }).join('');
+    var n = a.sector ? E().kya(a).count : 0;
+    return '<h5>' + icon('clipboard-list', 'ic-sm') + ' Your project so far</h5>' + rows + (n ? '<div class="kya-live">' + icon('sparkles', 'ic-sm') + ' <b>' + n + '</b> approvals identified so far</div>' : '');
   }
 
-  /* ---------------- M2-03 We understood your project as… ---------------- */
-  O.screen({
-    id: 'M2-03', route: '/M2-03', area: 'public', title: 'We understood your project as…',
-    render: function () {
-      var d = draft(), a = d.answers, unc = d.uncertain || [];
-      var missing = QS().filter(function (q) { return !answered(q.key, a); });
-      var chips = QS().map(function (q, i) {
-        var txt = answerText(q.key, a), u = unc.indexOf(q.key) > -1;
-        return '<a class="kya-chip' + (u ? ' unsure' : '') + (txt ? '' : ' empty') + '" href="#/M2-02?q=' + i + '"><span class="kc-q">' + esc(q.title.replace(/\?$/, '')) + '</span><span class="kc-a">' + (txt ? esc(txt) : 'Not answered') + '</span>' +
-          (u ? '<span class="kc-flag">' + icon('circle-help', 'ic-sm') + 'Please check</span>' : '') + '<span class="kc-edit">' + icon('pencil', 'ic-sm') + '</span></a>';
-      }).join('');
-      var follow = unc.indexOf('land') > -1 ? '<div class="card card-pad mt-4" style="border-left:4px solid var(--accent)"><b>' + icon('bot', 'ic-sm') + ' One quick follow-up</b><p class="text-2">You said the land will be leased. Is it <b>private land</b> or <b>government land</b>? This changes the time a lot (about 15 vs 60–270 working days).</p>' +
-        '<div class="row gap-2"><button class="btn btn-secondary btn-sm" data-land="lease_private">Private land</button><button class="btn btn-secondary btn-sm" data-land="lease_govt">Government land</button></div></div>' : '';
-      return kyaHead('We understood your project as…', 'Check the answers below. Click any card to change it. Cards marked "Please check" are ones the assistant was not sure about.', 'Summary') +
-        '<div class="container"><div class="kya-chips">' + chips + '</div>' + follow +
-        (missing.length ? '<div class="mt-4">' + ui.alert('warn', missing.length + ' question(s) not answered', 'You can still see results, but they may be less complete.') + '</div>' : '') +
-        '<div class="row row-between mt-5">' + disclaimer() + '<a class="btn btn-primary btn-lg" href="#/M2-04">' + icon('list-checks') + 'See my approvals</a></div></div>';
-    },
-    mount: function (ctx, root) {
-      O.on(root, 'click', '[data-land]', function (e, el) { saveDraft(function (d) { d.answers.land = el.getAttribute('data-land'); d.uncertain = d.uncertain.filter(function (u) { return u !== 'land'; }); }); });
-    }
+  /* ---------------- M2-01 / M2-02 / M2-03 Conversation ---------------- */
+  ['M2-01', 'M2-02', 'M2-03'].forEach(function (id) {
+    O.screen({
+      id: id, route: '/' + id, aliases: id === 'M2-01' ? ['/kya'] : [], area: 'public', title: 'Know Your Approvals — OSSC AI', keep: true,
+      render: function () {
+        return O.shell.pageHead('Know Your Approvals', 'Chat with OSSC AI to find the approvals, registrations, licences and permits your project needs — in what order, how long they take and what they cost.', [{ label: 'Home', href: '#/home' }, { label: 'Know Your Approvals' }]) +
+          '<div class="container kya-chat-wrap"><div data-kya-chat></div><aside class="card card-pad kya-side" data-kya-side></aside></div>';
+      },
+      mount: function (ctx, root) {
+        if (ctx.query.sector) saveDraft(function (d) { if (!d.answers.sector) d.answers.sector = ctx.query.sector; });
+        var side = O.$('[data-kya-side]', root); side.innerHTML = sideHtml(draft().answers);
+        startChat(O.$('[data-kya-chat]', root), side, { fresh: ctx.query.new === '1' });
+        if (ctx.query.new === '1') history.replaceState(null, '', '#/M2-01');
+      }
+    });
   });
 
-  /* ---------------- M2-04 Results ---------------- */
-  O.screen({
-    id: 'M2-04', route: '/M2-04', area: 'public', title: 'Your approvals',
-    render: function () {
-      var a = draft().answers;
-      if (!a.sector) return kyaHead('Your approvals', null, 'Results') + '<div class="container"><div class="card">' + ui.empty({ icon: 'list-checks', title: 'Answer a few questions first', action: '<a class="btn btn-primary" href="#/M2-01">Start Know Your Approvals</a>' }) + '</div></div>';
-      var r = O.engine.kya(a);
-      var qIndex = function (key) { return QS().findIndex(function (q) { return q.key === key; }); };
-      var route = r.route === 'OIBN'
-        ? ui.alert('ok', 'Handled by the OIBN One Stop Service Centre', ((a.investment || 0) > 6e9 ? 'Your investment of ' + O.fmt.nprShort(a.investment) + ' is above NPR 6 billion.' : 'Energy projects above 200 MW are handled by OIBN.') + ' A case manager at OIBN will coordinate all agencies for you.', 'building-2')
-        : ui.alert('info', 'Handled by the Department of Industry One Stop Service', 'Projects up to NPR 6 billion are facilitated by the DoI OSS. The same single window, account and application form apply.', 'building');
-      if (r.belowMinFdi) route += ui.alert('warn', 'Below the minimum foreign investment', 'Foreign investment must be at least NPR 20 million per project (Department of Industry). Increase the amount or change the investor type.');
-      var stagesHtml = r.stages.map(function (st, si) {
-        return '<div class="kya-stage"><div class="ks-head"><span class="ks-num">' + (si + 1) + '</span><h3>' + esc(st.label) + '</h3><span class="text-sm text-muted">' + st.items.length + ' approval' + (st.items.length > 1 ? 's' : '') + ' · up to ' + st.days + ' working days (run in parallel)</span></div>' +
-          '<div class="grid grid-2">' + st.items.map(function (it) {
-            var s = it.service;
-            return '<div class="card kya-res"><div class="row row-between" style="align-items:flex-start"><div><b class="kr-title">' + esc(s.name) + '</b><div class="text-sm text-2">' + icon('landmark', 'ic-sm') + ' ' + esc(it.agency.name) + '</div></div>' +
-              (it.mandatory ? '<span class="tag">Mandatory</span>' : '<span class="tag tag-sim">Conditional</span>') + '</div>' +
-              '<div class="kr-why">' + icon('sparkles', 'ic-sm') + '<span>' + esc(it.why) + ' <a href="#/M2-02?q=' + qIndex(it.trigger) + '" class="text-xs">Your answer: ' + esc(answerText(it.trigger, a) || '—') + '</a></span></div>' +
-              '<div class="row row-wrap gap-2"><span class="chip chip-info">' + icon('clock', 'ic-sm') + it.days + ' working days</span><span class="chip chip-outline">' + icon('receipt', 'ic-sm') + (s.fee == null ? 'Fee TBC' : it.fee ? 'NPR ' + O.fmt.num(it.fee) : 'No fee') + '</span>' +
-              (s.docs.length ? '<span class="chip chip-outline">' + icon('files', 'ic-sm') + s.docs.length + ' documents</span>' : '') +
-              (it.depends.length ? '<span class="chip chip-outline" title="Starts after">' + icon('git-branch', 'ic-sm') + 'After ' + it.depends.map(function (x) { return O.agency(O.service(x).agency).short; }).join(', ') + '</span>' : '') + '</div>' +
-              '<a class="text-sm" href="#/M1-04/' + s.id + '">Service details ' + icon('arrow-right', 'ic-sm') + '</a></div>';
-          }).join('') + '</div></div>';
-      }).join('');
-      return kyaHead('Your approvals', esc(answerText('activity', a) || '') + ' · ' + esc(answerText('location', a) || '') + ' · ' + esc(answerText('investorType', a) || ''), 'Results') +
-        '<div class="container col gap-5">' +
-          '<div class="grid grid-4">' + ui.kpi({ icon: 'list-checks', label: 'Approvals needed', value: String(r.count), sub: r.stages.length + ' stages' }) +
-            ui.kpi({ icon: 'hourglass', label: 'Indicative total time', value: r.totalDays + ' days', sub: '≈ ' + Math.round(r.totalDays / 21) + ' months of working days' }) +
-            ui.kpi({ icon: 'receipt', label: 'Indicative government fees', value: O.fmt.nprShort(r.totalFee), sub: 'Some fees still to be confirmed' }) +
-            ui.kpi({ icon: 'building-2', label: 'Agencies involved', value: String(r.items.map(function (i) { return i.agency.id; }).filter(function (v, i, arr) { return arr.indexOf(v) === i; }).length), sub: 'One application form for all' }) + '</div>' +
-          route +
-          '<div class="card"><div class="card-head"><h3>' + icon('chart-gantt') + ' Indicative timeline</h3><span class="text-sm text-muted">Approvals within a stage run in parallel</span></div><div id="kya-gantt" style="height:' + (80 + r.items.length * 26) + 'px"></div></div>' +
-          '<div class="kya-actions card card-pad">' +
-            '<button class="btn btn-primary" data-apply>' + icon('square-pen') + 'Start applying</button>' +
-            '<button class="btn btn-secondary" data-save>' + icon('bookmark') + 'Save as my plan</button>' +
-            '<button class="btn btn-secondary" data-print>' + icon('download') + 'Download PDF</button>' + '<a class="btn btn-ghost" href="#/M2-06">' + icon('git-compare') + 'Compare scenarios</a>' +
-            '<button class="btn btn-secondary" data-share>' + icon('link') + 'Share link</button>' +
-            '<a class="btn btn-ghost" href="#/M2-03">' + icon('pencil') + 'Change answers</a>' +
-            '<a class="btn btn-ghost" href="#/M2-06">' + icon('git-compare') + 'Compare scenarios</a></div>' +
-          stagesHtml + disclaimer() + '</div>';
-    },
-    mount: function (ctx, root) {
-      var a = draft().answers; if (!a.sector) return;
-      var r = O.engine.kya(a), rows = [], start = 0;
-      r.stages.forEach(function (st) { st.items.forEach(function (it) { rows.push({ name: it.service.name + ' (' + it.agency.short + ')', start: start, end: start + it.days, stage: st.label }); }); start += st.days; });
-      rows.reverse();
-      var P = O.charts.PALETTE, stageColor = { 'Set up': P[0], 'Before construction': P[1], 'Construction': P[2], 'Operation': P[3] };
-      O.charts.make('#kya-gantt', {
-        grid: { left: 290, right: 30, top: 10, bottom: 30 },
-        tooltip: { formatter: function (p) { var d = rows[p.dataIndex]; return d.name + '<br>' + d.stage + ': working day ' + d.start + ' → ' + d.end; } },
-        xAxis: { type: 'value', name: 'working days', nameLocation: 'end', nameTextStyle: { color: '#8a919e' } },
-        yAxis: { type: 'category', data: rows.map(function (d) { return d.name; }), axisLabel: { width: 270, overflow: 'truncate' } },
-        series: [{ type: 'bar', stack: 'g', itemStyle: { color: 'transparent' }, data: rows.map(function (d) { return d.start; }), tooltip: { show: false } },
-          { type: 'bar', stack: 'g', barWidth: 14, data: rows.map(function (d) { return { value: d.end - d.start, itemStyle: { color: stageColor[d.stage], borderRadius: 4 } }; }) }]
+  /* ---------------- Auth check for Apply (spec §4.4): OTP login or quick profile ---------------- */
+  function authThen(cb) {
+    var p = investor(); if (p) return cb(p);
+    var m = ui.modal({ title: 'Log in or create your investor profile', body:
+      '<p class="text-sm text-2">Your approval plan and selection are kept — you continue right after verification.</p>' +
+      '<div class="field"><label>Mobile number</label><input class="input" data-am value="+977 98410 77881"></div>' +
+      '<div class="field hidden" data-anew><label>Full name</label><input class="input" data-an placeholder="Your full name"></div>' +
+      '<div class="field hidden" data-anew2><label>Email</label><input class="input" data-ae placeholder="you@example.com"></div>' +
+      '<div class="field hidden" data-aotp><label>One-time password <span class="text-xs text-muted">(demo code 482913)</span></label><input class="input" data-ao inputmode="numeric" maxlength="6"></div>',
+      foot: '<button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" data-anext>Send OTP</button>' });
+    var stage = 'mobile', existing = null;
+    O.on(m.el, 'click', '[data-anext]', function (e, b) {
+      if (stage === 'mobile') {
+        var mob = O.$('[data-am]', m.el).value; if (E().normMobile(mob).length < 7) { ui.toast('Enter a valid mobile number', '', 'warn'); return; }
+        existing = E().findInvestorByMobile(O.store.get(), mob);
+        if (!existing) { O.$('[data-anew]', m.el).classList.remove('hidden'); O.$('[data-anew2]', m.el).classList.remove('hidden'); }
+        O.$('[data-aotp]', m.el).classList.remove('hidden'); stage = 'otp'; b.textContent = existing ? 'Verify and log in' : 'Verify and create profile';
+        ui.toast('OTP sent', 'Demo code: 482913', 'info'); return;
+      }
+      if (!/^\d{6}$/.test(O.$('[data-ao]', m.el).value)) { ui.toast('Enter the 6-digit code', '', 'warn'); return; }
+      if (!existing && O.$('[data-an]', m.el).value.trim().length < 3) { ui.toast('Enter your name', '', 'warn'); return; }
+      m.close();
+      O.simulate({ system: 'otp', title: 'Verifying OTP', steps: ['Checking the one-time password…', existing ? 'Signing you in…' : 'Creating your investor profile…'], result: 'Verified' }).then(function () {
+        var user;
+        O.store.update(function (s) { user = existing ? s.users.find(function (u) { return u.id === existing.id; }) : E().registerInvestor(s, { name: O.$('[data-an]', m.el).value.trim(), mobile: O.$('[data-am]', m.el).value, email: O.$('[data-ae]', m.el).value.trim() }).user; E().login(s, user); }, { action: existing ? 'Investor signed in (Apply)' : 'Investor profile created (Apply)' });
+        cb(O.persona());
       });
-      O.on(root, 'click', '[data-print]', function () { window.print(); });
-      O.on(root, 'click', '[data-share]', function () {
-        var url = location.href.split('#')[0] + '#/M2-04';
-        try { navigator.clipboard.writeText(url); } catch (e) { /* ignore */ }
-        O.ui.toast('Link copied', 'Anyone with the link can see this list (demo).', 'ok');
-      });
-      O.on(root, 'click', '[data-save]', function () { O.go('/M2-05?do=save'); });
-      O.on(root, 'click', '[data-apply]', function () { O.go('/M2-05?do=apply'); });
-    }
-  });
+    });
+  }
 
-  /* ---------------- M2-05 Save, share, apply ---------------- */
+  /* Plan behind the result page: ?plan=ID, the saved draft plan, or the unsaved draft */
+  function source(ctx) {
+    var s = O.store.get(), d = draft();
+    if (ctx.query.plan) { var p = E().plan(s, ctx.query.plan); if (p) return { answers: p.answers, plan: p }; }
+    if (d.planId && !Object.keys(d.answers).length) { var p2 = E().plan(s, d.planId); if (p2) return { answers: p2.answers, plan: p2 }; }
+    return { answers: d.answers, plan: d.planId ? E().plan(s, d.planId) : null };
+  }
+
+  /* ---------------- M2-04 Results: dashboard → roadmap → options → timeline ---------------- */
   O.screen({
-    id: 'M2-05', route: '/M2-05', area: 'public', title: 'Save and apply', keep: true,
+    id: 'M2-04', route: '/M2-04', area: 'public', title: 'Your approval roadmap',
     render: function (ctx) {
-      var p = O.persona(), s = O.store.get();
-      var a = draft().answers;
-      if (!a.sector) return '<div class="container">' + ui.empty({ icon: 'list-checks', title: 'No plan yet', action: '<a class="btn btn-primary" href="#/M2-01">Start</a>' }) + '</div>';
-      if (!s.session.loggedIn || !p || p.role !== 'investor') {
-        return kyaHead('Save your plan', null, 'Save') + '<div class="container"><div class="card card-pad" style="max-width:720px;margin:0 auto;text-align:center">' +
-          '<span class="t-icon" style="width:56px;height:56px;border-radius:14px;background:var(--blue-100);color:var(--blue-700);display:inline-flex;align-items:center;justify-content:center">' + icon('bookmark', 'ic-lg') + '</span>' +
-          '<h3 class="mt-4">Create a free account to keep your plan</h3><p class="text-2">Your plan becomes the checklist on your dashboard. You can then apply for several approvals with one form and one payment.</p>' +
-          '<div class="row gap-2" style="justify-content:center"><a class="btn btn-primary btn-lg" href="#/M4-01?next=' + encodeURIComponent('/M2-05?do=' + (ctx.query.do || 'save')) + '">' + icon('user-plus') + 'Sign up</a>' +
-          '<a class="btn btn-secondary btn-lg" href="#/M4-05?next=' + encodeURIComponent('/M2-05?do=' + (ctx.query.do || 'save')) + '">' + icon('log-in') + 'I have an account</a></div></div></div>';
-      }
-      return '<div class="container"><div class="card card-pad" style="max-width:720px;margin:40px auto;text-align:center">' + ui.loading(3) + '</div></div>';
+      var src = source(ctx), a = src.answers, s = ctx.state;
+      if (!a || !a.sector) return O.shell.pageHead('Your approval roadmap', null, [{ label: 'Home', href: '#/home' }, { label: 'Know Your Approvals', href: '#/M2-01' }, { label: 'Roadmap' }]) + '<div class="container"><div class="card">' + ui.empty({ icon: 'list-checks', title: 'Chat with OSSC AI first', action: '<a class="btn btn-primary" href="#/M2-01">' + icon('sparkles') + 'Start Know Your Approvals</a>' }) + '</div></div>';
+      var r = E().kya(a), items = src.plan ? r.items.filter(function (i) { return src.plan.approvals.indexOf(i.svc) > -1; }) : r.items;
+      /* every number below is computed from `items` (spec §4.1) */
+      var ags = items.map(function (i) { return i.agency.id; }).filter(function (v, i, x) { return x.indexOf(v) === i; });
+      var days = E().roadmapDays(items);
+      var fees = items.reduce(function (n, i) { return n + i.fee; }, 0);
+      var st = function (i) { return src.plan ? E().planItemStatus(s, src.plan, i) : { state: 'new' }; };
+      var stateChip = function (x) { return x.state === 'done' ? ui.chip('Approved', 'ok', 'circle-check') : x.state === 'active' ? ui.chip('Applied', 'info', 'send') : ''; };
+      var route = r.route === 'OIBN' ? ui.alert('ok', 'Handled by the OIBN One Stop Service Centre', ((a.investment || 0) > 6e9 ? 'Investment of ' + O.fmt.nprShort(a.investment) + ' is above NPR 6 billion.' : 'Energy projects above 200 MW are handled by OIBN.') + ' A case manager coordinates all agencies for you.', 'building-2')
+        : ui.alert('info', 'Handled by the Department of Industry One Stop Service', 'Projects up to NPR 6 billion are facilitated by the DoI OSS through the same single window.', 'building');
+      if (r.belowMinFdi) route += ui.alert('warn', 'Below the minimum foreign investment', 'Foreign investment must be at least NPR 20 million per project (Department of Industry).');
+      var cols = E().ROADMAP.map(function (rm) {
+        var list = items.filter(function (i) { return E().roadmapStage(i.stage) === rm.key; });
+        return '<div class="rm-col"><div class="rm-head"><b>' + rm.label + '</b><span>' + rm.sub + '</span><span class="rm-count">' + list.length + '</span></div>' +
+          (list.length ? list.map(function (i) { var x = st(i); return '<div class="rm-row"><div class="grow"><b>' + esc(i.service.name) + '</b><div class="text-xs text-muted">' + esc(i.agency.name) + ' · ' + i.days + ' working days' + (i.mandatory ? '' : ' · conditional') + '</div><div class="text-xs rm-why">' + esc(i.why) + '</div></div>' + stateChip(x) + '</div>'; }).join('') : '<p class="text-sm text-muted">No approvals at this stage.</p>') +
+          (list.length ? '<button class="btn btn-primary btn-block mt-2" data-apply="' + rm.key + '">' + icon('square-pen', 'ic-sm') + 'Apply</button>' : '') + '</div>';
+      }).join('');
+      return O.shell.pageHead('Your approval roadmap', esc([a.activity, [a.municipality, a.district, a.province].filter(Boolean).join(', '), src.plan ? 'Plan ' + src.plan.id : 'Not saved yet'].filter(Boolean).join(' · ')), [{ label: 'Home', href: '#/home' }, { label: 'Know Your Approvals', href: '#/M2-01' }, { label: 'Roadmap' }]) +
+        '<div class="container col gap-5">' +
+          '<div class="kpi-row kya-kpis">' + ui.kpi({ icon: 'list-checks', label: 'Total approvals required', value: String(items.length), sub: 'in 3 stages' }) +
+            ui.kpi({ icon: 'hourglass', label: 'Indicative processing time', value: days + ' days', sub: 'working days, stages in sequence' }) +
+            ui.kpi({ icon: 'receipt', label: 'Estimated government fees', value: O.fmt.nprShort(fees), sub: 'some fees illustrative' }) +
+            ui.kpi({ icon: 'building-2', label: 'Agencies involved', value: String(ags.length), sub: 'one application form for all' }) + '</div>' +
+          route +
+          '<section><h3 class="mb-2">' + icon('route') + ' Required approvals</h3><div class="roadmap">' + cols + '</div></section>' +
+          '<section class="card card-pad"><h3 class="mb-2">' + icon('send') + ' Start your applications</h3><p class="text-sm text-2">Choose <b>Apply</b> in a stage to pick one, several or all of its approvals. One Common Application Form covers everything you select; the rest stay in your plan for later.</p>' +
+            '<div class="row row-wrap gap-2"><button class="btn btn-primary" data-apply="all">' + icon('square-pen') + 'Apply — choose approvals</button>' + (src.plan ? '' : '<button class="btn btn-secondary" data-save>' + icon('bookmark') + 'Save as my plan</button>') +
+            '<button class="btn btn-secondary" data-print>' + icon('download') + 'Download PDF</button><a class="btn btn-ghost" href="#/M2-01">' + icon('message-square-text') + 'Back to the conversation</a><a class="btn btn-ghost" href="#/M2-06">' + icon('git-compare') + 'Compare scenarios</a></div></section>' +
+          '<section class="card"><div class="card-head"><h3>' + icon('chart-gantt') + ' Indicative timeline</h3><span class="text-sm text-muted">Approvals within a stage run in parallel</span></div><div id="kya-gantt" style="height:' + (80 + items.length * 26) + 'px"></div></section>' +
+          '<p class="text-xs text-muted">' + icon('info', 'ic-sm') + ' Indicative. The agency confirms the final list. Results come from the published rules; OSSC AI only helps you describe your project.</p></div>';
     },
-    mount: function (ctx) {
-      var p = O.persona(), s = O.store.get();
-      if (!s.session.loggedIn || !p || p.role !== 'investor' || !draft().answers.sector) return;
-      var plan;
-      O.store.update(function (st) { plan = O.engine.savePlan(st, p, draft().answers); }, { action: 'KYA plan saved', target: p.id });
-      if (ctx.query.do === 'apply') {
-        var bundle = plan.items.filter(function (i) { return i.stage === 'setup' && i.depends.every(function (d) { return d === 'OCR-REG'; }); }).map(function (i) { return i.svc; });
-        O.go('/M7-01?plan=1&services=' + bundle.join(','));
-      } else {
-        O.ui.toast('Plan saved', 'Your ' + plan.items.length + '-approval plan is now on your dashboard.', 'ok');
-        O.go('/M9-04');
-      }
+    mount: function (ctx, root) {
+      var src = source(ctx), a = src.answers; if (!a || !a.sector) return;
+      var r = E().kya(a), items = src.plan ? r.items.filter(function (i) { return src.plan.approvals.indexOf(i.svc) > -1; }) : r.items;
+      var P = O.charts.PALETTE, colors = { prereg: P[0], preest: P[1], postest: P[2] }, rows = [], start = 0;
+      E().ROADMAP.forEach(function (rm) { var list = items.filter(function (i) { return E().roadmapStage(i.stage) === rm.key; }); list.forEach(function (i) { rows.push({ name: i.service.name + ' (' + i.agency.short + ')', start: start, end: start + i.days, stage: rm.label, key: rm.key }); }); start += list.reduce(function (m, i) { return Math.max(m, i.days); }, 0); });
+      rows.reverse();
+      O.charts.make('#kya-gantt', { legend: { top: 0, data: E().ROADMAP.map(function (x) { return x.label; }) }, grid: { left: 290, right: 30, top: 30, bottom: 30 },
+        tooltip: { formatter: function (p) { var d = rows[p.dataIndex]; return d ? d.name + '<br>' + d.stage + ': working day ' + d.start + ' → ' + d.end : ''; } },
+        xAxis: { type: 'value', name: 'working days', nameLocation: 'end' }, yAxis: { type: 'category', data: rows.map(function (d) { return d.name; }), axisLabel: { width: 270, overflow: 'truncate' } },
+        series: [{ type: 'bar', stack: 'g', itemStyle: { color: 'transparent' }, data: rows.map(function (d) { return d.start; }), tooltip: { show: false } }].concat(E().ROADMAP.map(function (rm) {
+          return { name: rm.label, type: 'bar', stack: 'g', barWidth: 14, itemStyle: { color: colors[rm.key], borderRadius: 4 }, data: rows.map(function (d) { return d.key === rm.key ? d.end - d.start : 0; }) }; })) });
+      O.on(root, 'click', '[data-print]', function () { window.print(); });
+      O.on(root, 'click', '[data-save]', function () { authThen(function (u) { var plan; O.store.update(function (s) { plan = E().savePlan(s, s.users.find(function (x) { return x.id === u.id; }), a, { conversation: draft().messages }); s.session.kyaDraft = Object.assign({}, draft(), { planId: plan.id }); }, { action: 'KYA plan saved' }); ui.toast('Plan saved', plan.id + ' is in your Investor Workspace.', 'ok'); O.go('/M2-04?plan=' + plan.id); }); });
+      O.on(root, 'click', '[data-apply]', function (e, el) {
+        var stage = el.getAttribute('data-apply');
+        authThen(function (u) {
+          /* keep the recommendations: save the draft as a plan if it is not saved yet */
+          var plan = src.plan;
+          if (!plan) O.store.update(function (s) { plan = E().savePlan(s, s.users.find(function (x) { return x.id === u.id; }), a, { conversation: draft().messages }); s.session.kyaDraft = Object.assign({}, draft(), { planId: plan.id }); }, { action: 'KYA plan saved (Apply)' });
+          chooseApprovals(plan, stage);
+        });
+      });
     }
   });
+
+  /* Multiple approval selection for a stage (spec §4.5) */
+  function chooseApprovals(plan, stage) {
+    var s = O.store.get(), items = E().plan(s, plan.id).items.filter(function (i) { return stage === 'all' || i.road === stage; });
+    var rm = E().ROADMAP.find(function (x) { return x.key === stage; });
+    var m = ui.modal({ title: 'Apply — ' + (rm ? rm.label : 'choose approvals'), size: 'lg', body:
+      '<p class="text-sm text-2">Tick the approvals to apply for now. One Common Application Form collects the shared information once. Unticked approvals stay pending in your plan.</p>' +
+      '<label class="check mb-2"><input type="checkbox" data-all><span><b>Select all available</b></span></label>' +
+      items.map(function (i) { var x = E().planItemStatus(s, plan, i), taken = x.state === 'done' || x.state === 'active'; var sv = O.service(i.svc);
+        return '<label class="check ap-row' + (taken ? ' taken' : '') + '"><input type="checkbox" data-sv="' + i.svc + '"' + (taken ? ' disabled' : '') + '><span><b>' + esc(sv.name) + '</b> <span class="text-xs text-muted">' + esc(O.agency(sv.agency).short) + ' · ' + i.days + ' working days</span>' + (taken ? ' ' + ui.chip(x.state === 'done' ? 'Approved' : 'Applied', x.state === 'done' ? 'ok' : 'info') : '') + '</span></label>'; }).join(''),
+      foot: '<span class="text-sm text-muted grow" data-cnt>0 selected</span><button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" data-go disabled>' + icon('square-pen', 'ic-sm') + 'Continue to the application form</button>' });
+    function upd() { var n = O.$$('[data-sv]:checked', m.el).length; O.$('[data-cnt]', m.el).textContent = n + ' selected'; O.$('[data-go]', m.el).disabled = !n; }
+    O.on(m.el, 'change', '[data-all]', function (e, el) { O.$$('[data-sv]:not(:disabled)', m.el).forEach(function (c) { c.checked = el.checked; }); upd(); });
+    O.on(m.el, 'change', '[data-sv]', upd);
+    O.on(m.el, 'click', '[data-go]', function () { var sel = O.$$('[data-sv]:checked', m.el).map(function (c) { return c.getAttribute('data-sv'); }); m.close(); O.go('/M7-01?plan=' + plan.id + '&services=' + sel.join(',')); });
+  }
+  O.kya = { authThen: authThen, chooseApprovals: chooseApprovals, draft: draft };
+
+  /* ---------------- M2-05 Save / share / apply → roadmap ---------------- */
+  O.screen({ id: 'M2-05', route: '/M2-05', area: 'public', title: 'Save and apply', render: function () { return '<div class="container">' + ui.loading(2) + '</div>'; }, mount: function () { O.go('/M2-04'); } });
 })(window.OSSC);

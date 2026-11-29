@@ -471,3 +471,25 @@ mark.hl-warn { background: #fff0cc; color: #7a4800; font-weight: 700; }
 .api-log { margin: 0 16px 16px; padding: 12px 14px; background: #142033; color: #d8e3f3; border-radius: var(--r-md); font-size: 12px; line-height: 1.5; max-height: 220px; overflow: auto; white-space: pre-wrap; }
 .pack-sign { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .pack-sign div { border-top: 1px solid var(--border-strong); padding-top: 8px; font-size: var(--fs-sm); }
+
+/* ---------- Spec Phase 2: KYA conversation and approval roadmap ---------- */
+.kya-chat-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--sp-4); align-items: start; }
+.kya-side { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.kya-side h5 { margin: 0 0 4px; }
+.kya-fact { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; color: var(--ink-3); }
+.kya-fact.set { color: var(--ink); } .kya-fact.set > svg { color: var(--ok); }
+.kya-live { margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: var(--tint-1); color: var(--shade-1); font-size: 13.5px; }
+@media (max-width: 1000px) { .kya-chat-wrap { grid-template-columns: 1fr; } .kya-side { position: static; } }
+.kya-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 900px) { .kya-kpis { grid-template-columns: 1fr 1fr; } }
+.roadmap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4); align-items: start; }
+.rm-col { background: #fff; border: 1px solid var(--border); border-radius: var(--r-lg); padding: 12px; display: flex; flex-direction: column; gap: 8px; box-shadow: var(--sh-1); }
+.rm-head { display: grid; grid-template-columns: 1fr auto; padding: 4px 4px 8px; border-bottom: 3px solid var(--shade-3); }
+.rm-col:nth-child(2) .rm-head { border-bottom-color: #eb6834; } .rm-col:nth-child(3) .rm-head { border-bottom-color: #1baf7a; }
+.rm-head b { color: var(--shade-1); font-size: 16px; } .rm-head span:not(.rm-count) { grid-column: 1; font-size: 12px; color: var(--ink-3); }
+.rm-count { grid-row: 1 / span 2; grid-column: 2; align-self: center; font-weight: 700; font-size: 20px; color: var(--shade-1); }
+.rm-row { display: flex; gap: 8px; align-items: flex-start; padding: 9px 10px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
+.rm-why { color: var(--ink-3); margin-top: 2px; }
+@media (max-width: 1000px) { .roadmap { grid-template-columns: 1fr; } }
+.ap-row { padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--r-md); margin-bottom: 6px; }
+.ap-row.taken { opacity: .7; background: var(--surface-2); }

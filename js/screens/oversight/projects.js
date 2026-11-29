@@ -7,7 +7,7 @@
 (function (O) {
   'use strict';
   var icon = O.icon, esc = O.esc, ui = O.ui, C = function () { return O.charts; }, PM = function () { return O.pm; };
-  var OV = ['oversight', 'ossc', 'admin'];
+  var OV = ['manager', 'admin'];
   function pct(n) { return Math.max(0, Math.min(100, n)); }
   function progress(p) { return '<div class="pm-prog"><div class="pm-bar"><span class="plan" style="width:' + pct(p.planned) + '%"></span><span class="act" style="width:' + pct(p.actual) + '%"></span></div><span class="text-xs text-muted">' + p.actual + '% done · plan ' + p.planned + '%</span></div>'; }
   function slip(p) { return p.slip ? '<span class="' + (p.slip >= 5 ? 'text-bad' : 'text-warn') + '">' + p.slip + ' months behind</span>' : '<span class="text-ok">On schedule</span>'; }
@@ -15,7 +15,7 @@
 
   /* ---------------- M15-01 Portfolio ---------------- */
   O.screen({
-    id: 'M15-01', route: '/M15-01', area: 'oversight', roles: OV, title: 'Project portfolio', areaFor: function (p) { return p && p.role === 'ossc' ? 'agency' : 'oversight'; },
+    id: 'M15-01', route: '/M15-01', area: 'manager', roles: OV, title: 'Project portfolio',
     render: function (ctx) {
       var s = ctx.state, q = ctx.query, view = q.view || 'cards', all = PM().list(s);
       var list = all.filter(function (p) { return (!q.rag || p.rag === q.rag) && (!q.sector || p.sector === q.sector); });
@@ -53,7 +53,7 @@
 
   /* ---------------- M15-02 Project page ---------------- */
   O.screen({
-    id: 'M15-02', route: '/M15-02/:id', aliases: ['/M15-02'], area: 'oversight', roles: OV.concat(['investor']), title: 'Project page', areaFor: function (p) { return p && p.role === 'investor' ? 'investor' : p && p.role === 'ossc' ? 'agency' : 'oversight'; },
+    id: 'M15-02', route: '/M15-02/:id', aliases: ['/M15-02'], area: 'manager', roles: OV.concat(['investor']), title: 'Project page',
     render: function (ctx) {
       var s = ctx.state, p = PM().get(s, ctx.params.id || ctx.params.rest), inv = ctx.persona && ctx.persona.role === 'investor', L = PM().LEVELS;
       var up = p.lastUpdate;
@@ -98,7 +98,7 @@
             var st = PM().state(s);
             st.updates.unshift({ project: p.id, month: O.$('[data-mo]', root).value, physical: +O.$('[data-ph]', root).value, spent: +O.$('[data-sp]', root).value, note: O.$('[data-note]', root).value, photos: photos, at: O.store.now() });
             if (blk) st.issues.push({ id: 'IS-2' + (100 + st.issues.length), project: p.id, title: blk, agency: 'OIBN', level: 1, raised: s.meta.today, impact: 'Reported by the investor in the monthly update', status: 'open' });
-            O.notify.add(s, { to: 'u-oibn', type: 'info', title: 'Progress update: ' + p.name, body: O.$('[data-mo]', root).value + ' — ' + O.$('[data-ph]', root).value + '% physical progress' + (blk ? '; new issue raised' : ''), link: '#/M15-02/' + p.id });
+            O.notify.add(s, { to: 'u-case', type: 'info', title: 'Progress update: ' + p.name, body: O.$('[data-mo]', root).value + ' — ' + O.$('[data-ph]', root).value + '% physical progress' + (blk ? '; new issue raised' : ''), link: '#/M15-02/' + p.id });
           }, { action: 'Project progress update submitted', target: p.id });
           O.go('/M15-02/' + p.id);
         });
@@ -108,7 +108,7 @@
 
   /* ---------------- M15-04 Issue escalation ---------------- */
   O.screen({
-    id: 'M15-04', route: '/M15-04', area: 'oversight', roles: OV, title: 'Issue escalation', areaFor: function (p) { return p && p.role === 'ossc' ? 'agency' : 'oversight'; },
+    id: 'M15-04', route: '/M15-04', area: 'manager', roles: OV, title: 'Issue escalation',
     render: function (ctx) {
       var s = ctx.state, L = PM().LEVELS, agenda = PM().state(s).agenda, only = ctx.query.p;
       var all = issuesAll(s).filter(function (i) { return !only || i.project === only; }), open = all.filter(function (i) { return i.status === 'open'; });
@@ -141,7 +141,7 @@
 
   /* ---------------- M15-05 Review meeting pack ---------------- */
   O.screen({
-    id: 'M15-05', route: '/M15-05', area: 'oversight', roles: OV, title: 'Review meeting pack', areaFor: function (p) { return p && p.role === 'ossc' ? 'agency' : 'oversight'; },
+    id: 'M15-05', route: '/M15-05', area: 'manager', roles: OV, title: 'Review meeting pack',
     render: function (ctx) {
       var s = ctx.state, all = PM().list(s), focus = ctx.query.p, st = PM().state(s);
       var watch = all.filter(function (p) { return focus ? p.id === focus : p.rag !== 'green'; }).sort(function (a, b) { return b.slip - a.slip; });

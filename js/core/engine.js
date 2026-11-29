@@ -56,23 +56,95 @@
       belowMinFdi: (a.investorType === 'foreign' || a.investorType === 'jv') && (a.investment || 0) > 0 && a.investment < 2e7 };
   };
 
-  /* Save a KYA plan for a user (becomes the dashboard checklist) */
-  E.savePlan = function (s, user, answers) {
-    var r = E.kya(answers);
-    var plan = { id: O.uid('plan'), userId: user.id, businessId: s.session.businessId, answers: O.clone(answers), createdAt: O.store.now(),
+  /* ---------- Approval plans (spec §3.3, §7.2, §7.4, §13) ----------
+     A plan belongs to one project (and its business). Several plans per investor.
+     A plan is LOCKED once any application has been started against it. */
+  E.ROADMAP = [
+    { key: 'prereg', label: 'Pre-registration', sub: 'Initial registrations and business set-up', stages: ['setup'] },
+    { key: 'preest', label: 'Pre-establishment', sub: 'Approvals before construction or establishment', stages: ['preconstruction', 'construction'] },
+    { key: 'postest', label: 'Post-establishment', sub: 'Approvals after construction or establishment', stages: ['operation', 'aftercare'] }
+  ];
+  E.roadmapStage = function (stage) { return (E.ROADMAP.find(function (r) { return r.stages.indexOf(stage) > -1; }) || E.ROADMAP[1]).key; };
+  /* Indicative duration: stages run in sequence, approvals within a stage in parallel */
+  E.roadmapDays = function (items) { return E.ROADMAP.reduce(function (n, rm) { return n + items.filter(function (i) { return E.roadmapStage(i.stage) === rm.key; }).reduce(function (m, i) { return Math.max(m, i.days); }, 0); }, 0); };
+  E.planItems = function (plan) {
+    var items = E.kya(plan.answers || {}).items;
+    if (plan.approvals && plan.approvals.length) items = items.filter(function (i) { return plan.approvals.indexOf(i.svc) > -1; });
+    return items.map(function (i) { return { svc: i.svc, stage: i.stage, road: E.roadmapStage(i.stage), mandatory: i.mandatory, why: i.why, depends: i.depends, days: i.days }; });
+  };
+  E.withItems = function (plan) { return plan ? Object.assign({}, plan, { items: E.planItems(plan) }) : null; };
+  E.plansFor = function (s, user) { return user ? (s.plans || []).filter(function (p) { return p.userId === user.id; }).map(E.withItems) : []; };
+  /* The plan for the investor's current business (or the latest one) */
+  E.planFor = function (s, user) {
+    var all = E.plansFor(s, user); if (!all.length) return null;
+    return all.filter(function (p) { return p.businessId === s.session.businessId; }).pop() || all[all.length - 1];
+  };
+  E.plan = function (s, id) { return E.withItems((s.plans || []).find(function (p) { return p.id === id; })); };
+  E.planApps = function (s, plan) { return s.applications.filter(function (a) { return a.planId === plan.id || (a.businessId === plan.businessId && (plan.approvals || []).indexOf(a.serviceId) > -1); }); };
+  E.planLocked = function (s, plan) { return !!plan && (plan.locked || E.planApps(s, plan).length > 0); };
+  /* Create a project (and a proposed company) for a new plan */
+  E.newProject = function (s, user, a) {
+    var id = O.uid('b'), name = 'Proposed company — ' + (a.activity || 'new project');
+    s.businesses.push({ id: id, name: name, type: a.investorType || 'domestic', status: 'new', sector: a.sector, activity: a.activity || '', location: { province: a.province || '', district: a.district || '', municipality: a.municipality || '', ward: '' },
+      investment: a.investment || 0, foreignShare: a.investorType === 'foreign' ? 100 : a.investorType === 'jv' ? 51 : 0, uid: 'OSSC-B-' + String(Date.now()).slice(-6), companyNo: null, pan: null, completeness: 20,
+      profile: { legalForm: 'Private limited company (proposed)', shareholders: [], directors: [{ name: user.name, nationality: user.nationality || '', role: 'Promoter' }], products: a.activity || '', capacity: a.capacity ? a.capacity + ' ' + (a.capacityUnit || '') : '', employees: { nepali: (a.staff || 0) - (a.foreignStaff || 0), foreign: a.foreignStaff || 0 } } });
+    var u = s.users.find(function (x) { return x.id === user.id; }); u.businesses = (u.businesses || []).concat([id]);
+    var prj = { id: 'PRJ-' + id.slice(2).toUpperCase(), businessId: id, name: (a.activity || 'Project') + ' — ' + (a.municipality || a.district || a.province || 'Nepal'), stage: 'pre-registration', established: false };
+    (s.projects = s.projects || []).push(prj);
+    s.session.businessId = id;
+    return prj;
+  };
+  /* Save the KYA result as a NEW plan (never overwrites a plan linked to applications) */
+  E.savePlan = function (s, user, answers, opts) {
+    opts = opts || {};
+    var r = E.kya(answers), bizId = opts.businessId, prj;
+    if (!bizId) {
+      /* reuse the investor's own proposed company if it has no plan yet; otherwise start a new project */
+      var free = (s.businesses || []).find(function (b) { return (user.businesses || []).indexOf(b.id) > -1 && b.status === 'new' && !(s.plans || []).some(function (p) { return p.businessId === b.id; }); });
+      if (free) { bizId = free.id; prj = (s.projects || []).find(function (x) { return x.businessId === free.id; }); }
+    }
+    if (!bizId) { prj = E.newProject(s, user, answers); bizId = prj.businessId; }
+    if (!prj) { prj = { id: 'PRJ-' + bizId.slice(2).toUpperCase(), businessId: bizId, name: (answers.activity || 'Project'), stage: 'pre-registration', established: false }; (s.projects = s.projects || []).push(prj); }
+    var plan = { id: 'PLAN-' + String(Date.now()).slice(-6), projectId: prj.id, businessId: bizId, userId: user.id, answers: O.clone(answers), createdAt: O.store.now(), source: opts.source || 'guided',
       title: (answers.activity || 'Project') + ' — ' + (answers.municipality || answers.district || answers.province || 'Nepal'),
-      items: r.items.map(function (i) { return { svc: i.svc, stage: i.stage, mandatory: i.mandatory, why: i.why, depends: i.depends, days: i.days }; }) };
-    s.kyaPlans = s.kyaPlans.filter(function (p) { return p.userId !== user.id; });
-    s.kyaPlans.push(plan);
+      approvals: r.items.map(function (i) { return i.svc; }), conversation: O.clone(opts.conversation || []), locked: false };
+    (s.plans = s.plans || []).push(plan);
+    s.session.businessId = bizId;
+    return E.withItems(plan);
+  };
+  /* Remove or restart a plan — only while no application uses it (spec §7.2) */
+  E.removePlan = function (s, id) {
+    var p = (s.plans || []).find(function (x) { return x.id === id; });
+    if (!p || E.planLocked(s, p)) return false;
+    s.plans = s.plans.filter(function (x) { return x.id !== id; });
+    return true;
+  };
+  /* Register an investor from KYA Save / Apply / sign-up — no duplicates (spec §6) */
+  E.normMobile = function (m) { return String(m || '').replace(/\D/g, '').slice(-10); };
+  E.findInvestorByMobile = function (s, mobile) { var n = E.normMobile(mobile); return n.length >= 7 ? s.users.find(function (u) { return u.role === 'investor' && E.normMobile(u.mobile) === n; }) : null; };
+  E.registerInvestor = function (s, d) {
+    var ex = E.findInvestorByMobile(s, d.mobile);
+    if (ex) return { user: ex, existing: true };
+    var u = { id: 'u-' + String(Date.now()).slice(-7), name: d.name || 'New investor', role: 'investor', demo: false, title: 'Investor', businesses: [], device: 'web', kyc: 'none', nationality: d.nationality || '', email: d.email || '', mobile: d.mobile, color: '#2f6cc4', createdAt: O.store.now() };
+    s.users.push(u);
+    return { user: u, existing: false };
+  };
+  /* Attach an anonymous KYA conversation to the investor after sign-up or log-in (spec §3.4) */
+  E.attachDraft = function (s, user) {
+    var d = s.session.kyaDraft;
+    if (!d || !d.answers || !d.answers.sector || d.planId) return null;
+    var u = s.users.find(function (x) { return x.id === user.id; });
+    var plan = E.savePlan(s, u, d.answers, { source: d.freeText ? 'free text' : 'guided', conversation: d.messages || [] });
+    d.planId = plan.id; d.mode = 'saved';
     return plan;
   };
-  E.planFor = function (s, user) { return user && s.kyaPlans.find(function (p) { return p.userId === user.id; }); };
-  /* Status of a plan item, looked up from the business's applications */
+  E.login = function (s, user) { s.session.personaId = user.id; s.session.loggedIn = true; if (user.businesses && user.businesses.length && user.businesses.indexOf(s.session.businessId) === -1) s.session.businessId = user.businesses[0]; };
+  /* Status of a plan item, looked up from the applications */
   E.planItemStatus = function (s, plan, item) {
-    var app = s.applications.filter(function (a) { return a.businessId === plan.businessId && a.serviceId === item.svc; }).pop();
+    var app = s.applications.filter(function (a) { return (a.planId === plan.id || a.businessId === plan.businessId) && a.serviceId === item.svc; }).pop();
     if (app) return { state: app.status === 'approved' ? 'done' : 'active', app: app };
-    var blocked = item.depends.some(function (d) {
-      var dep = s.applications.find(function (a) { return a.businessId === plan.businessId && a.serviceId === d && a.status === 'approved'; });
+    var blocked = (item.depends || []).some(function (d) {
+      var dep = s.applications.find(function (a) { return (a.planId === plan.id || a.businessId === plan.businessId) && a.serviceId === d && a.status === 'approved'; });
       return !dep;
     });
     return { state: blocked ? 'locked' : 'ready' };
@@ -155,7 +227,7 @@
     if (app.status === 'replied' || app.status === 'submitted') O.workflow.transition(s, app, 'scrutiny', { by: by, note: 'Scrutiny completed' });
     app.recommendation = { decision: 'approve', note: note, by: by, at: O.store.now() };
     app.timeline.push({ at: O.store.now(), status: app.status, by: by, note: 'Recommended for approval — sent to the approving authority' });
-    O.notify.add(s, { to: 'role:approver', type: 'info', title: 'Decision needed', body: app.id + ' — ' + O.service(app.serviceId).name + ' recommended for approval.', link: 'tablet.html#/decide/' + app.id, channels: ['app'] });
+    O.notify.add(s, { to: 'role:agency', type: 'info', title: 'Decision needed', body: app.id + ' — ' + O.service(app.serviceId).name + ' recommended for approval.', link: 'tablet.html#/decide/' + app.id, channels: ['app'] });
   };
 
   E.approve = function (s, app, by, note) {
@@ -257,7 +329,7 @@
           E.raiseQuery(s, a, 'Please upload the joint venture (shareholders\') agreement signed by both the foreign and Nepali partners, showing the 60:40 shareholding.', 7, 'u-desk');
           done.push(a.id + ' query raised'); return;
         }
-        if (a.status === 'replied') { E.approve(s, a, 'u-approver'); done.push(a.id + ' approved'); }
+        if (a.status === 'replied') { E.approve(s, a, 'u-desk'); done.push(a.id + ' approved'); }
         return;
       }
       if (a.businessId !== 'b-avr') return; // keep journey B / other seeded cases for the officer

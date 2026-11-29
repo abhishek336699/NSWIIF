@@ -278,3 +278,13 @@
 .tabs .active { color: var(--ink); border-bottom-color: var(--shade-2); }
 .help-panel { background: var(--tint-2); border-color: #cfe0f2; }
 .option.selected { border-color: var(--shade-2); background: var(--tint-1); box-shadow: inset 0 0 0 1px var(--shade-2); }
+
+/* ===== Universal single-column forms (spec §2.1) =====
+   Any grid that directly holds input fields collapses to one column, so every
+   field sits below the previous one. Dashboards, roadmaps and comparison grids
+   (which hold cards, not fields) are unaffected. */
+.grid:has(> .field), .grid-2:has(> .field), .grid-3:has(> .field), .pf-edit-grid:has(> .field) { grid-template-columns: 1fr !important; gap: 0 !important; }
+form .row:has(> .field) { flex-direction: column; align-items: stretch; }
+.field { margin-bottom: 14px; }
+.field > label { margin-bottom: 4px; }
+.field .input, .field .select, .field .textarea { max-width: 640px; }

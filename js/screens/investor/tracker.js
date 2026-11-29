@@ -161,8 +161,7 @@
 
   /* ---------------- M10-01 Notification centre ---------------- */
   O.screen({
-    id: 'M10-01', route: '/M10-01', aliases: ['/notifications'], area: 'investor', roles: ['investor', 'agency', 'ossc', 'approver', 'grievance', 'oversight', 'admin', 'inspector'], title: 'Notifications',
-    areaFor: function (p) { return p ? (O.shell.AREA_FOR_ROLE[p.role] || 'investor') : 'investor'; },
+    id: 'M10-01', route: '/M10-01', aliases: ['/notifications'], area: 'investor', roles: ['investor', 'agency', 'manager', 'admin'], title: 'Notifications',
     render: function (ctx) {
       var s = ctx.state, u = ctx.persona, f = ctx.query.f || 'all';
       var list = O.notify.forUser(s, u).filter(function (n) { return f === 'all' || (f === 'unread' && !n.read) || n.type === f; });

@@ -68,8 +68,12 @@
   /* Current persona helpers */
   O.persona = function () {
     var s = O.store.get();
-    return s.users.find(function (u) { return u.id === s.session.personaId; }) || null;
+    var u = s.users.find(function (x) { return x.id === s.session.personaId; }) || null;
+    /* The single Agency profile acts for the organisation chosen in the switcher (spec §19.3) */
+    if (u && u.role === 'agency') u = Object.assign({}, u, { agency: s.session.orgId || 'DOI', title: 'Agency officer — ' + ((O.agency && O.agency(s.session.orgId || 'DOI')) || { name: '' }).name });
+    return u;
   };
+  O.org = function () { return O.store.get().session.orgId || 'DOI'; };
   O.setPersona = function (id) {
     O.store.update(function (s) {
       s.session.personaId = id; s.session.loggedIn = true;

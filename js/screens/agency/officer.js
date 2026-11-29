@@ -7,7 +7,7 @@
 (function (O) {
   'use strict';
   var icon = O.icon, esc = O.esc, ui = O.ui, E = function () { return O.engine; };
-  var OFF = ['agency', 'ossc', 'approver'];
+  var OFF = ['agency', 'manager'];
 
   function queue(s, p) {
     return s.applications.filter(function (a) { return (p.agency === 'OIBN' || a.agency === p.agency) && O.workflow.isOpen(a.status); });
@@ -96,7 +96,7 @@
 
   /* ---------------- M11-03 Case view ---------------- */
   O.screen({
-    id: 'M11-03', route: '/M11-03/:id', area: 'agency', roles: OFF.concat(['grievance']), title: 'Case view',
+    id: 'M11-03', route: '/M11-03/:id', area: 'agency', roles: OFF.concat(['manager']), title: 'Case view',
     render: function (ctx) {
       var s = ctx.state, p = ctx.persona, a = E().app(s, ctx.params.id || ctx.params.rest);
       if (!a) a = queue(s, p).filter(function (x) { return bucket(x) === 'today'; }).sort(function (x, y) { return x.submittedAt < y.submittedAt ? -1 : 1; })[0] || queue(s, p)[0];
@@ -141,10 +141,10 @@
         (sc.flags.length && !closed && a.status !== 'query' ? '<button class="btn btn-primary btn-block mt-4" data-suggest>' + icon('wand-sparkles') + 'Draft one consolidated query</button>' : '') + '</div></div>';
 
       /* Actions (M11-06) */
-      var isApprover = p.role === 'approver' || (a.serviceId === 'DOI-RENEW' && p.role === 'agency'); /* renewals: delegated to the desk */
+      var isApprover = p.role === 'agency' || (a.serviceId === 'DOI-RENEW' && p.role === 'agency'); /* renewals: delegated to the desk */
       var acts = closed ? '<div class="card card-pad">' + ui.alert(a.status === 'approved' ? 'ok' : 'info', 'Case ' + O.workflow.status(a.status).label.toLowerCase(), a.outputDocId ? 'Certificate ' + esc((E().doc(s, a.outputDocId) || {}).number) + ' issued to the investor\'s Entity Locker.' : '') + '</div>' :
         '<div class="card card-pad"><h4>' + icon('gavel') + ' Actions</h4>' +
-        (a.recommendation && !isApprover ? ui.alert('info', 'Recommended for approval', 'Sent to the approving authority (' + esc(who(s, 'u-approver')) + ') on ' + O.fmt.dateTime(a.recommendation.at) + '.') : '') +
+        (a.recommendation && !isApprover ? ui.alert('info', 'Recommended for approval', 'Sent to the approving authority (' + esc(who(s, 'u-desk')) + ') on ' + O.fmt.dateTime(a.recommendation.at) + '.') : '') +
         (a.status === 'query' ? ui.alert('warn', 'Waiting for the investor', 'Query sent ' + O.fmt.date(lastQ.at.slice(0, 10)) + ', due ' + O.fmt.date(lastQ.due) + '. The clock is paused.') : '') +
         '<div class="col gap-2 mt-2">' +
           '<button class="btn btn-secondary" data-act="query"' + (a.status === 'query' ? ' disabled' : '') + '>' + icon('message-circle-question') + 'Raise a query</button>' +

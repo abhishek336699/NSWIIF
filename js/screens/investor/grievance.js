@@ -70,8 +70,7 @@
 
   /* ---------------- M13-03 Escalation timeline ---------------- */
   O.screen({
-    id: 'M13-03', route: '/M13-03/:id', area: 'investor', roles: ['investor', 'grievance', 'oversight'], title: 'Grievance',
-    areaFor: function (p) { return p && p.role === 'investor' ? 'investor' : p && p.role === 'oversight' ? 'oversight' : 'agency'; },
+    id: 'M13-03', route: '/M13-03/:id', area: 'investor', roles: ['investor', 'manager'], title: 'Grievance',
     render: function (ctx) {
       var s = ctx.state, g = s.grievances.find(function (x) { return x.id === (ctx.params.id || ctx.params.rest); }) || s.grievances[0];
       if (!g) return ui.empty({ icon: 'megaphone', title: 'No grievance', action: '<a class="btn btn-primary" href="#/M13-01">Raise one</a>' });
@@ -117,8 +116,7 @@
   var CH = { phone: 'phone', chat: 'message-square', email: 'mail', whatsapp: 'message-circle', walkin: 'footprints', portal: 'globe' };
   var KB = [['How long does company registration take?', '3–5 working days through the OSSC (SoP Ch. 5).'], ['Investor says the clock is wrong', 'Check pauses in the case timeline: the clock pauses while a query is open.'], ['Escalation levels', 'L1 GRC 5 days → L2 OSSC Management Committee 15 days → L3 ICC (CEO) 30 days.'], ['Work permit documents', 'IBN letter, employer request, contract, passport, certificates, insurance, employer tax registration.']];
   O.screen({
-    id: 'M13-04', route: '/M13-04', area: 'agency', roles: ['grievance', 'oversight', 'ossc'], title: 'Helpdesk console',
-    areaFor: function (p) { return p && p.role === 'oversight' ? 'oversight' : 'agency'; },
+    id: 'M13-04', route: '/M13-04', area: 'agency', roles: ['manager'], title: 'Helpdesk console',
     render: function (ctx) {
       var s = ctx.state, f = ctx.query.f || 'open';
       var items = s.grievances.map(function (g) { return { id: g.id, kind: 'grievance', channel: 'portal', title: g.category, who: who(s, g.userId), at: g.filedAt, open: ['resolved', 'closed'].indexOf(g.status) === -1, g: g }; })

@@ -23,9 +23,9 @@
 
   /* ---------------- M4-01 Sign up ---------------- */
   var TYPES = [
-    { v: 'citizen', label: 'Nepali citizen', sub: 'Verify with National ID (Nagarik App)', icon: 'id-card', user: 'u-dom' },
-    { v: 'foreign', label: 'Foreign national', sub: 'Verify with your passport', icon: 'globe', user: 'u-fdi' },
-    { v: 'rep', label: 'Company representative', sub: 'Acting for a company', icon: 'building-2', user: 'u-fdi' },
+    { v: 'citizen', label: 'Nepali citizen', sub: 'Verify with National ID (Nagarik App)', icon: 'id-card', user: 'u-cons' },
+    { v: 'foreign', label: 'Foreign national', sub: 'Verify with your passport', icon: 'globe', user: 'u-cons' },
+    { v: 'rep', label: 'Company representative', sub: 'Acting for a company', icon: 'building-2', user: 'u-cons' },
     { v: 'consultant', label: 'Consultant', sub: 'Handling several clients', icon: 'briefcase-business', user: 'u-cons' }];
 
   O.screen({
@@ -33,14 +33,15 @@
     render: function (ctx) {
       var type = ctx.query.type || 'foreign';
       var t = TYPES.find(function (x) { return x.v === type; });
-      var u = O.store.get().users.find(function (x) { return x.id === t.user; });
+      /* demo values for a NEW investor (sign-up creates a real profile — spec §6) */
+      var u = type === 'citizen' ? { name: 'Ramesh Adhikari', email: 'ramesh@himalagro.example', mobile: '+977 98510 23456' } : { name: 'Ingrid Larsen', email: 'ingrid.larsen@nordichospitality.example', mobile: '+47 912 34 567' };
       return authCard('Create your OSSC account', 'One verified account opens every service of the single window.',
         '<div class="field"><label>I am a</label><div class="option-grid" style="grid-template-columns:repeat(2,1fr)">' + TYPES.map(function (x) {
           return '<a class="option' + (x.v === type ? ' selected' : '') + '" href="#' + withNext('/M4-01?type=' + x.v, ctx) + '">' + icon(x.icon) + '<span><span class="o-title">' + esc(x.label) + '</span><span class="o-sub">' + esc(x.sub) + '</span></span></a>';
         }).join('') + '</div></div>' +
-        '<div class="grid grid-2"><div class="field"><label>Full name (as in ' + (type === 'citizen' ? 'citizenship' : 'passport') + ') <span class="req">*</span></label><input class="input" value="' + esc(u.name) + '"></div>' +
-        '<div class="field"><label>Email <span class="req">*</span></label><input class="input" type="email" value="' + esc(u.email) + '"></div>' +
-        '<div class="field"><label>Mobile number <span class="req">*</span></label><div class="input-group"><input class="input" value="' + esc(u.mobile) + '"><button class="btn btn-secondary" style="border-radius:0 8px 8px 0" data-otp>Send OTP</button></div><span class="help">We send a one-time password by SMS and email.</span></div>' +
+        '<div class="grid grid-2"><div class="field"><label>Full name (as in ' + (type === 'citizen' ? 'citizenship' : 'passport') + ') <span class="req">*</span></label><input class="input" data-rn value="' + esc(u.name) + '"></div>' +
+        '<div class="field"><label>Email <span class="req">*</span></label><input class="input" type="email" data-re value="' + esc(u.email) + '"></div>' +
+        '<div class="field"><label>Mobile number <span class="req">*</span></label><div class="input-group"><input class="input" data-rm value="' + esc(u.mobile) + '"><button class="btn btn-secondary" style="border-radius:0 8px 8px 0" data-otp>Send OTP</button></div><span class="help">We send a one-time password by SMS and email.</span></div>' +
         '<div class="field"><label>One-time password</label><div data-otp-box>' + otpBoxes('') + '</div><span class="help" data-otp-help>Not sent yet</span></div>' +
         '<div class="field"><label>Password <span class="req">*</span></label><input class="input" type="password" data-pw value="Pokhara#2026"></div>' +
         '<div class="field"><label>Password rules</label><div data-pw-checks>' + pwChecks('Pokhara#2026') + '</div></div></div>' +
@@ -61,14 +62,12 @@
       O.$('[data-pw]', root).addEventListener('input', function (e) { O.$('[data-pw-checks]', root).innerHTML = pwChecks(e.target.value); });
       O.on(root, 'click', '[data-create]', function (e, el) {
         if (!otpSent) { O.ui.toast('Verify your mobile first', 'Click "Send OTP" to receive the one-time password.', 'warn'); return; }
-        var uid = el.getAttribute('data-user');
-        O.store.update(function (s) {
-          s.session.personaId = uid; s.session.loggedIn = true;
-          var u = s.users.find(function (x) { return x.id === uid; });
-          if (u.businesses && u.businesses.length) s.session.businessId = u.businesses[0];
-          if (uid === 'u-fdi') u.kyc = 'none';
-        }, { action: 'Account created', target: uid });
-        O.ui.toast('Account created', 'Next: verify your identity (e-KYC).', 'ok');
+        var E = O.engine, res, plan;
+        var d = { name: O.$('[data-rn]', root).value.trim(), email: O.$('[data-re]', root).value.trim(), mobile: O.$('[data-rm]', root).value.trim(), nationality: ctx.query.type === 'citizen' ? 'Nepali' : '' };
+        if (d.name.length < 3 || E.normMobile(d.mobile).length < 7) { O.ui.toast('Enter your name and mobile number', '', 'warn'); return; }
+        O.store.update(function (s) { res = E.registerInvestor(s, d); E.login(s, res.user); plan = E.attachDraft(s, res.user); }, { action: 'Investor account created', target: d.mobile });
+        if (res.existing) { O.ui.toast('Already registered', 'This mobile belongs to ' + res.user.name + ' — you are signed in; no duplicate profile was created.', 'info'); O.go(nextOf(ctx, '/M9-01')); return; }
+        O.ui.toast('Account created', (plan ? 'Your Know Your Approvals plan ' + plan.id + ' is saved to your profile. ' : '') + 'Next: verify your identity (e-KYC).', 'ok');
         O.go(withNext('/M4-02', ctx));
       });
     }
@@ -165,8 +164,10 @@
       O.on(root, 'click', '[data-new]', function () {
         var en = O.$('[data-name-en]', root).value, ne = O.$('[data-name-ne]', root).value;
         O.store.update(function (s) {
-          var b = s.businesses.find(function (x) { return x.id === s.session.businessId; });
-          if (b) { b.name = en || b.name; b.nameNe = ne || b.nameNe; b.status = 'new'; }
+          var me = s.users.find(function (x) { return x.id === s.session.personaId; });
+          var b = (me.businesses || []).indexOf(s.session.businessId) > -1 && s.businesses.find(function (x) { return x.id === s.session.businessId; });
+          if (!b) { var prj = O.engine.newProject(s, me, (s.session.kyaDraft || {}).answers || {}); b = s.businesses.find(function (x) { return x.id === prj.businessId; }); }
+          b.name = en || b.name; b.nameNe = ne || b.nameNe; b.status = 'new';
           var k = (s.session.kyaDraft || {}).answers;
           if (b && k && k.investment) { b.investment = k.investment; }
         }, { action: 'Business profile created', detail: en });
@@ -182,7 +183,7 @@
     render: function (ctx) {
       var inv = O.store.get().users.filter(function (u) { return u.role === 'investor'; });
       return authCard('Log in', 'One login for every OSSC service and linked agency portals.',
-        '<div class="field"><label>Account (demo)</label><select class="select" data-acc>' + inv.map(function (u) { return '<option value="' + u.id + '">' + esc(u.name + ' — ' + u.email) + '</option>'; }).join('') + '</select></div>' +
+        '<div class="field"><label>Registered mobile number</label><input class="input" data-lm value="' + esc((inv[0] || {}).mobile || '') + '"><span class="help">Demo: ' + inv.map(function (u) { return esc(u.name) + ' ' + esc(u.mobile); }).join(' · ') + '</span></div>' +
         '<div class="field"><label>Password</label><input class="input" type="password" value="demo-password"></div>' +
         '<button class="btn btn-primary btn-lg btn-block" data-login>' + icon('log-in') + 'Log in with OTP</button>' +
         '<div class="divider-label mt-4 mb-4">or</div>' +
@@ -191,17 +192,19 @@
     },
     mount: function (ctx, root) {
       function done(uid) {
-        O.setPersona(uid);
+        var plan; O.store.update(function (s) { var u0 = s.users.find(function (x) { return x.id === uid; }); O.engine.login(s, u0); plan = O.engine.attachDraft(s, u0); }, { action: 'Investor logged in', target: uid });
         var u = O.persona();
-        O.ui.toast('Welcome, ' + u.name.split(' ')[0], 'You are logged in.', 'ok');
+        O.ui.toast('Welcome, ' + u.name.split(' ')[0], plan ? 'Your Know Your Approvals plan ' + plan.id + ' is now saved to your profile.' : 'You are logged in.', 'ok');
         O.go(nextOf(ctx, '/M9-01'));
       }
       O.on(root, 'click', '[data-login]', function () {
-        var uid = O.$('[data-acc]', root).value;
+        var found = O.engine.findInvestorByMobile(O.store.get(), O.$('[data-lm]', root).value);
+        if (!found) { O.ui.toast('Mobile number not registered', 'Create an account instead — your Know Your Approvals plan will be kept.', 'warn'); return; }
+        var uid = found.id;
         O.simulate({ system: 'otp', steps: ['Checking password…', 'Sending OTP to your mobile…', 'OTP confirmed'], result: 'Logged in' }).then(function () { done(uid); });
       });
       O.on(root, 'click', '[data-nagarik-login]', function () {
-        O.simulate({ system: 'nagarik', qr: true, steps: ['Connecting to Nagarik App…', 'Waiting for approval in the app…'], result: 'Signed in with Nagarik App' }).then(function () { done('u-dom'); });
+        O.simulate({ system: 'nagarik', qr: true, steps: ['Connecting to Nagarik App…', 'Waiting for approval in the app…'], result: 'Signed in with Nagarik App' }).then(function () { done('u-cons'); });
       });
     }
   });

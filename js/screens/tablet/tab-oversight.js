@@ -9,7 +9,7 @@
   var icon = O.icon, esc = O.esc, ui = O.ui, C = function () { return O.charts; }, PM = function () { return O.pm; };
   var TABS = [{ key: 'home', href: '#/app', icon: 'house', label: 'Home' }, { key: 'port', href: '#/M15-01', icon: 'briefcase-business', label: 'Portfolio' }, { key: 'iss', href: '#/issues', icon: 'siren', label: 'Issues' }];
   function tabs(k) { var n = PM().list(O.store.get()).reduce(function (m, p) { return m + p.openIssues.filter(function (i) { return i.level >= 2; }).length; }, 0); return O.m.tabbar(TABS.map(function (t) { return t.key === 'iss' ? Object.assign({ badge: n }, t) : t; }), k); }
-  function isOv(ctx) { return ctx.state.session.loggedIn && ctx.persona && ctx.persona.role === 'oversight'; }
+  function isOv(ctx) { return ctx.state.session.loggedIn && ctx.persona && ctx.persona.role === 'manager'; }
   function guard(ctx, title) { return isOv(ctx) ? null : O.m.nav(title, '#/app') + O.m.body('<div class="m-card">' + ui.empty({ icon: 'log-in', title: 'For OIBN senior officials', text: 'Choose the OIBN senior official persona.', action: '<button class="btn btn-primary" data-open-demobar>Choose persona</button>' }) + '</div>'); }
   function projRow(p) { return '<a href="#/M15-02/' + p.id + '"><span class="tp-dot rag-' + p.rag + '"></span><span class="grow"><b>' + esc(p.name) + '</b><br><span class="text-xs text-muted">' + esc(p.district) + ' · ' + O.fmt.nprShort(p.investment) + ' · ' + esc(p.milestones[p.stage].name) + (p.slip ? ' · ' + p.slip + ' months behind' : '') + '</span></span>' + PM().ragChip(p.rag) + icon('chevron-right') + '</a>'; }
 
