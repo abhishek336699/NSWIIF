@@ -59,16 +59,65 @@
   var LEVELS = { 1: { label: 'L1 · Aftercare Case Manager', short: 'ACM', days: 10 }, 2: { label: 'L2 · OSSC Head (IPF Joint Secretary)', short: 'OSSC Head', days: 15 }, 3: { label: 'L3 · ICC chaired by the CEO', short: 'ICC / CEO', days: 30 } };
   var RAG = { green: ['On track', 'ok', 'good'], amber: ['At risk', 'warn', 'warning'], red: ['Off track', 'bad', 'critical'] };
 
-  function pmState(s) { s.pm = s.pm || {}; s.pm.updates = s.pm.updates || []; s.pm.issues = s.pm.issues || []; s.pm.esc = s.pm.esc || {}; s.pm.agenda = s.pm.agenda || []; return s.pm; }
+  /* ---- Project page extras (brief §5.2; wireframe brief M15): zone, investment and jobs realised, documents,
+     meeting notes, issue owner and due date. Illustrative baseline — live changes come from the store. ---- */
+  var ZONE = { 'P-109': 'Bhairahawa Special Economic Zone', 'P-107': 'Hetauda Industrial Area', 'P-105': 'Birgunj dry port customs area' };
+  var JOBS_PLANNED = { 'P-101': 450, 'P-102': 520, 'P-103': 380 };
+  var JOBS_PER_BN = { energy: 55, manufacturing: 45, tourism: 55, ict: 15, transport: 35, health: 70, sez: 40, agro: 75 };
+  var NOTES = {
+    'P-101': [
+      ['2026-11-18', 'Monthly review with the developer', 'Aftercare Case Manager; developer\'s project director; DoED site engineer', 'Adit 2 blockage reviewed: work stopped 18 days over road compensation. MoLMCPA agreed to meet the local committee. NEA confirmed the PPA amendment for the revised COD is on its next board agenda.', 'ACM to follow up with MoLMCPA by 2 December; developer to send revised construction schedule.'],
+      ['2026-10-14', 'Site visit — headworks and adit 2', 'Aftercare Case Manager; DoLOS inspector; contractor\'s safety officer', 'Headworks concreting at about 60%. Safety signage and PPE use satisfactory. Spoil disposal at the approved site.', 'Joint inspection by DoED, DoLOS and MoFE to be combined into one visit.'],
+      ['2026-08-20', 'Quarterly review (Q1 FY 2083/84)', 'OSSC Head; Aftercare Case Manager; lenders\' engineer', 'Financial close confirmed; first disbursement received. Land acquisition for the access road 92% complete.', 'Track compensation for the remaining 8% of land.']],
+    'P-102': [
+      ['2026-11-20', 'Monthly review — registration hold', 'Aftercare Case Manager; company secretary; DoI desk officer', 'DoI query on the expired lease deed and the capital mismatch discussed. Company will upload the renewed lease and corrected MoA this week.', 'DoI to decide within 5 working days of the reply; customs exemption follows.'],
+      ['2026-09-30', 'Quarterly review (Q1 FY 2083/84)', 'OSSC Head; Aftercare Case Manager; promoters', 'Limestone mining permit renewal delayed at DoMG; kiln supplier ready to ship.', 'Escalate the mining permit to the ICC if not cleared by mid-November.']],
+    'P-103': [
+      ['2026-11-10', 'Monthly review with the promoters', 'Aftercare Case Manager; JV partners (Norway and Nepal)', 'Design approved by the municipality. IEE for 120 beds under review at MoFE. Foreign investment recording at NRB pending the first inflow.', 'ACM to check the IEE public-hearing record with MoFE.'],
+      ['2026-09-05', 'Project kick-off at the OSSC', 'OSSC Head; Aftercare Case Manager; promoters', 'Approval roadmap agreed (12 approvals, 11 agencies). Company and PAN registered.', 'Apply for the pre-establishment approvals through one CAF.']]
+  };
+  function projectExtras(p) {
+    p.zone = ZONE[p.id] || 'Not in a special zone';
+    p.jobsPlanned = p.jobsPlanned || JOBS_PLANNED[p.id] || Math.round(p.investment / 1e9 * (JOBS_PER_BN[p.sector] || 40));
+    p.jobsRealised = Math.round(p.jobsPlanned * p.actual / 100 * 0.85);
+    p.spent = Math.round(p.investment * p.actual / 100);
+    var env = p.sector === 'energy' || p.sector === 'transport' || p.investment > 10e9 ? 'EIA approval letter' : 'IEE approval letter';
+    p.docs = [
+      { title: 'Project Development Agreement / PIA (signed)', kind: 'Agreement', date: p.milestones[0].as || p.start },
+      { title: 'Detailed project report', kind: 'Report', date: addM(p.start, 1) },
+      { title: env, kind: 'Approval', date: p.milestones[2].as || addM(p.start, 5) },
+      { title: 'Progress report — October 2026', kind: 'Progress report', date: '2026-10-31' }];
+    var top = p.issues.filter(function (i) { return i.status === 'open'; })[0];
+    p.notes = (NOTES[p.id] || [
+      ['2026-11-12', 'Monthly review with the Aftercare Case Manager', 'Aftercare Case Manager; developer\'s project manager', 'Physical progress ' + p.actual + '% against ' + p.planned + '% planned. ' + (top ? 'Main blocker: ' + top.title + '.' : 'No blocking issues.'), top ? 'Case manager to follow up with ' + (O.agency ? O.agency(top.agency).short : top.agency) + '.' : 'Next review in December.'],
+      ['2026-08-20', 'Quarterly review (Q1 FY 2083/84)', 'OSSC Head; Aftercare Case Manager; developer', 'Milestone plan reviewed; stage: ' + p.milestones[p.stage].name + '.', 'Developer to submit monthly progress updates through the OSSC.']
+    ]).map(function (n, i) { return { id: p.id + '-N' + (i + 1), date: n[0], title: n[1], attendees: n[2], text: n[3], actions: n[4], seeded: true }; });
+  }
+
+  function pmState(s) { s.pm = s.pm || {}; s.pm.updates = s.pm.updates || []; s.pm.issues = s.pm.issues || []; s.pm.esc = s.pm.esc || {}; s.pm.agenda = s.pm.agenda || []; s.pm.notes = s.pm.notes || []; s.pm.docs = s.pm.docs || []; return s.pm; }
+  /* Approvals of the project pulled live from its application cases (not a static list) */
+  function approvals(s, p) { return p.biz ? s.applications.filter(function (a) { return a.businessId === p.biz && a.status !== 'draft'; }) : []; }
   /* Projects with live changes from the store (investor updates, new issues, escalations) */
   function list(s) {
     var st = pmState(s);
     return O.data.projects.map(function (p) {
       var q = O.clone(p);
+      projectExtras(q);
       var ups = st.updates.filter(function (u) { return u.project === p.id; });
-      if (ups.length) { q.actual = ups[0].physical; q.lastUpdate = ups[0]; }
+      if (ups.length) {
+        q.actual = ups[0].physical; q.lastUpdate = ups[0];
+        if (ups[0].spent) q.spent = ups[0].spent;
+        if (ups[0].jobs != null) q.jobsRealised = ups[0].jobs;
+      }
       q.updates = ups;
-      q.issues = q.issues.concat(st.issues.filter(function (i) { return i.project === p.id; })).map(function (i) { var e = st.esc[i.id]; return e ? Object.assign({}, i, e) : i; });
+      q.notes = st.notes.filter(function (n) { return n.project === p.id; }).concat(q.notes).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+      q.docs = st.docs.filter(function (d) { return d.project === p.id; }).concat(q.docs).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+      q.issues = q.issues.concat(st.issues.filter(function (i) { return i.project === p.id; })).map(function (i) {
+        var e = st.esc[i.id], x = e ? Object.assign({}, i, e) : Object.assign({}, i), L = LEVELS[x.level] || LEVELS[1];
+        x.owner = x.owner || ('Focal officer, ' + (O.agency ? O.agency(x.agency).short : x.agency));
+        x.due = x.due || O.clock.addWorkingDays(x.raised, L.days);
+        return x;
+      });
       q.openIssues = q.issues.filter(function (i) { return i.status === 'open'; });
       return q;
     });
@@ -116,5 +165,5 @@
       geo: { map: 'nepal', roam: !!opts.roam, layoutCenter: ['50%', '45%'], layoutSize: opts.size || '100%', itemStyle: { areaColor: '#e4ebf5', borderColor: '#fff', borderWidth: 1.5 }, emphasis: { disabled: true }, label: { show: true, color: C.MUTED, fontSize: 10 } }, series: series };
   }
 
-  O.pm = { LEVELS: LEVELS, RAG: RAG, state: pmState, list: list, get: get, sectorLabel: sectorLabel, ragChip: ragChip, age: age, ganttOption: ganttOption, mapOption: mapOption, TODAY: TODAY };
+  O.pm = { LEVELS: LEVELS, RAG: RAG, state: pmState, list: list, get: get, approvals: approvals, sectorLabel: sectorLabel, ragChip: ragChip, age: age, ganttOption: ganttOption, mapOption: mapOption, TODAY: TODAY };
 })(window.OSSC);

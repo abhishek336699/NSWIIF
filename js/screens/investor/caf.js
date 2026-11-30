@@ -72,19 +72,8 @@
   /* ---------------- M7-02 … M7-07 Dynamic CAF wizard (metadata-driven) ---------------- */
   var saveTimer = null;
   function draftId(ctx) { var s = ctx.state; return ctx.params.id || ctx.params.rest || ((s.drafts || []).filter(function (x) { return x.status === 'draft'; }).pop() || {}).id; }
-  function input(fd, v, d) {
-    var a = ' data-k="' + esc(fd.key) + '"' + (fd.lock ? ' readonly' : '');
-    if (fd.type === 'select' || fd.type === 'yesno') { var opts = fd.type === 'yesno' ? ['Yes', 'No'] : fd.options; return '<select class="select' + (fd.lock ? ' locked' : '') + '"' + a + '><option value="">Choose…</option>' + opts.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>'; }
-    if (fd.type === 'textarea') return '<textarea class="textarea" rows="3"' + a + '>' + esc(v) + '</textarea>';
-    var t = { number: 'number', money: 'number', email: 'email', tel: 'tel', date: 'date' }[fd.type] || 'text';
-    return '<input class="input' + (fd.lock ? ' locked' : '') + '" type="' + t + '"' + a + ' value="' + esc(v) + '">';
-  }
-  function fieldHtml(fd, d, pf, err) {
-    var v = O.caf.value(d, pf, fd.key), src = pf[fd.key] && pf[fd.key][1] && d.data[fd.key] == null && v ? pf[fd.key][1] : null;
-    var shared = fd.usedBy && fd.usedBy.length > 1 ? '<span class="tag" title="Collected once for all selected approvals">' + icon('link', 'ic-sm') + 'Used by ' + fd.usedBy.map(function (x) { return O.agency(O.service(x).agency).short; }).filter(function (x, i, arr) { return arr.indexOf(x) === i; }).join(', ') + '</span>' : '';
-    return '<div class="field' + (err ? ' has-err' : '') + '"><label>' + esc(fd.label) + (fd.required ? ' <span class="req">*</span>' : '') + (src ? ' ' + ui.sourceTag(src) : '') + ' ' + shared + '</label>' + input(fd, v, d) +
-      (fd.lock ? '<span class="help">' + icon('lock', 'ic-sm') + ' From an agency system — cannot be edited here</span>' : err ? '<span class="err">' + icon('circle-alert', 'ic-sm') + ' ' + esc(fd.label) + ' ' + esc(err) + '</span>' : '') + '</div>';
-  }
+  /* Field controls are shared with assisted mode and the Form Builder preview (js/core/caf-ui.js) */
+  function fieldHtml(fd, d, pf, err) { return O.cafUi.fieldHtml(fd, d, pf, err); }
   function wizard(ctx, forcedStep) {
     var s = ctx.state, id = draftId(ctx), d = E().draft(s, id);
     if (!d) return ui.empty({ icon: 'file-question', title: 'No application form open', text: 'Start by choosing services.', action: '<a class="btn btn-primary" href="#/M7-01">Apply for services</a>' });
@@ -150,10 +139,7 @@
     /* fields that other fields depend on (showIf) trigger a re-render */
     var triggers = []; Object.keys(model.sections).forEach(function (k) { model.sections[k].fields.forEach(function (fd) { if (fd.showIf) triggers.push(fd.svc ? fd.svc + '.' + fd.showIf.field : fd.showIf.field); }); });
     function save(fn) { O.store.update(function (st) { var x = E().draft(st, id); fn(x); x.savedAt = O.store.now(); }); var a = O.$('[data-autosave]', root); if (a) a.innerHTML = icon('circle-check', 'ic-sm') + ' Saved just now'; }
-    O.$$('[data-k]', root).forEach(function (el) {
-      var k = el.getAttribute('data-k'), ev = el.tagName === 'SELECT' ? 'change' : 'input';
-      el.addEventListener(ev, O.debounce(function () { save(function (x) { x.data[k] = el.value; }); if (triggers.indexOf(k) > -1) O.router.refresh(); }, el.tagName === 'SELECT' ? 0 : 400));
-    });
+    O.cafUi.bind(root, function (k, v) { save(function (x) { x.data[k] = v; }); if (triggers.indexOf(k) > -1) O.router.refresh(); });
     O.$$('[data-docpick]', root).forEach(function (el) { el.addEventListener('change', function () { save(function (x) { x.docs['type:' + el.getAttribute('data-docpick')] = el.value || null; }); O.router.refresh(); }); });
     function quickUpload(types) {
       return O.simulate({ system: 'agency', title: 'Secure upload', subtitle: 'Saving to your Entity Locker', steps: ['Uploading and scanning for viruses…', 'Reading key fields (OCR)…'], result: types.length + ' document(s) saved to your locker' }).then(function () {

@@ -109,3 +109,7 @@ body.device-page { background: #ffffff; min-height: 100vh; overflow: hidden; }
 .tp-title { font-size: 15px; color: var(--shade-1); }
 .tp-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--idle-bg); }
 .tp-dot.rag-green { background: var(--ok); } .tp-dot.rag-amber { background: #f29900; } .tp-dot.rag-red { background: var(--bad); }
+
+.tab-cta { display: flex; align-items: center; gap: 14px; text-decoration: none; color: inherit; border-left: 4px solid var(--blue-700); }
+
+.tp-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; align-items: start; }

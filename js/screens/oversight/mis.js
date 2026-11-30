@@ -24,7 +24,7 @@
       '<div class="tabs mb-4">' + NAV.map(function (n) { return '<a href="#/' + n[0] + '?' + qs(f) + '" class="' + (n[0] === id ? 'active' : '') + '">' + n[1] + '</a>'; }).join('') + '</div>' +
       '<div class="card dash-filters"><div class="field"><label>Period</label><select class="select" data-mf="period">' + [['12m', 'Last 12 months'], ['6m', 'Last 6 months'], ['3m', 'Last 3 months']].map(function (o) { return '<option value="' + o[0] + '"' + (f.period === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
         sel('agency', 'Agency', S().agency.map(function (a) { return [a.id, a.short]; })) + sel('service', 'Service', S().service.map(function (x) { return [x.id, x.name]; })) +
-        sel('sector', 'Sector', O.data.SECTORS.map(function (x) { return [x.id, x.label]; })) + sel('province', 'Province', Object.keys(O.data.PROVINCES).map(function (x) { return [x, x]; })) +
+        sel('sector', 'Sector', O.sectors().map(function (x) { return [x.id, x.label]; })) + sel('province', 'Province', Object.keys(O.data.PROVINCES).map(function (x) { return [x, x]; })) +
         '<span class="grow"></span><span class="dash-note">' + icon('refresh-cw', 'ic-sm') + ' Live cases + illustrative history · ' + O.fmt.date(O.store.today()) + '</span></div>';
   }
   function wire(id, ctx, root) {

@@ -155,29 +155,9 @@
   O.screen({
     id: 'M11-08', route: '/M11-08', area: 'agency', roles: ['manager', 'agency'], title: 'Assisted mode', keep: true,
     render: function (ctx) {
-      var step = +(ctx.query.step || 1), s = ctx.state;
-      var walk = s.session.walkin || {};
-      var steps = ['Identify the investor', 'Choose services', 'Scan documents', 'Record consent', 'Submit'];
-      var body = '';
-      if (step === 1) body = '<p class="text-2">Same screens as online — the desk officer fills them in for a walk-in investor.</p><div class="grid grid-2"><div class="field"><label>Search by citizenship, passport or OSSC ID</label><input class="input" value="Ramesh Adhikari — Himal Agro Foods"></div><div class="field"><label>&nbsp;</label><button class="btn btn-secondary" data-nid>' + icon('fingerprint') + 'Verify with National ID (biometric)</button></div></div>' + (walk.verified ? ui.alert('ok', 'Identity verified', 'Ramesh Adhikari · National ID verified at the desk') : '');
-      if (step === 2) body = '<div class="option-grid">' + ['DOI-AMEND', 'IRD-TCC', 'DOLOS-WP', 'DOC-EXEMPT'].map(function (id, i) { return '<button class="option' + (i < 2 ? ' selected' : '') + '" data-svc="' + id + '">' + icon('file-check') + '<span><span class="o-title">' + esc(O.service(id).name) + '</span><span class="o-sub">' + O.agency(O.service(id).agency).short + ' · ' + O.service(id).slaText + '</span></span></button>'; }).join('') + '</div>';
-      if (step === 3) body = '<div class="scanner"><div class="scan-bed">' + icon('scan-line', 'ic-xl') + '<span>Place the document on the scanner</span></div><div class="col gap-2">' + (walk.scans || []).map(function (x) { return '<div class="doc-card">' + icon('file-check') + '<span><b>' + esc(x) + '</b><br><span class="text-xs text-muted">Scanned at OSSC desk · OCR read</span></span></div>'; }).join('') + '<button class="btn btn-secondary" data-scan>' + icon('scan') + 'Scan next document</button></div></div>';
-      if (step === 4) body = '<div class="consent"><p class="text-sm">I, <b>Ramesh Adhikari</b>, authorise the OSSC desk officer to submit this application on my behalf and consent to sharing my data with the agencies concerned for processing it.</p></div><div class="m-section-title">Investor signature (signature pad)</div><canvas class="sigpad" width="500" height="120" data-sig></canvas><button class="link-btn text-sm" data-demo-sig>' + icon('wand-sparkles', 'ic-sm') + 'Demo signature</button>';
-      if (step === 5) body = ui.alert('info', 'Ready to submit', 'Services: industry amendment, tax clearance · 2 documents scanned · consent recorded · fee to be paid in cash at the OSSC counter.') + '<button class="btn btn-primary btn-lg mt-4" data-submit>' + icon('send') + 'Submit on behalf of the investor</button>';
-      return head('Assisted mode — OSSC desk', 'Create an application for a walk-in investor; scan documents; record consent. The investor gets the same tracking as online.', [{ label: 'Officer home', href: '#/M11-01' }, { label: 'Assisted mode' }]) +
-        '<div class="card card-pad mb-4">' + ui.hstepper(steps.map(function (l, i) { return { label: l, state: i + 1 < step ? 'done' : i + 1 === step ? 'current' : '' }; })) + '</div>' +
-        '<div class="card"><div class="card-body">' + body + '</div><div class="card-foot row row-between">' + (step > 1 ? '<a class="btn btn-ghost" href="#/M11-08?step=' + (step - 1) + '">' + icon('arrow-left') + 'Back</a>' : '<span></span>') + (step < 5 ? '<a class="btn btn-primary" href="#/M11-08?step=' + (step + 1) + '">Continue' + icon('arrow-right') + '</a>' : '') + '</div></div>';
+      return head('Assisted mode — OSSC desk', 'File an application for a walk-in investor: only the services of the selected organisation, the same form as online, scanned documents and recorded consent. The investor gets the same tracking as online.', [{ label: 'Agency dashboard', href: '#/M11-01' }, { label: 'Assisted mode' }]) +
+        O.assisted.render(ctx, { base: '/M11-08', device: 'web' });
     },
-    mount: function (ctx, root) {
-      O.on(root, 'click', '[data-nid]', function () { O.simulate({ system: 'nid', title: 'Biometric check', subtitle: 'Fingerprint scanner at the OSSC desk', steps: ['Reading fingerprint…', 'Matching with National ID…'], result: 'Identity verified' }).then(function () { O.store.update(function (s) { s.session.walkin = Object.assign({}, s.session.walkin, { verified: true }); }); O.router.refresh(); }); });
-      O.on(root, 'click', '[data-svc]', function (e, el) { el.classList.toggle('selected'); });
-      O.on(root, 'click', '[data-scan]', function () { var names = ['Amended Memorandum of Association', 'Board resolution on ownership change', 'Share transfer deed']; O.simulate({ system: 'agency', title: 'Desk scanner', steps: ['Scanning…', 'Reading text (OCR)…'], result: 'Saved to the investor\'s Entity Locker' }).then(function () { O.store.update(function (s) { var w = s.session.walkin = Object.assign({ scans: [] }, s.session.walkin); w.scans = (w.scans || []).concat([names[(w.scans || []).length % 3]]); }); O.router.refresh(); }); });
-      O.on(root, 'click', '[data-demo-sig]', function () { var cv = O.$('[data-sig]', root), c = cv.getContext('2d'); c.strokeStyle = '#0b2d5c'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(30, 80); for (var x = 30; x < 420; x += 6) c.lineTo(x, 70 + Math.sin(x / 15) * 20); c.stroke(); });
-      O.on(root, 'click', '[data-submit]', function () {
-        var r;
-        O.store.update(function (s) { var d = E().newDraft(s, 'b-haf', ['IRD-TCC'], 'assisted'); d.signed = O.store.now(); r = E().submitDraft(s, d, 'Cash at OSSC counter'); r.apps.forEach(function (a) { a.timeline[a.timeline.length - 1].note += ' — submitted at the OSSC desk (assisted mode)'; }); s.users.filter(function (u) { return (u.businesses || []).indexOf('b-haf') > -1; }).forEach(function (u) { O.notify.add(s, { to: u.id, type: 'submitted', body: 'Submitted for you at the OSSC desk: ' + r.apps.map(function (a) { return a.id; }).join(', '), link: '#/M9-02' }); }); s.session.walkin = null; }, { action: 'Assisted-mode application submitted' });
-        ui.toast('Submitted for the investor', r.apps.map(function (a) { return a.id; }).join(', ') + ' — receipt printed (demo).', 'ok'); O.go('/M11-01');
-      });
-    }
+    mount: function (ctx, root) { O.assisted.mount(ctx, root, { base: '/M11-08', device: 'web' }); }
   });
 })(window.OSSC);

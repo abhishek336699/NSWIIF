@@ -86,7 +86,7 @@
       var id = ctx.params.sector;
       if (!id || !sectorById(id)) {
         return O.shell.pageHead(t('nav.invest.sectors', 'Priority sectors'), 'Sectors given priority for investment in the IBN Master Manual. Choose a sector to see the usual approvals, incentives and opportunities.', [{ label: 'Home', href: '#/home' }, { label: 'Sectors' }]) +
-          '<div class="container"><div class="grid grid-3">' + O.data.SECTORS.map(function (s) {
+          '<div class="container"><div class="grid grid-3">' + O.sectors().map(function (s) {
             return '<a class="card card-link tile" href="#/M1-02/' + s.id + '"><span class="t-icon">' + icon(s.icon) + '</span><span><h4>' + esc(s.label) + '</h4><p>' + esc(s.activities.slice(0, 3).join(' · ')) + '</p></span></a>';
           }).join('') + '</div></div>';
       }
@@ -131,7 +131,7 @@
         '<aside class="card card-pad"><h4>' + icon('sliders-horizontal', 'ic-sm') + ' Filter</h4>' +
           '<div class="field"><label>Keyword</label><input class="input" data-filter="q" value="' + esc(q.q || '') + '" placeholder="e.g. visa"></div>' +
           sel('agency', 'Agency', O.data.agencies.map(function (a) { return [a.id, a.short + ' — ' + a.name]; })) +
-          sel('sector', 'Sector', O.data.SECTORS.map(function (s) { return [s.id, s.label]; })) +
+          sel('sector', 'Sector', O.sectors().map(function (s) { return [s.id, s.label]; })) +
           sel('investor', 'Investor type', [['foreign', 'Foreign'], ['jv', 'Joint venture'], ['domestic', 'Nepali']]) +
           sel('stage', 'Stage', Object.keys(O.data.STAGES).map(function (k) { return [k, O.data.STAGES[k].label]; })) +
           sel('mode', 'How to apply', [['online', 'Online'], ['assisted', 'Assisted (OSSC desk)']]) +

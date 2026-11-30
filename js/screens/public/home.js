@@ -42,15 +42,15 @@
         return '<div class="hn"><b>' + n.v + '</b><span>' + esc(t(n.k, n.l)) + '</span></div>';
       }).join('');
 
-      var news = NEWS.map(function (n) {
+      var news = (O.cms ? O.cms.published('notices').map(function (x) { return { date: x.date, tag: x.tag, title: O.i18n && O.i18n.active() && x.titleNe ? x.titleNe : x.title, href: x.href, source: x.source }; }) : NEWS).sort(function (a, b) { return a.date < b.date ? 1 : -1; }).slice(0, 5).map(function (n) {
         return '<li><span class="nd"><b>' + O.parseDate(n.date).getDate() + '</b>' + O.fmt.date(n.date).split(' ')[1] + '</span><span class="grow"><span class="tag">' + esc(t('home.tag.' + n.tag.toLowerCase(), n.tag)) + '</span><a href="' + n.href + '" target="_blank" rel="noopener" class="nt">' + esc(n.title) + '</a><span class="text-xs text-muted"> · ' + esc(n.source) + '</span></span></li>';
       }).join('');
 
       return '' +
       '<section class="hero"><div class="container hero-in">' +
         '<div class="hero-copy">' +
-          '<h1>' + esc(t('home.hero.title', 'One front door for investing in Nepal')) + '</h1>' +
-          '<p class="lead">' + esc(t('home.hero.lead', 'One account, one application form, one payment and one place to track every approval across 14 government agencies.')) + '</p>' +
+          '<h1>' + esc(O.cms ? O.cms.text('home.hero.title', t('home.hero.title', 'One front door for investing in Nepal')) : t('home.hero.title', 'One front door for investing in Nepal')) + '</h1>' +
+          '<p class="lead">' + esc(O.cms ? O.cms.text('home.hero.lead', t('home.hero.lead', 'One account, one application form, one payment and one place to track every approval across 14 government agencies.')) : t('home.hero.lead', 'One account, one application form, one payment and one place to track every approval across 14 government agencies.')) + '</p>' +
           '<form class="hero-search" data-hero-search>' + icon('search') +
             '<input placeholder="' + esc(t('home.hero.search', 'What do you want to do? e.g. "open a hotel", "work permit", "FDI approval"')) + '">' +
             '<button class="btn btn-accent" type="submit">' + esc(t('home.hero.go', 'Search')) + '</button></form>' +

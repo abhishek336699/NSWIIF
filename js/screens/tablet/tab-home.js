@@ -17,6 +17,8 @@
       if (!s.session.loggedIn || !p) {
         return O.m.header('OSSC Nepal', 'One Stop Service Centre') + O.m.body('<div class="m-card text-center" style="max-width:520px;margin:40px auto;padding:32px"><img src="assets/emblem.png" alt="" style="width:80px"><h3 class="mt-4">Officials\' tablet</h3><p class="text-2">Decisions, e-signatures and performance at a glance.</p><button class="btn btn-primary btn-lg" data-open-demobar>' + icon('log-in') + 'Log in (choose persona)</button></div>');
       }
+      if (p.role === 'investor') return O.m.header('OSSC Nepal', p.name) + O.m.body('<div class="m-card" style="max-width:560px;margin:30px auto">' + ui.empty({ icon: 'tablet', title: 'The iPad app is for officials', text: 'It is used by the Agency profile (decisions, assisted applications at the OSSC desk) and by the OSSC Manager (project monitoring). Investors use the web workspace or the iPhone app.', action: '<a class="btn btn-primary" href="mobile.html#/app">' + icon('smartphone') + 'Open the iPhone app</a> <a class="btn btn-secondary" href="index.html#/M9-01">' + icon('monitor') + 'Web workspace</a>' }) + '</div>');
+      if (p.role === 'admin') return O.m.header('OSSC Nepal', p.name) + O.m.body('<div class="m-card" style="max-width:560px;margin:30px auto">' + ui.empty({ icon: 'tablet', title: 'No iPad view for administrators', text: 'The administration console is on the web.', action: '<a class="btn btn-primary" href="index.html#/M18-01">' + icon('monitor') + 'Open the console</a>' }) + '</div>');
       var wait = awaiting(s, p);
       var queue = s.applications.filter(function (a) { return (p.agency === 'OIBN' || a.agency === p.agency) && O.workflow.isOpen(a.status); });
       var risky = queue.filter(function (a) { var c = O.clock.evaluate(a.clock).state; return c === 'amber' || c === 'red'; });
@@ -26,6 +28,7 @@
           ui.kpi({ icon: 'pen-line', label: 'Awaiting my decision', value: String(wait.length) }) +
           ui.kpi({ icon: 'timer', label: 'At risk or breached in my agency', value: String(risky.length) }) +
           ui.kpi({ icon: 'badge-check', label: 'Signed by me today', value: String(decided.length) }) + '</div>' +
+        '<a class="m-card tab-cta mt-4" href="#/assist">' + icon('user-plus', 'ic-lg') + '<span class="grow"><b>Assisted application at the OSSC desk</b><br><span class="text-sm text-2">File for a walk-in investor — services of ' + esc(O.agency(p.agency).short) + ' only; goes straight to the work queue</span></span>' + icon('chevron-right') + '</a>' +
         '<div class="m-section-title mt-4">Decisions waiting for you</div>' +
         (wait.length ? '<div class="m-list">' + wait.map(function (a) {
           return '<a href="#/decide/' + a.id + '">' + icon('file-pen-line', 'ic-lg') + '<span class="grow"><b>' + esc(O.service(a.serviceId).name) + '</b><br><span class="text-sm text-2">' + esc(biz(s, a.businessId).name) + ' · ' + a.id + '</span><br><span class="text-xs text-muted">Recommended by ' + esc((s.users.find(function (u) { return u.id === a.recommendation.by; }) || {}).name) + ' · ' + O.fmt.dateTime(a.recommendation.at) + '</span></span>' + ui.timeClock(a.clock, { compact: true }) + icon('chevron-right') + '</a>';
@@ -68,5 +71,15 @@
       O.on(root, 'click', '[data-return]', function () { O.store.update(function (st) { var a = E().app(st, id); a.recommendation = null; a.timeline.push({ at: O.store.now(), status: a.status, by: p.id, note: 'Returned to desk for further review' }); }); O.go('/app'); });
       O.on(root, 'click', '[data-reject]', function () { O.store.update(function (st) { E().reject(st, E().app(st, id), p.id, 'Does not meet eligibility conditions'); }); });
     }
+  });
+  /* ---------- TAB-ASSIST Assisted application on the iPad (brief §4.2, §5.1) — same module as web M11-08 ---------- */
+  O.screen({
+    id: 'TAB-ASSIST', route: '/assist', area: 'tablet', title: 'Assisted application', keep: true,
+    render: function (ctx) {
+      var p = ctx.persona;
+      if (!ctx.state.session.loggedIn || !p || (p.role !== 'agency' && p.role !== 'manager')) return O.m.nav('Assisted application', '#/app') + O.m.body('<div class="m-card">' + ui.empty({ icon: 'user-round-cog', title: 'For the OSSC desk', text: 'Choose the Agency profile or the OSSC Manager in the demo bar.', action: '<button class="btn btn-primary" data-open-demobar>Choose profile</button>' }) + '</div>');
+      return O.m.nav('Assisted application', '#/app') + O.m.body('<p class="text-sm text-2" style="margin:0 0 12px">Walk-in investor at the OSSC desk. Same form and rules as online; the application goes straight to the work queue.</p>' + O.assisted.render(ctx, { base: '/assist', device: 'tablet' }));
+    },
+    mount: function (ctx, root) { if (O.assisted && ctx.persona && (ctx.persona.role === 'agency' || ctx.persona.role === 'manager')) O.assisted.mount(ctx, root, { base: '/assist', device: 'tablet' }); }
   });
 })(window.OSSC);

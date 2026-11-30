@@ -33,10 +33,45 @@
     return svc.standard;
   };
 
+  /* ---------- Sector (brief §4.1): one master list; each application is linked to a sector ---------- */
+  O.sectors = function (all) { return (O.data.SECTORS || []).filter(function (x) { return all || x.active !== false; }); };
+
+  /* ---------- Master data edited by the administrator (M18-09, brief §6.2) ----------
+     s.meta.master = { sectors: [...], provinces: {prov: [districts]}, units: [[unit, use]], fees: {serviceId: amount} }
+     Applied in place to O.data / the catalogue, so every picker and lookup uses the saved values.
+     Deactivated sectors stay in the list (old records keep their label) but pickers leave them out. */
+  var BASE = null;
+  function applyMaster(s) {
+    if (!O.data || !O.data.SECTORS) return;
+    if (!BASE) BASE = { sectors: O.clone(O.data.SECTORS), provinces: O.clone(O.data.PROVINCES || {}), units: O.clone(O.data.UNITS || []), fees: {} };
+    var m = (s && s.meta && s.meta.master) || {};
+    var sec = m.sectors || BASE.sectors;
+    O.data.SECTORS.length = 0; sec.forEach(function (x) { O.data.SECTORS.push(O.clone(x)); });
+    var pv = m.provinces || BASE.provinces;
+    if (O.data.PROVINCES) { Object.keys(O.data.PROVINCES).forEach(function (k) { if (!pv[k]) delete O.data.PROVINCES[k]; }); Object.keys(pv).forEach(function (k) { O.data.PROVINCES[k] = pv[k].slice(); }); }
+    O.data.UNITS = O.clone(m.units || BASE.units);
+    var fees = m.fees || {};
+    (O.data.services || []).forEach(function (svc) {
+      if (!(svc.id in BASE.fees)) BASE.fees[svc.id] = svc.fee;
+      svc.fee = svc.id in fees ? fees[svc.id] : BASE.fees[svc.id];
+    });
+  }
+  E.applyMaster = applyMaster;
+  E.masterBase = function () { applyMaster(O.store.peek()); return BASE; };
+  O.store.subscribe(function (s) { applyMaster(s); });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { applyMaster(O.store.get()); });
+  else setTimeout(function () { applyMaster(O.store.get()); }, 0);
+  O.sector = function (id) { return O.sectors(true).find(function (x) { return x.id === id; }) || { id: id || '', label: id ? id : 'Not set' }; };
+  E.sectorOf = function (s, a) {
+    var b = (s.businesses || []).find(function (x) { return x.id === a.businessId; });
+    return O.sector(a.sector || (b && b.sector));
+  };
+
   /* ---------- KYA ---------- */
   E.kya = function (a) {
     var items = [];
-    var off = ((O.store.get().admin || {}).ruleOff) || []; /* rules switched off in M18-05 */
+    var cur = O.store.peek(); /* peek: E.kya also runs while the seed is being built */
+    var off = ((cur && cur.admin) || {}).ruleOff || []; /* rules switched off in M18-05 */
     O.data.KYA_RULES.forEach(function (r) {
       var svc = O.service(r.svc);
       if (!svc || off.indexOf(r.svc) > -1 || !r.when(a)) return;
@@ -182,7 +217,7 @@
     var dup = function (svcId) { return s.applications.some(function (a) { return a.businessId === draft.businessId && a.serviceId === svcId && ['rejected', 'withdrawn'].indexOf(a.status) === -1; }); };
     var created = draft.services.filter(function (svcId) { return !dup(svcId); }).map(function (svcId) {
       var svc = O.service(svcId);
-      var a = { id: E.nextAppId(s), businessId: draft.businessId, serviceId: svcId, agency: svc.agency, status: 'draft',
+      var a = { id: E.nextAppId(s), businessId: draft.businessId, sector: ((s.businesses || []).find(function (b) { return b.id === draft.businessId; }) || {}).sector, serviceId: svcId, agency: svc.agency, status: 'draft',
         submittedAt: s.meta.today, clock: { start: null, standard: svc.standard, pauses: [], stoppedAt: null },
         assignedTo: null, priority: 'normal', timeline: [], queries: [], flags: [], docs: (draft.docs[svcId] || []).slice(),
         form: O.clone(draft.data), bundle: draft.id, paymentId: pay.id,
@@ -190,13 +225,13 @@
       if (parts[svcId] && parts[svcId].docs.length) a.docs = parts[svcId].docs.slice();
       s.applications.unshift(a);
       O.workflow.transition(s, a, 'submitted', { by: user && user.id, note: 'Submitted through the OSSC single window; ' + (pay.amount ? 'fee paid (' + pay.ref + ')' : 'no fee payable') });
-      O.notify.add(s, { to: 'role:agency', type: 'submitted', title: 'New application', body: a.id + ' — ' + svc.name, link: '#/M11-03/' + a.id, channels: ['app'] });
+      O.notify.add(s, { to: 'role:agency', org: a.agency, type: 'submitted', title: 'New application', body: a.id + ' — ' + svc.name, link: '#/M11-03/' + a.id, channels: ['app'] });
       return a;
     });
     draft.status = 'submitted'; draft.paymentId = pay.id; draft.appIds = created.map(function (a) { return a.id; });
     var plan = draft.planId && (s.plans || []).find(function (p) { return p.id === draft.planId; });
     if (plan) plan.locked = true; /* linked to applications: can no longer be removed or restarted (spec §7.2) */
-    if (user) {
+    if (user && draft.source !== 'assisted') { /* assisted mode notifies the investor itself */
       if (pay.amount) O.notify.add(s, { to: user.id, type: 'payment', body: 'NPR ' + O.fmt.num(pay.amount) + ' received (' + pay.ref + '). E-receipt is in Payments.', link: '#/M8-04/' + pay.id });
       O.notify.add(s, { to: user.id, type: 'submitted', body: created.length + ' applications sent to ' + created.map(function (a) { return O.agency(a.agency).short; }).join(', ') + '.', link: '#/M9-02' });
     }
@@ -227,14 +262,14 @@
       d.usedIn = (d.usedIn || []).concat([app.id]);
     });
     O.workflow.transition(s, app, 'replied', { by: by, note: 'Investor replied' + ((docIds || []).length ? ' with ' + docIds.length + ' document(s)' : '') });
-    O.notify.add(s, { to: 'role:agency', type: 'reply', body: app.id + ' — reply received; clock restarted.', link: '#/M11-03/' + app.id, channels: ['app'] });
+    O.notify.add(s, { to: 'role:agency', org: app.agency, type: 'reply', body: app.id + ' — reply received; clock restarted.', link: '#/M11-03/' + app.id, channels: ['app'] });
   };
 
   E.recommend = function (s, app, note, by) {
     if (app.status === 'replied' || app.status === 'submitted') O.workflow.transition(s, app, 'scrutiny', { by: by, note: 'Scrutiny completed' });
     app.recommendation = { decision: 'approve', note: note, by: by, at: O.store.now() };
     app.timeline.push({ at: O.store.now(), status: app.status, by: by, note: 'Recommended for approval — sent to the approving authority' });
-    O.notify.add(s, { to: 'role:agency', type: 'info', title: 'Decision needed', body: app.id + ' — ' + O.service(app.serviceId).name + ' recommended for approval.', link: 'tablet.html#/decide/' + app.id, channels: ['app'] });
+    O.notify.add(s, { to: 'role:agency', org: app.agency, type: 'info', title: 'Decision needed', body: app.id + ' — ' + O.service(app.serviceId).name + ' recommended for approval.', link: 'tablet.html#/decide/' + app.id, channels: ['app'] });
   };
 
   E.approve = function (s, app, by, note) {

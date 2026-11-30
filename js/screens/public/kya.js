@@ -16,7 +16,7 @@
   var QS = function () { return O.data.KYA_QUESTIONS; };
   var Q = function (k) { return QS().find(function (q) { return q.key === k; }) || {}; };
 
-  function blank() { return { answers: {}, messages: [], mode: 'welcome', step: null, uncertain: [] }; }
+  function blank() { return { answers: {}, messages: [], mode: 'welcome', step: null, uncertain: [], picks: {}, typeOther: false }; }
   function draft() { return Object.assign(blank(), O.store.get().session.kyaDraft || {}); }
   function saveDraft(fn) { O.store.update(function (s) { var d = Object.assign(blank(), s.session.kyaDraft || {}); fn(d); s.session.kyaDraft = d; }); }
   function sectorLabel(id) { return (O.data.SECTORS.find(function (s) { return s.id === id; }) || {}).label || '—'; }
@@ -112,43 +112,81 @@
       chips: function () { return Q('land').options.map(function (o) { return { value: o.v, label: o.label }; }); },
       parse: function (t) { var o = pickOption(Q('land').options, t); if (o) return o.v; var l = t.toLowerCase(); return /govern/.test(l) ? 'lease_govt' : /lease|rent/.test(l) ? 'lease_private' : /own|buy/.test(l) ? 'own' : /acqui/.test(l) ? 'acquire' : null; },
       apply: function (a, v) { a.land = v; }, done: function (a) { return !!a.land; } },
-    { key: 'env', q: 'env', multi: true, ask: function () { return Q('env').title + ' Choose all that apply, then **Done**.'; } },
+    { key: 'env', q: 'env', multi: true, ask: function () { return Q('env').title; } },
     { key: 'staff', q: 'staff', ask: function () { return 'How many people will you **employ** when operating?'; },
       chips: function () { return ['50', '140', '300', '1000']; }, parse: function (t) { var v = num(t); return v != null ? v : null; },
       apply: function (a, v) { a.staff = v; }, done: function (a) { return a.staff != null; } },
     { key: 'foreignStaff', q: 'staff', ask: function () { return 'How many of them will be **foreign nationals**? (They need work permits and visas.)'; },
       chips: function () { return ['0', '4', '12']; }, parse: function (t) { if (/none|no /.test(t.toLowerCase())) return 0; var v = num(t); return v != null ? v : null; },
       apply: function (a, v) { a.foreignStaff = v; }, done: function (a) { return a.foreignStaff != null; } },
-    { key: 'trade', q: 'trade', multi: true, ask: function () { return Q('trade').title + ' Choose all that apply, then **Done**.'; } },
-    { key: 'fx', q: 'fx', multi: true, when: function (a) { return a.investorType !== 'domestic'; }, ask: function () { return Q('fx').title + ' Choose all that apply, then **Done**.'; } }
+    { key: 'trade', q: 'trade', multi: true, ask: function () { return Q('trade').title; } },
+    { key: 'fx', q: 'fx', multi: true, when: function (a) { return a.investorType !== 'domestic'; }, ask: function () { return Q('fx').title; } }
   ];
-  /* multi-select steps use the questionnaire's option lists */
+  /* Choice-only steps show real form controls and switch the text box off (brief §3.2).
+     single: radio buttons, one answer · multi: checkboxes, all that apply (at least one; "None" is exclusive) */
+  function qOpts(k) { return function () { return Q(k).options.map(function (o) { return { v: o.v, label: o.label, sub: o.sub }; }); }; }
+  var CHOICE = {
+    investorType: { type: 'single', options: qOpts('investorType') },
+    sector: { type: 'single', options: function () { return O.sectors().map(function (x) { return { v: x.id, label: x.label }; }); } },
+    activity: { type: 'single', other: true, options: function (a) { var x = O.data.SECTORS.find(function (y) { return y.id === a.sector; }); return (x ? x.activities : []).map(function (t) { return { v: t, label: t }; }).concat([{ v: '__other', label: 'Other — I will type it' }]); } },
+    province: { type: 'single', options: function () { return Object.keys(O.data.PROVINCES).map(function (p) { return { v: p, label: p + ' Province', sub: O.data.PROVINCES[p].slice(0, 3).join(', ') + '…' }; }); } },
+    district: { type: 'single', options: function (a) { return (O.data.PROVINCES[a.province] || []).map(function (d) { return { v: d, label: d }; }); } },
+    land: { type: 'single', options: qOpts('land') },
+    env: { type: 'multi', options: qOpts('env') },
+    trade: { type: 'multi', options: qOpts('trade') },
+    fx: { type: 'multi', options: qOpts('fx') }
+  };
+  STEPS.forEach(function (st) { if (CHOICE[st.key]) st.choice = CHOICE[st.key]; });
+  function choiceHtml(st, a, picks) {
+    var c = st.choice, multi = c.type === 'multi', sel = picks || [];
+    return '<form class="ai-choice' + (multi ? ' multi' : '') + '" data-choice="' + st.key + '">' +
+      '<div class="ai-choice-hint">' + icon(multi ? 'list-checks' : 'circle-dot', 'ic-sm') + (multi ? 'Select <b>all that apply</b> (at least one), then Continue.' : 'Select <b>one</b> option, then Continue.') + '</div>' +
+      '<div class="ai-choice-list">' + c.options(a).map(function (o) {
+        return '<label class="ai-opt"><input type="' + (multi ? 'checkbox' : 'radio') + '" name="ch-' + st.key + '" value="' + esc(o.v) + '"' + (sel.indexOf(o.v) > -1 ? ' checked' : '') + '><span><b>' + esc(o.label) + '</b>' + (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</span></label>';
+      }).join('') + '</div>' +
+      '<div class="ai-choice-foot"><button type="submit" class="btn btn-primary btn-sm" data-choice-go' + (sel.length ? '' : ' disabled') + '>' + icon('arrow-right', 'ic-sm') + 'Continue</button><span class="text-xs text-muted" data-choice-count>' + (multi && sel.length ? sel.length + ' selected' : '') + '</span></div></form>';
+  }
   STEPS.forEach(function (st) {
-    if (!st.multi) return;
-    st.chips = function (a, picked) { return Q(st.key).options.filter(function (o) { return (picked || []).indexOf(o.v) === -1; }).map(function (o) { return { value: o.v, label: o.label }; }).concat((picked || []).length ? [{ value: '__done', label: 'Done' }] : []); };
-    st.done = function (a) { return (a[st.key] || []).length > 0; };
+    if (st.multi) st.done = function (a) { return (a[st.key] || []).length > 0; };
+    if (st.choice) st.chips = function () { return []; };
   });
   function stepDef(k) { return STEPS.find(function (s) { return s.key === k; }); }
   function nextStep(a) { return STEPS.find(function (s) { return (!s.when || s.when(a)) && !s.done(a); }); }
 
   /* ---------- The conversation controller (persisted turn by turn) ---------- */
   function startChat(host, side, opts) {
-    var ctl, picked = [];
+    var ctl;
     function log(from, text) { saveDraft(function (d) { d.messages.push({ from: from, text: text }); }); }
-    function bot(text, o) { log('bot', text); return ctl.say(text, o); }
+    /* The text box is open only where typing is a valid answer */
+    function syncLock() {
+      var d = draft(), st = d.mode === 'guided' && d.step && stepDef(d.step);
+      if (st && st.choice && !d.typeOther) ctl.lock('Please select from the options above');
+      else ctl.unlock(st && d.typeOther ? 'Type what the project will do…' : d.mode === 'register' ? 'Type your answer…' : 'Type your answer or describe your project…');
+    }
+    function bot(text, o) { log('bot', text); var p = ctl.say(text, o); syncLock(); return p; }
     function setMode(m, step) { saveDraft(function (d) { d.mode = m; if (step !== undefined) d.step = step; }); }
     function refreshSide() { if (side) side.innerHTML = sideHtml(draft().answers); }
 
-    function ask(st, again) {
-      var a = draft().answers; setMode('guided', st.key);
-      var txt = (again ? '' : '') + st.ask(a);
-      return bot(txt, { chips: st.chips(a, picked), actions: [{ value: 'explain:' + st.q, label: 'Explain', icon: 'lightbulb' }, { value: 'faqs:' + st.q, label: 'FAQs', icon: 'circle-help' }] });
+    function ask(st) {
+      var d = draft(), a = d.answers; setMode('guided', st.key);
+      return bot(st.ask(a), { chips: st.chips(a), html: st.choice ? choiceHtml(st, a, (d.picks || {})[st.key]) : '', actions: [{ value: 'explain:' + st.q, label: 'Explain', icon: 'lightbulb' }, { value: 'faqs:' + st.q, label: 'FAQs', icon: 'circle-help' }] });
     }
     function proceed() {
       refreshSide();
+      saveDraft(function (d) { d.typeOther = false; });
       var st = nextStep(draft().answers);
-      if (st) { picked = []; return ask(st); }
+      if (st) return ask(st);
       return finish();
+    }
+    /* An answer chosen in a choice form */
+    function choose(st, vals) {
+      var opts = st.choice.options(draft().answers), lab = function (v) { return ((opts.find(function (o) { return o.v === v; }) || {}).label) || v; };
+      var said = vals.map(lab).join(', ');
+      log('user', said); ctl.user(said);
+      if (st.choice.type === 'multi') { saveDraft(function (x) { x.answers[st.key] = vals.slice(); if (x.picks) delete x.picks[st.key]; }); return proceed(); }
+      if (vals[0] === '__other') { saveDraft(function (x) { x.typeOther = true; }); return bot('Please type what exactly the project will do.'); }
+      saveDraft(function (x) { st.apply(x.answers, vals[0], vals[0]); });
+      return proceed();
     }
     function finish() {
       var a = draft().answers, r = E().kya(a); setMode('done', null);
@@ -208,7 +246,7 @@
       if (v === 'restart') return restart();
       if (v.indexOf('go:') === 0) return O.go(v.slice(3));
     }
-    function chipsNow() { var d = draft(), st = d.step && stepDef(d.step); return st ? st.chips(d.answers, picked) : []; }
+    function chipsNow() { var d = draft(), st = d.step && stepDef(d.step); return st ? st.chips(d.answers) : []; }
 
     function onSend(t, fromChip, noLog) {
       var d = draft();
@@ -224,16 +262,10 @@
       }
       if (d.mode === 'guided' && d.step) {
         var st = stepDef(d.step);
-        if (st.multi) {
-          if (t === '__done' || /^(done|that'?s all|no more)$/i.test(t)) { saveDraft(function (x) { x.answers[st.key] = picked.length ? picked.slice() : ['none']; }); picked = []; return proceed(); }
-          var o = t === '__done' ? null : (Q(st.key).options.find(function (x) { return x.v === t; }) || pickOption(Q(st.key).options, t));
-          if (!o) return bot('Please choose one of the options, or **Done**.', { chips: st.chips(d.answers, picked) });
-          if (o.v === 'none') { picked = []; saveDraft(function (x) { x.answers[st.key] = ['none']; }); return proceed(); }
-          picked.push(o.v); ctl.system(icon('check', 'ic-sm') + ' Selected: ' + esc(o.label));
-          return ctl.chips(st.chips(d.answers, picked));
-        }
+        /* Choice-only step: typing is not an answer (the box is normally switched off) */
+        if (st.choice && !d.typeOther) return bot('Please select from the options above, then press **Continue**.');
         var val = st.parse(t, d.answers);
-        if (val == null) return bot('Sorry, I did not catch that. ' + st.ask(d.answers), { chips: st.chips(d.answers, picked) });
+        if (val == null) return bot('Sorry, I did not catch that. ' + st.ask(d.answers), { chips: st.chips(d.answers) });
         saveDraft(function (x) { st.apply(x.answers, val, t); });
         return proceed();
       }
@@ -250,7 +282,7 @@
       return bot('Namaste! I am **OSSC AI**, your digital assistant from the Office of the Investment Board Nepal. I will help you identify the approvals, registrations, licences and permits required for establishing your business in Nepal.\nHow would you like to start?',
         { actions: [{ value: 'guided', label: 'Answer guided questions', icon: 'list-checks', primary: true }, { value: 'free', label: 'Describe my project in my own words', icon: 'message-square-text' }] });
     }
-    function restart() { saveDraft(function (d) { var keep = d.planId; Object.assign(d, blank()); d.prevPlan = keep; }); picked = []; ctl.clear(); refreshSide(); return welcome(); }
+    function restart() { saveDraft(function (d) { var keep = d.planId; Object.assign(d, blank()); d.prevPlan = keep; }); ctl.clear(); refreshSide(); return welcome(); }
 
     ctl = O.ai.chat(host, { subtitle: 'Know Your Approvals', placeholder: 'Type your answer or describe your project…', onSend: onSend, onAction: onAction,
       headActions: '<button class="btn btn-secondary btn-sm" data-kya-save>' + icon('bookmark', 'ic-sm') + 'Save</button><button class="btn btn-ghost btn-sm" data-kya-restart title="Start again">' + icon('rotate-ccw', 'ic-sm') + '</button>' });
@@ -258,14 +290,38 @@
       if (e.target.closest('[data-kya-save]')) { log('user', 'Save'); ctl.user('Save'); save(); }
       if (e.target.closest('[data-kya-restart]')) restart();
     });
+    /* Choice forms: "None" is exclusive, Continue needs a selection, partial picks are saved */
+    host.addEventListener('change', function (e) {
+      var f = e.target.closest('.ai-choice'); if (!f) return;
+      var boxes = O.$$('input', f);
+      if (f.classList.contains('multi') && e.target.checked) boxes.forEach(function (b) { if (b !== e.target && (e.target.value === 'none' || b.value === 'none')) b.checked = false; });
+      var vals = boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.value; });
+      O.$('[data-choice-go]', f).disabled = !vals.length;
+      if (f.classList.contains('multi')) { O.$('[data-choice-count]', f).textContent = vals.length ? vals.length + ' selected' : ''; var k = f.getAttribute('data-choice'); saveDraft(function (d) { d.picks = d.picks || {}; d.picks[k] = vals; }); }
+    });
+    host.addEventListener('submit', function (e) {
+      var f = e.target.closest('.ai-choice'); if (!f) return;
+      e.preventDefault();
+      var d = draft(), k = f.getAttribute('data-choice'), st = stepDef(k);
+      if (f.classList.contains('done') || d.mode !== 'guided' || d.step !== k || ctl.isBusy()) return;
+      var vals = O.$$('input', f).filter(function (b) { return b.checked; }).map(function (b) { return b.value; });
+      if (!vals.length) return;
+      f.classList.add('done'); O.$$('input, button', f).forEach(function (b) { b.disabled = true; });
+      choose(st, vals);
+    });
     /* resume a saved conversation (refresh, navigation, after login) */
     var d = draft();
     if (opts && opts.fresh) { restart(); return ctl; }
     if (d.messages.length) {
       ctl.replay(d.messages); ctl.system(icon('history', 'ic-sm') + ' Continuing where you left off');
-      if (d.mode === 'guided' && d.step) { ctl.chips(stepDef(d.step).chips(d.answers, [])); }
+      if (d.mode === 'guided' && d.step) {
+        var cur = stepDef(d.step);
+        if (cur.choice && !d.typeOther) ctl.say(cur.ask(d.answers), { instant: true, html: choiceHtml(cur, d.answers, (d.picks || {})[cur.key]), actions: [{ value: 'explain:' + cur.q, label: 'Explain', icon: 'lightbulb' }, { value: 'faqs:' + cur.q, label: 'FAQs', icon: 'circle-help' }] });
+        else ctl.chips(cur.chips(d.answers));
+      }
       else if (d.mode === 'done' || d.mode === 'saved') ctl.say('Your plan is ready.', { instant: true, actions: [{ value: 'results', label: 'View my approval roadmap', icon: 'route', primary: true }, { value: 'save', label: d.planId ? 'Save again as a new plan' : 'Save my plan', icon: 'bookmark' }, { value: 'restart', label: 'Start again', icon: 'rotate-ccw' }] });
       else if (d.mode === 'welcome') ctl.say('How would you like to start?', { instant: true, actions: [{ value: 'guided', label: 'Answer guided questions', icon: 'list-checks', primary: true }, { value: 'free', label: 'Describe my project in my own words', icon: 'message-square-text' }] });
+      syncLock();
     } else welcome();
     return ctl;
   }
@@ -396,16 +452,39 @@
   function chooseApprovals(plan, stage) {
     var s = O.store.get(), items = E().plan(s, plan.id).items.filter(function (i) { return stage === 'all' || i.road === stage; });
     var rm = E().ROADMAP.find(function (x) { return x.key === stage; });
+    var biz = s.businesses.find(function (b) { return b.id === plan.businessId; });
+    var rows = items.map(function (i) {
+      var x = E().planItemStatus(s, plan, i), taken = x.state === 'done' || x.state === 'active', sv = O.service(i.svc), ag = O.agency(sv.agency), fee = E().feeNpr(sv);
+      return '<label class="ap-card' + (taken ? ' taken' : '') + '"><input type="checkbox" data-sv="' + i.svc + '" data-days="' + i.days + '" data-fee="' + fee + '" data-ag="' + sv.agency + '"' + (taken ? ' disabled' : '') + '>' +
+        '<span class="ap-main"><span class="row gap-2 row-wrap"><b>' + esc(sv.name) + '</b>' + (taken ? ui.chip(x.state === 'done' ? 'Approved' : 'Applied', x.state === 'done' ? 'ok' : 'info') : i.mandatory ? '<span class="tag">Required</span>' : '<span class="tag">Because of your answers</span>') + '</span>' +
+        '<span class="ap-meta">' + icon('landmark', 'ic-sm') + esc(ag.name) + ' · ' + icon('clock', 'ic-sm') + i.days + ' working days · ' + icon('wallet', 'ic-sm') + (fee ? O.fmt.npr(fee) : 'No fee') + '</span>' +
+        (i.why ? '<span class="ap-why">' + esc(i.why) + '</span>' : '') + '</span></label>';
+    }).join('');
+    var open = items.filter(function (i) { var x = E().planItemStatus(s, plan, i); return !(x.state === 'done' || x.state === 'active'); }).length;
     var m = ui.modal({ title: 'Apply — ' + (rm ? rm.label : 'choose approvals'), size: 'lg', body:
-      '<p class="text-sm text-2">Tick the approvals to apply for now. One Common Application Form collects the shared information once. Unticked approvals stay pending in your plan.</p>' +
-      '<label class="check mb-2"><input type="checkbox" data-all><span><b>Select all available</b></span></label>' +
-      items.map(function (i) { var x = E().planItemStatus(s, plan, i), taken = x.state === 'done' || x.state === 'active'; var sv = O.service(i.svc);
-        return '<label class="check ap-row' + (taken ? ' taken' : '') + '"><input type="checkbox" data-sv="' + i.svc + '"' + (taken ? ' disabled' : '') + '><span><b>' + esc(sv.name) + '</b> <span class="text-xs text-muted">' + esc(O.agency(sv.agency).short) + ' · ' + i.days + ' working days</span>' + (taken ? ' ' + ui.chip(x.state === 'done' ? 'Approved' : 'Applied', x.state === 'done' ? 'ok' : 'info') : '') + '</span></label>'; }).join(''),
-      foot: '<span class="text-sm text-muted grow" data-cnt>0 selected</span><button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" data-go disabled>' + icon('square-pen', 'ic-sm') + 'Continue to the application form</button>' });
-    function upd() { var n = O.$$('[data-sv]:checked', m.el).length; O.$('[data-cnt]', m.el).textContent = n + ' selected'; O.$('[data-go]', m.el).disabled = !n; }
+      '<div class="ap-head">' + icon('briefcase-business') + '<div class="grow"><b>' + esc(biz ? biz.name : 'Your project') + '</b><div class="text-xs text-muted">Plan ' + esc(plan.id) + (rm ? ' · ' + esc(rm.label) + ' stage' : '') + ' · ' + items.length + ' approval' + (items.length === 1 ? '' : 's') + ', ' + open + ' still to apply for</div></div></div>' +
+      '<ol class="ap-steps"><li class="on">Choose approvals</li><li>Fill one Common Application Form</li><li>Pay and submit</li></ol>' +
+      (open ? '<label class="check mb-2"><input type="checkbox" data-all><span><b>Select all ' + open + ' available</b> <span class="text-xs text-muted">— or tick only the ones you want to start now; the rest stay pending in your plan</span></span></label>' : ui.alert('ok', 'Nothing left to apply for at this stage', 'All approvals of this stage are applied for or approved.')) +
+      '<div class="ap-list">' + rows + '</div>',
+      foot: '<span class="text-sm grow" data-cnt><span class="text-muted">Nothing selected yet</span></span><button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" data-go disabled>' + icon('square-pen', 'ic-sm') + 'Open the application form</button>' });
+    function upd() {
+      var c = O.$$('[data-sv]:checked', m.el), ags = {}, fee = 0, days = 0;
+      c.forEach(function (x) { ags[x.getAttribute('data-ag')] = 1; fee += +x.getAttribute('data-fee'); days = Math.max(days, +x.getAttribute('data-days')); });
+      var na = Object.keys(ags).length;
+      O.$('[data-cnt]', m.el).innerHTML = c.length ? '<b>' + c.length + '</b> approval' + (c.length > 1 ? 's' : '') + ' · ' + na + ' agenc' + (na > 1 ? 'ies' : 'y') + ' · ' + (fee ? 'fees ' + O.fmt.npr(fee) : 'no fees') + ' · up to ' + days + ' working days' : '<span class="text-muted">Nothing selected yet</span>';
+      O.$('[data-go]', m.el).disabled = !c.length;
+      var all = O.$('[data-all]', m.el); if (all) all.checked = c.length === O.$$('[data-sv]:not(:disabled)', m.el).length;
+    }
     O.on(m.el, 'change', '[data-all]', function (e, el) { O.$$('[data-sv]:not(:disabled)', m.el).forEach(function (c) { c.checked = el.checked; }); upd(); });
     O.on(m.el, 'change', '[data-sv]', upd);
-    O.on(m.el, 'click', '[data-go]', function () { var sel = O.$$('[data-sv]:checked', m.el).map(function (c) { return c.getAttribute('data-sv'); }); m.close(); O.go('/M7-01?plan=' + plan.id + '&services=' + sel.join(',')); });
+    /* Straight into the Common Application Form for the plan's project (brief §3.3) */
+    O.on(m.el, 'click', '[data-go]', function () {
+      var sel = O.$$('[data-sv]:checked', m.el).map(function (c) { return c.getAttribute('data-sv'); }), d;
+      m.close();
+      if (!biz) { O.go('/M7-01?plan=' + plan.id + '&services=' + sel.join(',')); return; }
+      O.store.update(function (st) { st.session.businessId = biz.id; d = E().newDraft(st, biz.id, sel, 'kya'); d.planId = plan.id; }, { action: 'CAF draft created', detail: sel.join(', ') });
+      O.go('/M7-02/' + d.id);
+    });
   }
   O.kya = { authThen: authThen, chooseApprovals: chooseApprovals, draft: draft };
 

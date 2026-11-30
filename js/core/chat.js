@@ -190,7 +190,11 @@
     if (gi && !/^(how|what|which|when)\b|levels?|process/.test(l)) { grievanceAnswer(s, ch, text, gi); return; }
     if (/status|late|delay|stuck|where is my|my application|dhilo|ढिलो|kina|किन|स्थिति|निवेदन/.test(l)) { statusAnswer(s, ch); return; }
     var hit = KB.find(function (k) { return k.re.test(text); });
-    if (hit) { bot(ch, ch.lang === 'ne' ? hit.ne : hit.en, { source: hit.source, actions: hit.actions }); return; }
+    var ed = hit && O.cms && O.cms.answer(hit.id);
+    if (hit && ed && ed.status !== 'Published') hit = null; /* withdrawn by the administrator */
+    if (hit) { bot(ch, ch.lang === 'ne' ? ((ed && ed.ne) || hit.ne) : ((ed && ed.en) || hit.en), { source: hit.source, actions: hit.actions }); return; }
+    var extra = O.cms && O.cms.published('chatbot').find(function (x) { return x.keywords && !KB.some(function (k) { return k.id === x.id; }) && x.keywords.split(/\s*,\s*/).filter(Boolean).some(function (w) { return l.indexOf(w.toLowerCase()) > -1; }); });
+    if (extra) { bot(ch, ch.lang === 'ne' && extra.ne ? extra.ne : extra.en, { source: ['OSSC knowledge base: ' + extra.title, '#/M1-08'] }); return; }
     var svc = O.data.services.find(function (x) { return l.indexOf(x.name.toLowerCase().split(' ')[0]) > -1 && x.name.length > 4 && l.length > 6 && new RegExp('\\b' + x.name.toLowerCase().split(' ')[0] + '\\b').test(l); });
     if (svc) { bot(ch, L(ch, svc.name + ' is handled by ' + O.agency(svc.agency).name + '. Time standard: ' + svc.slaText + '. Output: ' + svc.output + '.', svc.name + ' ' + (O.agency(svc.agency).ne || O.agency(svc.agency).name) + 'ले हेर्छ। समय: ' + svc.slaText + '।'), { source: ['Service: ' + svc.name, '#/M1-04/' + svc.id], actions: [['Open service', '#/M1-04/' + svc.id]] }); return; }
     bot(ch, L(ch, 'I am not confident I can answer that correctly, so I would rather not guess. I can connect you to an officer, or you can try Know Your Approvals.', 'यसको सही जवाफ दिन म निश्चित छैन, त्यसैले अनुमान गर्दिनँ। म तपाईंलाई कर्मचारीसँग जोड्न सक्छु, वा "आवश्यक स्वीकृतिहरू जान्नुहोस्" प्रयोग गर्न सक्नुहुन्छ।'),
@@ -217,5 +221,6 @@
         '<span class="c-fb"><button data-fb="up" data-mid="' + m.id + '" class="' + (m.fb === 'up' ? 'on' : '') + '" title="Helpful">' + icon('thumbs-up', 'ic-sm') + '</button><button data-fb="down" data-mid="' + m.id + '" class="' + (m.fb === 'down' ? 'on' : '') + '" title="Not helpful">' + icon('thumbs-down', 'ic-sm') + '</button></span></div>' : '') + '</div>';
   };
 
+  C.KB = KB;
   O.chat = C;
 })(window.OSSC);

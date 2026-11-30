@@ -83,10 +83,21 @@
       /* Re-draw a saved conversation without streaming */
       replay: function (msgs) { (msgs || []).forEach(function (m) { if (m.from === 'user') ctl.user(m.text); else add('bot', avatar() + '<div class="ai-bubble"><div class="ai-text">' + md(m.text) + '</div></div>'); }); },
       clear: function () { log.innerHTML = ''; ctl.chips([]); },
-      focus: function () { input.focus(); },
+      focus: function () { if (!input.disabled) input.focus(); },
+      /* Choice-only steps: the text box is switched off with an instruction (brief §3.2) */
+      lock: function (msg) {
+        if (!input.disabled) input.setAttribute('data-ph', input.placeholder);
+        input.disabled = true; input.value = ''; input.placeholder = msg || 'Please select from the options above';
+        form.classList.add('locked');
+      },
+      unlock: function (ph) {
+        if (input.disabled || ph) input.placeholder = ph || input.getAttribute('data-ph') || input.placeholder;
+        input.disabled = false; form.classList.remove('locked');
+      },
+      isLocked: function () { return input.disabled; },
       isBusy: function () { return busy; }
     };
-    form.addEventListener('submit', function (e) { e.preventDefault(); var v = input.value.trim(); if (!v || busy) return; input.value = ''; ctl.user(v); if (opts.onSend) opts.onSend(v); });
+    form.addEventListener('submit', function (e) { e.preventDefault(); var v = input.value.trim(); if (!v || busy || input.disabled) return; input.value = ''; ctl.user(v); if (opts.onSend) opts.onSend(v); });
     host.addEventListener('click', function (e) {
       var b = e.target.closest('[data-ai-act]');
       if (b && !b.disabled) { ctl.disableActions(b.closest('.ai-actions')); b.classList.add('chosen'); if (opts.onAction) opts.onAction(b.getAttribute('data-ai-act'), b.textContent); return; }

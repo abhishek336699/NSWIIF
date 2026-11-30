@@ -43,3 +43,38 @@
 .chat-fab .cf-av { width: 38px; height: 38px; border-radius: 50%; background: #fff; color: var(--blue-700); display: inline-flex; align-items: center; justify-content: center; }
 .chat-fab:hover { background: var(--blue-800); }
 .toasts { bottom: 86px; }
+
+/* ---------- Shared data file (js/core/datafile.js) ---------- */
+.df-chip { position: fixed; left: 16px; bottom: 64px; z-index: 800; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: var(--r-pill); border: 0; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; box-shadow: var(--sh-2); }
+.df-chip.connected { background: #e6f6ee; color: #0b6b3a; }
+.df-chip.permission, .df-chip.version, .df-chip.error { background: #fff4e0; color: #8a4b00; }
+.demo-drawer .df-note { color: #9aa6bd; margin: 0 0 10px; }
+.demo-drawer .df-note.warn { color: #ffc56b; }
+.demo-drawer .df-status { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: #26304a; }
+.demo-drawer .df-status.ok .ic { color: #5fd49a; }
+.demo-drawer .df-status.warn .ic { color: #ffc56b; }
+.demo-drawer .df-status span span { color: #9aa6bd; }
+.remote-bar { position: fixed; top: 76px; left: 50%; transform: translateX(-50%); z-index: 940; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--blue-600); border-radius: var(--r-md); box-shadow: var(--sh-3); font-size: var(--fs-sm); max-width: calc(100vw - 32px); }
+.demo-drawer .dd-devices { display: flex; gap: 6px; padding: 0 16px 10px; }
+.demo-drawer .dd-dev { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; border-radius: 8px; border: 1px solid rgba(255,255,255,.14); color: #e8ecf3; text-decoration: none; font-weight: 600; font-size: var(--fs-xs); }
+.demo-drawer .dd-dev.on { background: #fff; color: #1d2433; border-color: #fff; }
+.demo-drawer .dd-dev:hover:not(.on) { background: rgba(255,255,255,.08); }
+
+/* ---------- Journey player (brief §7) ---------- */
+.demo-drawer .dd-jrow { display: flex; gap: 8px; align-items: flex-start; }
+.demo-drawer .dd-jrow .journey { flex: 1; min-width: 0; }
+.demo-drawer .dd-play { flex: none; margin-top: 6px; background: #2f6cc4; border-color: #2f6cc4; }
+.player-cursor { position: fixed; left: 0; top: 0; z-index: 10050; pointer-events: none; transition-property: transform; transition-timing-function: cubic-bezier(.3,.7,.3,1); filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
+.player-ripple { position: fixed; z-index: 10049; width: 34px; height: 34px; margin: -15px 0 0 -15px; border-radius: 50%; border: 3px solid #eb6834; pointer-events: none; animation: plRipple .55s ease-out forwards; }
+@keyframes plRipple { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.3); opacity: 0; } }
+.player-bar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 10040; width: min(760px, calc(100vw - 32px)); background: #1d2433; color: #e8ecf3; border-radius: 14px; box-shadow: var(--sh-3); overflow: hidden; }
+.player-bar .pl-main { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 14px; }
+.player-bar .pl-live { color: #ff8a65; display: inline-flex; animation: plPulse 1.4s infinite; }
+@keyframes plPulse { 50% { opacity: .35; } }
+.player-bar [data-pl-step] { color: #b8c2d6; }
+.player-bar .pl-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); color: #fff; font-weight: 600; font-size: var(--fs-xs); cursor: pointer; white-space: nowrap; }
+.player-bar .pl-btn:hover { background: rgba(255,255,255,.14); }
+.player-bar .pl-prog { height: 3px; background: rgba(255,255,255,.1); }
+.player-bar .pl-prog span { display: block; height: 100%; background: #eb6834; transition: width .4s; }
+.player-bar .pl-err { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: #4a2626; font-size: var(--fs-sm); flex-wrap: wrap; }
+@media (max-width: 600px) { .player-bar .pl-main { flex-wrap: wrap; } }

@@ -19,12 +19,26 @@
     DOI:   ['Installed capacity matches the registered capacity', 'Installed machinery matches the approved list', 'Production records kept', 'Effluent treated before discharge (DoI wastewater notice)']
   };
   E.insp = function (s, id) { return s.inspections.find(function (i) { return i.id === id; }); };
+  /* Inspections linked to an application (brief §4.2): requests made from the case and the joint visit they were combined into */
+  E.inspectionsForApp = function (s, appId) {
+    return (s.inspections || []).filter(function (i) { return i.fromApp === appId || (i.apps || []).indexOf(appId) > -1; });
+  };
+  /* Officer asks for a site inspection from the case view; the OSSC coordinator combines requests into one joint visit (M12-01) */
+  E.requestInspection = function (s, app, purpose, byDate, by) {
+    var b = s.businesses.find(function (x) { return x.id === app.businessId; }) || {}, loc = b.location || {};
+    var r = { id: 'REQ-' + String(100 + s.inspections.length + Math.floor(Math.random() * 9)).padStart(4, '0'), kind: 'request', businessId: app.businessId, agency: app.agency,
+      site: (b.site || (loc.municipality ? 'Ward ' + (loc.ward || '') + ', ' + loc.municipality + ', ' + loc.district : 'Project site')), purpose: purpose, by: byDate, status: 'requested', fromApp: app.id, requestedBy: by, at: O.store.now() };
+    s.inspections.unshift(r);
+    app.timeline.push({ at: O.store.now(), status: app.status, by: by, note: 'Site inspection requested (' + r.id + ') — ' + purpose });
+    O.notify.add(s, { to: 'role:manager', type: 'inspection', title: 'Inspection requested', body: O.agency(app.agency).short + ' asks to inspect ' + (b.name || '') + ' by ' + O.fmt.date(byDate) + ' — combine with other requests', link: '#/M12-01', channels: ['app'] });
+    return r;
+  };
 
   /* Combine requests from several agencies into one joint slot */
   E.proposeJoint = function (s, reqIds, date, time, by) {
     var reqs = s.inspections.filter(function (i) { return reqIds.indexOf(i.id) > -1; });
     var j = { id: 'INSP-' + String(s.inspections.length + 101), kind: 'joint', businessId: reqs[0].businessId, site: reqs[0].site,
-      agencies: reqs.map(function (r) { return r.agency; }), fromRequests: reqIds, date: date, time: time, status: 'proposed', risk: 'Medium',
+      agencies: reqs.map(function (r) { return r.agency; }), fromRequests: reqIds, apps: reqs.map(function (r) { return r.fromApp; }).filter(function (v, i, x) { return v && x.indexOf(v) === i; }), date: date, time: time, status: 'proposed', risk: 'Medium',
       inspectorId: 'u-desk', checklist: {}, photos: [], signatures: {}, createdAt: O.store.now(), history: [{ at: O.store.now(), by: by, text: 'Joint slot proposed combining ' + reqs.length + ' requests' }] };
     j.agencies.forEach(function (a) { j.checklist[a] = (E.CHECKLISTS[a] || []).map(function (q) { return { q: q, ans: null, comment: '' }; }); });
     reqs.forEach(function (r) { r.status = 'combined'; r.jointId = j.id; });
@@ -62,6 +76,12 @@
     });
     j.report = { at: O.store.now(), nonCompliance: nc, id: 'RPT-' + j.id.slice(5) };
     j.status = 'reported';
+    /* The outcome goes back to every linked case (web case view, history) and its organisation */
+    (j.apps || []).forEach(function (id) {
+      var app = s.applications.find(function (x) { return x.id === id; }); if (!app) return;
+      app.timeline.push({ at: O.store.now(), status: app.status, by: 'system', note: 'Joint inspection ' + j.id + ' reported (' + j.report.id + '): ' + (nc.length ? nc.length + ' corrective action' + (nc.length === 1 ? '' : 's') : 'no non-compliance found') });
+      O.notify.add(s, { to: 'role:agency', org: app.agency, type: 'inspection', title: 'Inspection report received', body: app.id + ' — ' + j.report.id + (nc.length ? ': ' + nc.length + ' corrective action(s)' : ': compliant'), link: '#/M11-03/' + app.id, channels: ['app'] });
+    });
     j.history.push({ at: O.store.now(), by: 'system', text: 'Report generated and shared with the investor (' + nc.length + ' corrective action' + (nc.length === 1 ? '' : 's') + ')' });
     owners(s, j.businessId).forEach(function (u) {
       O.notify.add(s, { to: u.id, type: 'inspection', title: 'Inspection report available', body: 'Joint inspection of ' + O.fmt.date(j.date) + ': ' + (nc.length ? nc.length + ' corrective action(s) due by ' + O.fmt.date(nc[0].due) : 'no non-compliance found') + '.', link: '#/M12-06/' + j.id });

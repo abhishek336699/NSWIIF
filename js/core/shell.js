@@ -50,6 +50,7 @@
       { label: 'Stay on track', items: [
         { icon: 'bell', label: 'Messages and alerts', href: '#/M10-01', count: 'unread' },
         { icon: 'calendar-days', label: 'Compliance calendar', href: '#/M14-01' },
+        { icon: 'hard-hat', label: 'Project progress', href: '#/M15-03' },
         { icon: 'megaphone', label: 'Grievances', href: '#/M13-02' },
         { icon: 'handshake', label: 'Aftercare', href: '#/M14-07' },
         { icon: 'shield-check', label: 'Account and security', href: '#/M4-06' } ] }
@@ -58,7 +59,7 @@
       { label: 'My work', items: [
         { icon: 'layout-dashboard', label: 'Agency dashboard', href: '#/M11-01' },
         { icon: 'list-checks', label: 'Application work queue', href: '#/M11-02', count: 'queue' },
-        { icon: 'sparkles', label: 'AI auto-scrutiny', href: '#/M11-04' },
+        { icon: 'file-check-2', label: 'Process application', href: '#/M11-04' },
         { icon: 'bell', label: 'Queries and notifications', href: '#/M10-01', count: 'unread' } ] },
       { label: 'Coordination', items: [
         { icon: 'messages-square', label: 'Inter-agency consultation', href: '#/M11-07' },

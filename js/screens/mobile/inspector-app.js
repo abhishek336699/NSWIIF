@@ -8,13 +8,14 @@
   'use strict';
   var icon = O.icon, esc = O.esc, ui = O.ui, E = function () { return O.engine; };
 
+  var SITE = { Nuwakot: [85.15, 27.92], Chitwan: [84.43, 27.68], Kaski: [83.99, 28.21], Kathmandu: [85.32, 27.71], Rasuwa: [85.3, 28.1] };
   function offline() { return !!O.store.get().session.offline; }
   function bar() { return offline() ? '<div class="m-offline">' + icon('wifi-off', 'ic-sm') + ' Offline — everything is saved on this phone and syncs later</div>' : ''; }
   function tabs(a) { return O.m.tabbar(O.m.INSPECTOR_TABS, a); }
   function mine(s) { return s.inspections.filter(function (j) { return j.kind === 'joint' && j.inspectorId === 'u-desk' && ['confirmed', 'pending_sync', 'done', 'reported', 'proposed'].indexOf(j.status) > -1; }); }
   function joint(s, id) { var j = E().insp(s, id); return j && j.kind === 'joint' ? j : mine(s)[0]; }
   function biz(s, id) { return s.businesses.find(function (b) { return b.id === id; }) || {}; }
-  function guard(ctx) { if (!ctx.persona || ctx.persona.role !== 'agency') return O.m.nav('Inspection app', '#/app') + O.m.body('<div class="m-card">' + ui.empty({ icon: 'user-round-cog', title: 'For inspectors', text: 'Choose Suresh Gurung (inspector) in the demo bar.', action: '<button class="btn btn-primary" data-open-demobar>Choose persona</button>' }) + '</div>'); return null; }
+  function guard(ctx) { if (!ctx.persona || ctx.persona.role !== 'agency') return O.m.nav('Inspection app', '#/app') + O.m.body('<div class="m-card">' + ui.empty({ icon: 'user-round-cog', title: 'For inspectors', text: 'Choose the Agency profile (Anjana K.C.) in the demo bar. Inspections assigned to the agency officer appear here.', action: '<button class="btn btn-primary" data-open-demobar>Choose persona</button>' }) + '</div>'); return null; }
 
   /* ---------- M12-02 Today's inspections ---------- */
   O.screen({
@@ -22,7 +23,7 @@
     render: function (ctx) {
       var g = guard(ctx); if (g) return g;
       var s = ctx.state, list = mine(s), pend = list.filter(function (j) { return j.status === 'pending_sync'; }).length;
-      return O.m.header("Today's inspections", ctx.persona.name + ' · DoLOS · ' + O.fmt.date(s.meta.today), '<button class="mh-btn" data-net title="' + (offline() ? 'Go online' : 'Go offline') + '">' + icon(offline() ? 'wifi-off' : 'wifi') + '</button>') + bar() +
+      return O.m.header("Today's inspections", ctx.persona.name + ' · ' + esc(O.agency(ctx.persona.agency).short) + ' · ' + O.fmt.date(s.meta.today), '<button class="mh-btn" data-net title="' + (offline() ? 'Go online' : 'Go offline') + '">' + icon(offline() ? 'wifi-off' : 'wifi') + '</button>') + bar() +
         O.m.body((pend ? '<div class="m-card" style="border-left:4px solid var(--purple)"><b>' + icon('refresh-cw', 'ic-sm') + ' ' + pend + ' inspection(s) waiting to sync</b>' + (offline() ? '<div class="text-sm text-2">Go online to send them.</div>' : '<button class="btn btn-primary btn-sm btn-block mt-2" data-sync>Sync now</button>') + '</div>' : '') +
           '<div class="m-card p-0" style="overflow:hidden"><div id="insp-map" style="height:170px"></div><div class="row row-between" style="padding:10px 14px"><span class="text-sm">' + icon('map-pin', 'ic-sm') + ' ' + list.length + ' site(s)</span><button class="btn btn-secondary btn-sm" data-dir>' + icon('navigation', 'ic-sm') + 'Directions</button></div></div>' +
           (list.length ? '<div class="m-list">' + list.map(function (j) {
@@ -33,7 +34,7 @@
     mount: function (ctx, root) {
       var el = O.$('#insp-map', root);
       if (el) O.charts.make(el, { geo: { map: 'nepal', roam: false, itemStyle: { areaColor: '#e6eefa', borderColor: '#fff' }, emphasis: { disabled: true }, label: { show: false } },
-        series: [{ type: 'effectScatter', coordinateSystem: 'geo', symbolSize: 12, itemStyle: { color: '#c62828' }, data: [{ name: 'Trishuli site', value: [85.15, 27.92] }] }] });
+        series: [{ type: 'effectScatter', coordinateSystem: 'geo', symbolSize: 12, itemStyle: { color: '#c62828' }, data: mine(ctx.state).map(function (j) { var d = ((biz(ctx.state, j.businessId).location) || {}).district; return { name: biz(ctx.state, j.businessId).name, value: SITE[d] || [85.3, 27.7] }; }) }] });
       wireCommon(ctx, root);
     }
   });

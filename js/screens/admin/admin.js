@@ -175,22 +175,211 @@
     }
   });
 
-  /* ---------------- M18-06 Form builder ---------------- */
-  var SECTIONS = { Applicant: [['Full name', 'Text', 'e-KYC'], ['ID type', 'Choice', 'e-KYC'], ['ID number', 'Text', 'e-KYC'], ['Email', 'Email', 'Account'], ['Mobile', 'Phone', 'Account']], Business: [['Name (English)', 'Text', 'Profile'], ['Name (Nepali)', 'Text (Devanagari)', 'Profile'], ['Legal form', 'Choice', 'Profile'], ['Company number', 'Text', 'CAMIS'], ['PAN', 'Number', 'IRD']], Project: [['Sector', 'Choice', 'KYA'], ['Activity', 'Choice', 'KYA'], ['Capacity', 'Number + unit', 'KYA'], ['Total investment', 'Money (NPR)', 'KYA'], ['Start date', 'Date', '—']], 'Location and land': [['Province', 'Choice', 'KYA'], ['District', 'Choice', 'KYA'], ['Ward', 'Number', 'Profile'], ['Parcel numbers', 'Text', '—'], ['Area', 'Number (ropani)', '—']], 'FDI annex': [['Foreign investor', 'Text', 'Profile'], ['Amount', 'Money (USD)', 'KYA'], ['Mode of investment', 'Choice', '—']] };
+  /* ---------------- M18-06 Form builder — service-driven (brief §6.1) ----------------
+     1. Choose a service (catalogue, grouped by organisation).
+     2. Its fields: SHARED fields (one registry entry each, collected once across services —
+        add or remove them here; their wording is shared) and SERVICE fields (configured for this
+        service only: label, type, required, options, validation, help, order).
+     3. Add a field by REUSING a registry entry (stable ID) or creating a new one; a new field whose
+        label matches an existing one is refused — reuse that field instead.
+     4. Preview with the real form renderer, then Save (validated, versioned) to s.admin.forms.defs.
+        The investor CAF, assisted mode on web and iPad, and agency routing all read it through
+        O.data.serviceMeta(). Submitted applications keep the form data they were sent with. */
+  var TYPES = [['text', 'Text'], ['textarea', 'Long text'], ['number', 'Number'], ['money', 'Amount (NPR)'], ['date', 'Date'], ['email', 'Email'], ['tel', 'Phone'], ['select', 'Single choice'], ['multiselect', 'Multiple choice'], ['yesno', 'Yes / No']];
+  function typeLabel(t) { return (TYPES.find(function (x) { return x[0] === t; }) || [t, t])[1]; }
+  function FM(s) { var a = A(s); a.forms = a.forms || { defs: {}, registry: {} }; a.forms.defs = a.forms.defs || {}; a.forms.registry = a.forms.registry || {}; return a.forms; }
+  function norm(l) { return String(l || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+  function slug(l) { return norm(l).replace(/ /g, '-').slice(0, 40) || 'field'; }
+  function initDef(s, id) {
+    var saved = (FM(s).defs || {})[id], base = O.data.baseServiceMeta(id);
+    if (saved) return O.clone(saved);
+    return { common: base.common.slice(), fields: base.fields.map(function (f, i) { return Object.assign({ ref: id + ':' + f.fieldId, order: i + 1 }, O.clone(f)); }) };
+  }
+  /* Field registry: shared fields + every service field + administrator-created fields (stable IDs) */
+  function registry(s, extra) {
+    var out = {}, add = function (rid, kind, d) { if (!out[rid]) out[rid] = { id: rid, kind: kind, label: d.label, type: d.type, def: d, usedBy: [] }; return out[rid]; };
+    Object.keys(O.data.CAF_FIELDS).forEach(function (cid) { add(cid, 'shared', O.data.CAF_FIELDS[cid]); });
+    var reg = Object.assign({}, FM(s).registry, extra || {});
+    Object.keys(reg).forEach(function (rid) { add(rid, 'custom', reg[rid]); });
+    (O.data.services || []).forEach(function (svc) {
+      var m = O.data.serviceMeta(svc.id);
+      m.common.forEach(function (cid) { if (out[cid]) out[cid].usedBy.push(svc.id); });
+      m.fields.forEach(function (fd) { var rid = fd.ref || (svc.id + ':' + fd.fieldId); add(rid, /^custom\./.test(rid) ? 'custom' : 'service', fd).usedBy.push(svc.id); });
+    });
+    return Object.keys(out).map(function (k) { return out[k]; }).sort(function (a, b) { return a.label < b.label ? -1 : 1; });
+  }
+  function problems(def) {
+    var out = [], ids = {};
+    def.fields.forEach(function (f, i) {
+      var n = (i + 1) + '. ' + (f.label || 'Field');
+      if (!String(f.label || '').trim()) out.push(n + ': the label is empty');
+      if (ids[f.fieldId]) out.push(n + ': field ID "' + f.fieldId + '" is used twice'); ids[f.fieldId] = 1;
+      if ((f.type === 'select' || f.type === 'multiselect') && (f.options || []).length < 2) out.push(n + ': a choice field needs at least 2 options');
+      var v = f.validation || {};
+      if (v.min != null && v.max != null && +v.min > +v.max) out.push(n + ': minimum is larger than maximum');
+      if (v.pattern) { try { new RegExp(v.pattern); } catch (e) { out.push(n + ': the format pattern is not valid'); } }
+    });
+    if (!def.common.length && !def.fields.length) out.push('The form has no fields');
+    return out;
+  }
+  function fb(s) { return s.session.fb || null; }
+  function setFb(fn) { O.store.update(function (s) { var x = s.session.fb; fn(x, s); s.session.fb = x; }); O.router.refresh(); }
+
   O.screen({
     id: 'M18-06', route: '/M18-06', area: 'admin', roles: R, title: 'Form builder', keep: true,
     render: function (ctx) {
-      var sec = ctx.query.sec || 'Project', req = adm().formReq;
-      return head('Form builder', 'Common Application Form sections and service annexes: labels, checks, show/hide and links to profile fields — without changing the overall flow.') +
-        '<div class="grid" style="grid-template-columns:240px minmax(0,1fr) 300px;align-items:start"><div class="card">' + Object.keys(SECTIONS).map(function (k) { return '<a class="hd-item' + (k === sec ? ' active' : '') + '" href="#/M18-06?sec=' + encodeURIComponent(k) + '">' + icon(k === 'FDI annex' ? 'file-plus-2' : 'layout-list') + '<span class="grow"><b>' + esc(k) + '</b><br><span class="text-xs text-muted">' + SECTIONS[k].length + ' fields</span></span></a>'; }).join('') + '</div>' +
-        '<div class="card"><div class="card-head"><h4>' + esc(sec) + '</h4>' + (sec === 'FDI annex' ? '<span class="tag tag-sim">Shown only when FDI approval is chosen</span>' : '') + '</div><table class="table"><thead><tr><th>Label</th><th>Type</th><th>Prefilled from</th><th>Required</th></tr></thead><tbody>' +
-          SECTIONS[sec].map(function (f, i) { var k = sec + ':' + i, on = req[k] == null ? i < 4 : req[k]; return '<tr><td><input class="input" value="' + esc(f[0]) + '"></td><td>' + esc(f[1]) + '</td><td>' + (f[2] !== '—' ? ui.sourceTag(f[2]) : '<span class="text-muted">—</span>') + '</td><td><label class="switch"><input type="checkbox" data-req="' + k + '"' + (on ? ' checked' : '') + '><span></span></label></td></tr>'; }).join('') + '</tbody></table>' +
-          '<div class="card-foot"><button class="btn btn-secondary btn-sm" data-addf>' + icon('plus', 'ic-sm') + 'Add field</button></div></div>' +
-        '<div class="card card-pad"><h4>' + icon('eye') + ' Preview</h4>' + SECTIONS[sec].slice(0, 4).map(function (f, i) { var k = sec + ':' + i, on = req[k] == null ? i < 4 : req[k]; return '<div class="field"><label>' + esc(f[0]) + (on ? ' <span class="req">*</span>' : '') + (f[2] !== '—' ? ' ' + ui.sourceTag(f[2]) : '') + '</label><input class="input" disabled></div>'; }).join('') + '</div></div>';
+      var s = ctx.state, w = fb(s), svcId = ctx.query.svc || (w && w.svc) || '', defs = FM(s).defs;
+      if (svcId && (!w || w.svc !== svcId)) { w = { svc: svcId, def: initDef(s, svcId), dirty: false, newReg: {} }; s.session.fb = w; }
+      var byOrg = {}; (O.data.services || []).forEach(function (x) { (byOrg[x.agency] = byOrg[x.agency] || []).push(x); });
+      var list = '<div class="card fb-list"><div class="card-head"><h4>' + icon('list') + ' Services</h4></div><div class="card-body"><input class="input" placeholder="Find a service…" data-fb-find></div><div class="fb-svcs">' +
+        O.orgs().filter(function (o) { return byOrg[o.id]; }).map(function (o) {
+          return '<div class="fb-org">' + esc(o.short) + '</div>' + byOrg[o.id].map(function (x) {
+            var d = defs[x.id];
+            return '<a class="hd-item' + (x.id === svcId ? ' active' : '') + '" href="#/M18-06?svc=' + x.id + '" data-fb-name="' + esc((x.name + ' ' + o.short + ' ' + x.id).toLowerCase()) + '"><span class="grow">' + esc(x.name) + '<br><span class="text-xs text-muted">' + x.id + '</span></span>' + (d ? '<span class="tag">v' + d.version + '</span>' : '') + '</a>';
+          }).join('');
+        }).join('') + '</div></div>';
+      if (!svcId) return head('Form builder', 'Choose a service, then set the fields its application form needs. Fields come from one shared registry with stable IDs, so the same information is asked once.') +
+        '<div class="fb-grid">' + list + '<div class="card card-pad">' + ui.empty({ icon: 'mouse-pointer-click', title: 'Choose a service', text: 'Its current form definition opens here: shared fields, service fields, preview and save.' }) + '</div></div>';
+
+      var svc = O.service(svcId), def = w.def, saved = defs[svcId], probs = problems(def), reg = registry(s, w.newReg);
+      var regOf = function (rid) { return reg.find(function (r) { return r.id === rid; }); };
+      var shared = def.common.map(function (cid) {
+        var d = O.data.CAF_FIELDS[cid] || { label: cid, type: 'text' }, r = regOf(cid);
+        return '<tr><td><b>' + esc(d.label) + '</b><div class="text-xs text-muted">' + esc(cid) + '</div></td><td>' + esc(typeLabel(d.type)) + '</td><td>' + (d.required ? ui.chip('Required', 'info') : '<span class="text-muted text-sm">Optional</span>') + '</td><td class="text-xs">' + (d.src ? ui.sourceTag(d.src) : '') + ' Used by ' + (r ? r.usedBy.length : 1) + ' service' + ((r && r.usedBy.length) === 1 ? '' : 's') + '</td>' +
+          '<td class="num"><button class="btn-icon" title="Remove from this service" data-fb-rmc="' + esc(cid) + '">' + icon('x', 'ic-sm') + '</button></td></tr>';
+      }).join('');
+      var own = def.fields.map(function (f, i) {
+        var r = regOf(f.ref || (svcId + ':' + f.fieldId)), other = r ? r.usedBy.filter(function (x) { return x !== svcId; }).length : 0;
+        return '<tr><td><b>' + esc(f.label) + '</b><div class="text-xs text-muted">' + esc(f.fieldId) + (f.ref && f.ref.indexOf(svcId + ':') !== 0 ? ' · reused from ' + esc(f.ref) : '') + (other ? ' · also in ' + other + ' other service' + (other > 1 ? 's' : '') : '') + '</div>' + (f.showIf ? '<div class="text-xs">' + icon('eye', 'ic-sm') + ' shown when ' + esc(f.showIf.field) + ' = ' + esc(f.showIf.equals) + '</div>' : '') + '</td>' +
+          '<td>' + esc(typeLabel(f.type)) + ((f.type === 'select' || f.type === 'multiselect') ? '<div class="text-xs text-muted">' + (f.options || []).length + ' options</div>' : '') + '</td><td>' + (f.required ? ui.chip('Required', 'info') : '<span class="text-muted text-sm">Optional</span>') + '</td>' +
+          '<td class="num fb-acts"><button class="btn-icon" title="Move up" data-fb-mv="' + i + ':-1"' + (i ? '' : ' disabled') + '>' + icon('arrow-up', 'ic-sm') + '</button><button class="btn-icon" title="Move down" data-fb-mv="' + i + ':1"' + (i < def.fields.length - 1 ? '' : ' disabled') + '>' + icon('arrow-down', 'ic-sm') + '</button>' +
+          '<button class="btn-icon" title="Edit" data-fb-ed="' + i + '">' + icon('pencil', 'ic-sm') + '</button><button class="btn-icon" title="Remove" data-fb-rm="' + i + '">' + icon('trash-2', 'ic-sm') + '</button></td></tr>';
+      }).join('');
+      /* preview with the real renderer and the unsaved definition */
+      O.data.formOverride = {}; O.data.formOverride[svcId] = def;
+      var model = O.caf.build([svcId]); delete O.data.formOverride;
+      var pv = { data: {} }, pf = {};
+      var prev = '<div class="text-xs text-muted mb-2">' + icon('link', 'ic-sm') + ' ' + def.common.length + ' shared field' + (def.common.length === 1 ? '' : 's') + ' (collected once, prefilled from the profile): ' + def.common.map(function (c) { return esc((O.data.CAF_FIELDS[c] || {}).label || c); }).join(', ') + '</div>' +
+        (model.sections.service.fields.length ? model.sections.service.fields.map(function (fd) { return O.cafUi.fieldHtml(fd, pv, pf, null); }).join('') : '<p class="text-sm text-muted">No service fields.</p>') +
+        '<div class="text-xs text-muted mt-2">Documents: ' + (model.docs.map(function (d) { return esc(d.label); }).join(', ') || 'none') + '</div>';
+      return head('Form builder', 'Choose a service, then set the fields its application form needs. Fields come from one shared registry with stable IDs, so the same information is asked once.') +
+        '<div class="fb-grid">' + list +
+        '<div class="col gap-4"><div class="card card-pad fb-top"><div class="row row-between gap-2 row-wrap"><div><h3 class="mb-0">' + esc(svc.name) + '</h3><div class="text-sm text-muted">' + esc(O.agency(svc.agency).name) + ' · ' + svcId + ' · ' + (saved ? 'customised, version ' + saved.version + ' saved ' + O.fmt.dateTime(saved.updatedAt) : 'default definition') + '</div></div>' +
+          '<div class="row gap-2">' + (w.dirty ? ui.chip('Unsaved changes', 'warn') : '') + '<button class="btn btn-secondary" data-fb-add>' + icon('plus') + 'Add field</button></div></div></div>' +
+          '<div class="card"><div class="card-head"><h4>' + icon('link') + ' Shared fields</h4><span class="text-xs text-muted">Same wording for every service · collected once in the Common Application Form</span></div>' + (shared ? '<table class="table"><thead><tr><th>Field</th><th>Type</th><th>Rule</th><th>Source</th><th></th></tr></thead><tbody>' + shared + '</tbody></table>' : '<div class="card-body text-sm text-muted">None.</div>') + '</div>' +
+          '<div class="card"><div class="card-head"><h4>' + icon('file-plus-2') + ' Fields for this service only</h4><span class="text-xs text-muted">Changes here affect ' + esc(svc.name) + ' only</span></div>' + (own ? '<table class="table"><thead><tr><th>Field</th><th>Type</th><th>Rule</th><th class="num">Order / edit</th></tr></thead><tbody>' + own + '</tbody></table>' : '<div class="card-body text-sm text-muted">No service-specific fields yet.</div>') + '</div>' +
+          (probs.length ? ui.alert('bad', 'Fix before saving', probs.map(esc).join('<br>')) : '') +
+          '<div class="row gap-2 row-wrap"><button class="btn btn-primary" data-fb-save' + (probs.length || !w.dirty ? ' disabled' : '') + '>' + icon('save') + 'Save form definition</button>' + (w.dirty ? '<button class="btn btn-ghost" data-fb-discard>Discard changes</button>' : '') + (saved ? '<button class="btn btn-ghost" data-fb-default>' + icon('rotate-ccw') + 'Back to default</button>' : '') +
+            '<button class="btn btn-secondary" data-fb-try>' + icon('external-link') + 'Open in the investor\'s form</button></div></div>' +
+        '<div class="card card-pad fb-preview"><h4>' + icon('eye') + ' Preview</h4><p class="text-xs text-muted">Rendered with the same component as the investor\'s form and assisted mode.</p>' + prev + '</div></div>';
     },
     mount: function (ctx, root) {
-      O.$$('[data-req]', root).forEach(function (el) { el.addEventListener('change', function () { O.store.update(function (s) { A(s).formReq[el.getAttribute('data-req')] = el.checked; }, { action: 'Form field rule changed' }); O.router.refresh(); }); });
-      O.on(root, 'click', '[data-addf]', function () { ui.toast('Add field', 'Choose type, label, checks and profile link (demo).', 'info'); });
+      O.on(root, 'input', '[data-fb-find]', function (e, el) { var q = el.value.toLowerCase(); O.$$('[data-fb-name]', root).forEach(function (a) { a.style.display = !q || a.getAttribute('data-fb-name').indexOf(q) > -1 ? '' : 'none'; }); });
+      var w0 = fb(O.store.get()); if (!w0 || !w0.svc) return;
+      var svcId = w0.svc;
+      O.on(root, 'click', '[data-fb-mv]', function (e, el) { var p = el.getAttribute('data-fb-mv').split(':'), i = +p[0], j = i + +p[1]; setFb(function (w) { var f = w.def.fields; var t = f[i]; f[i] = f[j]; f[j] = t; f.forEach(function (x, k) { x.order = k + 1; }); w.dirty = true; }); });
+      O.on(root, 'click', '[data-fb-rm]', function (e, el) { var i = +el.getAttribute('data-fb-rm'); setFb(function (w) { w.def.fields.splice(i, 1); w.def.fields.forEach(function (x, k) { x.order = k + 1; }); w.dirty = true; }); });
+      O.on(root, 'click', '[data-fb-rmc]', function (e, el) { var c = el.getAttribute('data-fb-rmc'); setFb(function (w) { w.def.common = w.def.common.filter(function (x) { return x !== c; }); w.dirty = true; }); });
+      O.on(root, 'click', '[data-fb-discard]', function () { O.store.update(function (s) { s.session.fb = null; }); O.go('/M18-06?svc=' + svcId); O.router.refresh(); });
+      O.on(root, 'click', '[data-fb-default]', function () {
+        if (!confirm('Go back to the default form for this service? The saved customisation is removed (submitted applications are not affected).')) return;
+        O.store.update(function (s) { delete FM(s).defs[svcId]; s.session.fb = null; }, { action: 'Form definition reset to default', target: svcId }); O.router.refresh(); ui.toast('Default form restored', O.service(svcId).name, 'ok');
+      });
+      O.on(root, 'click', '[data-fb-save]', function () {
+        var w = fb(O.store.get()); if (problems(w.def).length) return;
+        var ver;
+        O.store.update(function (s) {
+          var fm = FM(s), old = fm.defs[svcId];
+          ver = ((old && old.version) || 0) + 1;
+          Object.keys(w.newReg || {}).forEach(function (rid) { fm.registry[rid] = w.newReg[rid]; });
+          fm.defs[svcId] = { version: ver, updatedAt: O.store.now(), by: (O.persona() || {}).id, common: w.def.common.slice(), fields: O.clone(w.def.fields) };
+          s.session.fb = { svc: svcId, def: O.clone(fm.defs[svcId]), dirty: false, newReg: {} };
+        }, { action: 'Form definition saved', target: svcId, detail: 'version ' + ver });
+        O.router.refresh(); ui.toast('Form saved — version ' + ver, 'The investor\'s form and assisted mode now use it.', 'ok');
+      });
+      O.on(root, 'click', '[data-fb-try]', function () {
+        var w = fb(O.store.get());
+        if (w.dirty && !confirm('You have unsaved changes. The investor\'s form shows the SAVED definition. Continue?')) return;
+        var d;
+        O.store.update(function (s) {
+          s.session.personaId = 'u-cons'; s.session.loggedIn = true; s.session.businessId = 'b-avr';
+          d = E().newDraft(s, 'b-avr', [svcId], 'catalogue');
+        }, { action: 'Form tested in the investor\'s form', target: svcId });
+        O.go('/M7-02/' + d.id + '?step=service');
+        ui.toast('Signed in as the investor (demo)', 'Draft ' + d.id + ' uses the saved form of ' + O.service(svcId).name + '. Switch back with the Demo button.', 'info');
+      });
+      O.on(root, 'click', '[data-fb-ed]', function (e, el) { editField(+el.getAttribute('data-fb-ed')); });
+      O.on(root, 'click', '[data-fb-add]', addField);
+
+      function fieldForm(f) {
+        var v = f.validation || {};
+        return '<div class="field"><label>Label <span class="req">*</span></label><input class="input" data-x="label" value="' + esc(f.label || '') + '"></div>' +
+          '<div class="grid grid-2"><div class="field"><label>Type</label><select class="select" data-x="type">' + TYPES.map(function (t) { return '<option value="' + t[0] + '"' + (f.type === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></div>' +
+          '<div class="field"><label>&nbsp;</label><label class="check"><input type="checkbox" data-x="required"' + (f.required ? ' checked' : '') + '><span>Required</span></label></div></div>' +
+          '<div class="field" data-opts><label>Options (one per line)</label><textarea class="textarea" rows="4" data-x="options">' + esc((f.options || []).join('\n')) + '</textarea><span class="help">For single and multiple choice. Multiple choice lets the applicant tick several.</span></div>' +
+          '<div class="field"><label>Help text</label><input class="input" data-x="help" value="' + esc(f.help || '') + '"></div>' +
+          '<div class="grid grid-3"><div class="field"><label>Minimum</label><input class="input" type="number" data-x="min" value="' + (v.min != null ? v.min : '') + '"></div><div class="field"><label>Maximum</label><input class="input" type="number" data-x="max" value="' + (v.max != null ? v.max : '') + '"></div><div class="field"><label>Minimum length</label><input class="input" type="number" data-x="minLength" value="' + (v.minLength != null ? v.minLength : '') + '"></div></div>' +
+          '<div class="field"><label>Format (pattern)</label><input class="input" data-x="pattern" value="' + esc(v.pattern || '') + '" placeholder="Optional, e.g. ^[0-9]{9}$ for a 9-digit number"></div>';
+      }
+      function readForm(m, base) {
+        var g = function (k) { var el = O.$('[data-x="' + k + '"]', m.el); return el.type === 'checkbox' ? el.checked : el.value.trim(); };
+        var f = Object.assign({}, base, { label: g('label'), type: g('type'), required: g('required'), help: g('help') || undefined });
+        f.options = (f.type === 'select' || f.type === 'multiselect') ? g('options').split('\n').map(function (x) { return x.trim(); }).filter(Boolean) : undefined;
+        var v = {}; ['min', 'max', 'minLength'].forEach(function (k) { if (g(k) !== '') v[k] = +g(k); }); if (g('pattern')) v.pattern = g('pattern');
+        f.validation = Object.keys(v).length ? v : undefined;
+        return f;
+      }
+      function optsToggle(m) { var t = O.$('[data-x="type"]', m.el), o = O.$('[data-opts]', m.el); var up = function () { o.style.display = /select/.test(t.value) ? '' : 'none'; }; t.addEventListener('change', up); up(); }
+      function editField(i) {
+        var w = fb(O.store.get()), f = w.def.fields[i];
+        var m = ui.modal({ title: 'Edit field — ' + f.label, body: '<p class="text-xs text-muted">Field ID <b>' + esc(f.fieldId) + '</b> stays the same. These settings apply to ' + esc(O.service(svcId).name) + ' only.</p>' + fieldForm(f) + '<div data-err></div>',
+          foot: '<button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" data-ok>Apply</button>' });
+        optsToggle(m);
+        O.on(m.el, 'click', '[data-ok]', function () {
+          var nf = readForm(m, f), pr = problems({ common: ['x'], fields: [nf] });
+          if (pr.length) { O.$('[data-err]', m.el).innerHTML = ui.alert('bad', 'Check the field', pr.map(esc).join('<br>')); return; }
+          m.close(); setFb(function (x) { x.def.fields[i] = nf; x.dirty = true; });
+        });
+      }
+      function addField() {
+        var s = O.store.get(), w = fb(s), reg = registry(s, w.newReg);
+        var inForm = function (r) { return r.kind === 'shared' ? w.def.common.indexOf(r.id) > -1 : w.def.fields.some(function (f) { return (f.ref || (svcId + ':' + f.fieldId)) === r.id; }); };
+        var row = function (r) { return '<div class="fb-reg" data-reg-text="' + esc((r.label + ' ' + r.id).toLowerCase()) + '"><span class="grow"><b>' + esc(r.label) + '</b><br><span class="text-xs text-muted">' + esc(r.id) + ' · ' + esc(typeLabel(r.type)) + ' · ' + (r.kind === 'shared' ? 'shared field' : r.kind === 'custom' ? 'created in the builder' : 'service field') + ' · used by ' + r.usedBy.length + '</span></span>' + (inForm(r) ? ui.chip('In this form', 'ok') : '<button class="btn btn-secondary btn-sm" data-reuse="' + esc(r.id) + '">Reuse</button>') + '</div>'; };
+        var m = ui.modal({ title: 'Add a field to ' + O.service(svcId).name, size: 'lg', body:
+          '<div class="tabs mb-2"><a href="#" class="active" data-pane="reuse">Reuse an existing field</a><a href="#" data-pane="new">Create a new field</a></div>' +
+          '<div data-p="reuse"><input class="input mb-2" placeholder="Search ' + reg.length + ' fields by name or ID…" data-reg-q><div class="fb-reglist">' + reg.map(row).join('') + '</div></div>' +
+          '<div data-p="new" style="display:none">' + ui.alert('info', 'Reuse first', 'If the registry already has this information, reuse that field so it keeps one stable ID and is asked only once.') + fieldForm({ type: 'text', required: true }) + '<div data-err></div><button class="btn btn-primary mt-2" data-create>' + icon('plus') + 'Create and add</button></div>' });
+        optsToggle(m);
+        O.on(m.el, 'click', '[data-pane]', function (e, el) { e.preventDefault(); O.$$('[data-pane]', m.el).forEach(function (x) { x.classList.toggle('active', x === el); }); O.$$('[data-p]', m.el).forEach(function (p) { p.style.display = p.getAttribute('data-p') === el.getAttribute('data-pane') ? '' : 'none'; }); });
+        O.on(m.el, 'input', '[data-reg-q]', function (e, el) { var q = el.value.toLowerCase(); O.$$('[data-reg-text]', m.el).forEach(function (r) { r.style.display = !q || r.getAttribute('data-reg-text').indexOf(q) > -1 ? '' : 'none'; }); });
+        function reuse(rid) {
+          var r = reg.find(function (x) { return x.id === rid; });
+          setFb(function (x) {
+            if (r.kind === 'shared') { if (x.def.common.indexOf(rid) === -1) x.def.common.push(rid); }
+            else {
+              var base = String(r.def.fieldId || rid.split(/[:.]/).pop()), id = base, n = 2;
+              while (x.def.fields.some(function (f) { return f.fieldId === id; })) id = base + '-' + n++;
+              x.def.fields.push(Object.assign(O.clone(r.def), { fieldId: id, ref: rid, section: 'service', order: x.def.fields.length + 1, showIf: undefined }));
+            }
+            x.dirty = true;
+          });
+          m.close(); ui.toast('Field added', r.label + ' (' + rid + ')', 'ok');
+        }
+        O.on(m.el, 'click', '[data-reuse]', function (e, el) { reuse(el.getAttribute('data-reuse')); });
+        O.on(m.el, 'click', '[data-create]', function () {
+          var nf = readForm(m, {}), pr = problems({ common: ['x'], fields: [nf] }), dup = reg.find(function (r) { return norm(r.label) === norm(nf.label); });
+          if (dup) { O.$('[data-err]', m.el).innerHTML = ui.alert('warn', 'This field already exists', '"' + esc(dup.label) + '" has the stable ID <b>' + esc(dup.id) + '</b>. Reuse it instead of creating a duplicate.') + '<button class="btn btn-primary btn-sm" data-reuse="' + esc(dup.id) + '">Reuse ' + esc(dup.id) + '</button>'; return; }
+          if (pr.length) { O.$('[data-err]', m.el).innerHTML = ui.alert('bad', 'Check the field', pr.map(esc).join('<br>')); return; }
+          var rid = 'custom.' + slug(nf.label), k = 2; while (reg.some(function (r) { return r.id === rid; })) rid = 'custom.' + slug(nf.label) + '-' + k++;
+          var fid = rid.slice(7);
+          setFb(function (x) {
+            x.newReg = x.newReg || {}; x.newReg[rid] = Object.assign({ fieldId: fid, section: 'service' }, nf);
+            x.def.fields.push(Object.assign({ fieldId: fid, ref: rid, section: 'service', order: x.def.fields.length + 1 }, nf));
+            x.dirty = true;
+          });
+          m.close(); ui.toast('New field added', nf.label + ' — registry ID ' + rid + ' (saved with the form)', 'ok');
+        });
+      }
     }
   });
 
@@ -206,53 +395,125 @@
     render: function (ctx) {
       var id = ctx.query.t || 'sms-query', lang = ctx.query.l || 'en', t = TPL.find(function (x) { return x[0] === id; });
       var vars = { agency: 'Department of Industry', app: 'OSSC-2026-004812', due: '9 Dec 2026', name: 'Sabina Shrestha', service: 'Industry registration', number: 'IND-2083-2028', doc: 'industry registration certificate', date: '27 Jan 2027', points: '1. Upload a valid lease deed.\n2. Confirm the capital figure.' };
-      var txt = t[3] ? t[3][lang === 'ne' ? 1 : 0] : '';
+      var saved = (adm().templates || {})[id], txt = saved && saved[lang] != null ? saved[lang] : t[3] ? t[3][lang === 'ne' ? 1 : 0] : '';
       var prev = t[2] === 'certificate' ? O.ui.certificate({ title: 'Industry Registration Certificate', issuer: 'Department of Industry', number: '{number}', issued: O.store.today(), expiry: null }, { name: '{business name}', nameNe: '{व्यवसायको नाम}' })
         : '<div class="tpl-prev ' + t[2] + '">' + esc(txt.replace(/\{(\w+)\}/g, function (m, k) { return vars[k] || m; })) + '</div>';
       return head('Templates', 'Certificates with QR, letters, SMS, email and WhatsApp messages — in English and Nepali.') +
         '<div class="grid" style="grid-template-columns:280px minmax(0,1fr) minmax(0,1fr);align-items:start"><div class="card">' + TPL.map(function (x) { return '<a class="hd-item' + (x[0] === id ? ' active' : '') + '" href="#/M18-07?t=' + x[0] + '&l=' + lang + '"><span class="hd-ch">' + icon({ certificate: 'file-badge', sms: 'message-square', email: 'mail', whatsapp: 'message-circle', letter: 'file-text' }[x[2]]) + '</span><span class="grow"><b>' + esc(x[1]) + '</b></span></a>'; }).join('') + '</div>' +
         '<div class="card card-pad"><div class="row row-between mb-2"><h4 class="mb-0">Edit</h4><span class="lang-switch"><a class="' + (lang === 'en' ? 'active' : '') + '" href="#/M18-07?t=' + id + '&l=en">EN</a><a class="' + (lang === 'ne' ? 'active' : '') + '" href="#/M18-07?t=' + id + '&l=ne">ने</a></span></div>' +
-          (t[3] ? '<textarea class="textarea" rows="9">' + esc(txt) + '</textarea>' : '<p class="text-sm text-2">The certificate layout uses fields from the case: business name (both scripts), number, dates, issuer, QR verification link and digital signature.</p>') +
-          '<p class="text-xs text-muted mt-2">Variables: {app} {agency} {due} {name} {service} {number} {doc} {date}</p><button class="btn btn-primary btn-sm" data-save>Save (needs approval)</button></div>' +
+          (t[3] ? '<textarea class="textarea" rows="9" data-tpl-text>' + esc(txt) + '</textarea>' : '<p class="text-sm text-2">The certificate layout uses fields from the case: business name (both scripts), number, dates, issuer, QR verification link and digital signature.</p>') +
+          '<p class="text-xs text-muted mt-2">Variables: {app} {agency} {due} {name} {service} {number} {doc} {date}</p><button class="btn btn-primary btn-sm" data-save>' + icon('save', 'ic-sm') + 'Save</button>' + (saved && saved.at ? ' <span class="text-xs text-muted">Saved ' + O.fmt.dateTime(saved.at) + '</span>' : '') + '</div>' +
         '<div class="card card-pad"><h4>Preview</h4>' + prev + '</div></div>';
     },
-    mount: function (ctx, root) { O.on(root, 'click', '[data-save]', function () { ui.toast('Submitted for approval', 'Template change awaits a checker.', 'info'); }); }
+    mount: function (ctx, root) {
+      O.on(root, 'click', '[data-save]', function () {
+        var ta = O.$('[data-tpl-text]', root), id = ctx.query.t || 'sms-query', lang = ctx.query.l || 'en';
+        if (!ta) { ui.toast('Certificate layout', 'The certificate uses fields from the case; nothing to save here.', 'info'); return; }
+        if (!ta.value.trim()) { ui.toast('The template is empty', '', 'warn'); return; }
+        O.store.update(function (s) { var a = A(s); a.templates = a.templates || {}; a.templates[id] = Object.assign({}, a.templates[id], { at: O.store.now() }); a.templates[id][lang] = ta.value; }, { action: 'Template saved', detail: id + ' (' + lang + ')' });
+        ui.toast('Template saved', 'Preview updated.', 'ok'); O.router.refresh();
+      });
+    }
   });
 
-  /* ---------------- M18-08 Content management ---------------- */
+  /* ---------------- M18-08 Content management (brief §6.2) ----------------
+     Edit opens a populated English / Nepali form; saving updates the shared data and the screens
+     that use it: home page texts and notices, FAQs (citizen charter page), OSSC AI answers. */
+  var CMS_TABS = [{ key: 'pages', label: 'Page texts', where: 'Home page and citizen charter' }, { key: 'faqs', label: 'FAQs', where: 'Citizen charter, FAQs and contact (M1-08)' }, { key: 'notices', label: 'Notices', where: 'Home page and News and notices' }, { key: 'chatbot', label: 'Chatbot knowledge', where: 'OSSC AI answers (web and iPhone)' }];
+  var VIEW = { pages: '#/home', faqs: '#/M1-08', notices: '#/news', chatbot: '#/home' };
   O.screen({
     id: 'M18-08', route: '/M18-08', area: 'admin', roles: R, title: 'Content management',
     render: function (ctx) {
-      var tab = ctx.query.tab || 'pages';
-      var rows = { pages: [['Home — hero text', 'Published', 'EN + NE', '24 Nov 2026'], ['About the OSSC', 'Published', 'EN only', '18 Nov 2026'], ['Tourism sector page', 'Draft', 'EN only', '28 Nov 2026'], ['Citizen charter', 'Pending approval', 'EN + NE', '29 Nov 2026']],
-        faqs: [['Who can use the OIBN OSSC?', 'Published', 'EN + NE', '10 Nov 2026'], ['Do I have to visit an office?', 'Published', 'EN only', '10 Nov 2026'], ['What if an agency is late?', 'Pending approval', 'EN + NE', '27 Nov 2026']],
-        notices: [['OSSC pilot opens for company registration', 'Published', 'EN + NE', '24 Nov 2026'], ['Revised time standards for work permits', 'Scheduled 2 Dec', 'EN + NE', '30 Nov 2026']],
-        chatbot: [['Hotel approvals', 'Approved', 'EN + NE', '20 Nov 2026'], ['Company registration fee', 'Approved', 'EN + NE', '20 Nov 2026'], ['Work permit time', 'Approved', 'EN + NE', '21 Nov 2026'], ['Repatriation of dividends', 'Awaiting approval', 'EN only', '29 Nov 2026']] }[tab];
-      var kind = function (st) { return /Published|Approved/.test(st) ? 'ok' : /Pending|Awaiting|Scheduled/.test(st) ? 'warn' : 'idle'; };
-      return head('Content management', 'Pages, FAQs, notices and the assistant\'s knowledge base. Chatbot answers must be approved before the assistant can use them.', '<button class="btn btn-primary" data-new>' + icon('plus') + 'New item</button>') +
-        '<div class="card">' + ui.tabs([{ key: 'pages', label: 'Pages' }, { key: 'faqs', label: 'FAQs' }, { key: 'notices', label: 'Notices' }, { key: 'chatbot', label: 'Chatbot knowledge' }], tab).replace(/data-tab="([a-z]+)"/g, 'data-href="#/M18-08?tab=$1"') +
-        ui.table([{ key: 0, label: 'Title', render: function (r) { return '<b>' + esc(r[0]) + '</b>'; } }, { key: 1, label: 'Status', render: function (r) { return ui.chip(r[1], kind(r[1])); } }, { key: 2, label: 'Languages', render: function (r) { return r[2] === 'EN only' ? ui.chip('Nepali missing', 'warn', 'languages') : ui.chip('EN + NE', 'ok', 'languages'); } }, { key: 3, label: 'Last updated', render: function (r) { return r[3]; } }, { key: 4, label: '', sort: false, render: function () { return '<button class="btn btn-ghost btn-sm" data-edit>Edit</button>'; } }], rows) + '</div>';
+      var tab = ctx.query.tab || 'pages', t = CMS_TABS.find(function (x) { return x.key === tab; }) || CMS_TABS[0], items = O.cms.list(tab);
+      var kind = function (st) { return st === 'Published' ? 'ok' : st === 'Draft' ? 'idle' : 'warn'; };
+      return head('Content management', 'Page texts, FAQs, notices and the assistant\'s approved answers, in English and Nepali. Saved changes appear on the site at once.', (tab === 'faqs' || tab === 'notices' || tab === 'chatbot') ? '<button class="btn btn-primary" data-cms-new>' + icon('plus') + 'New item</button>' : '') +
+        '<div class="card">' + ui.tabs(CMS_TABS.map(function (x) { return { key: x.key, label: x.label }; }), tab).replace(/data-tab="([a-z]+)"/g, 'data-href="#/M18-08?tab=$1"') +
+        '<div class="card-body text-sm text-muted">' + icon('eye', 'ic-sm') + ' Used on: ' + esc(t.where) + ' · <a href="' + VIEW[tab] + '">View on the site</a></div>' +
+        ui.table([{ key: 'title', label: 'Title', render: function (r) { return '<b>' + esc(r.title) + '</b><div class="text-xs text-muted">' + esc((r.en || '').slice(0, 90)) + ((r.en || '').length > 90 ? '…' : '') + '</div>'; } },
+          { key: 'status', label: 'Status', render: function (r) { return ui.chip(r.status, kind(r.status)); } },
+          { key: 'lang', label: 'Languages', render: function (r) { return (tab === 'notices' ? r.titleNe : r.ne) ? ui.chip('EN + NE', 'ok', 'languages') : ui.chip('Nepali missing', 'warn', 'languages'); } },
+          { key: 'updated', label: 'Updated', render: function (r) { return O.fmt.date(r.updated || r.date); } },
+          { key: 'e', label: '', sort: false, render: function (r) { return '<button class="btn btn-secondary btn-sm" data-cms-edit="' + esc(r.id) + '">' + icon('pencil', 'ic-sm') + 'Edit</button>'; } }], items) + '</div>';
     },
-    mount: function (ctx, root) { O.on(root, 'click', '[data-new], [data-edit]', function () { ui.toast('Editor', 'Rich-text editor with English and Nepali side by side; publishing needs approval (demo).', 'info'); }); }
+    mount: function (ctx, root) {
+      var tab = ctx.query.tab || 'pages';
+      function open(item, isNew) {
+        var f = function (k, label, v, area, ph) { return '<div class="field"><label>' + label + '</label>' + (area ? '<textarea class="textarea" rows="' + area + '" data-c="' + k + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '>' + esc(v || '') + '</textarea>' : '<input class="input" data-c="' + k + '" value="' + esc(v || '') + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '>') + '</div>'; };
+        var tl = { pages: 'Page text', faqs: 'Question', notices: 'Title', chatbot: 'Topic' }[tab];
+        var body = '<div class="cms-cols"><div><div class="cms-lang">English</div>' + (tab === 'pages' ? '<p class="text-sm"><b>' + esc(item.title) + '</b></p>' : f('title', tl + ' <span class="req">*</span>', item.title)) +
+            f('en', tab === 'pages' ? 'Text <span class="req">*</span>' : tab === 'faqs' ? 'Answer <span class="req">*</span>' : tab === 'notices' ? 'Summary' : 'Answer <span class="req">*</span>', item.en, tab === 'notices' ? 3 : 5) + '</div>' +
+          '<div><div class="cms-lang">नेपाली</div>' + (tab === 'pages' ? '<p class="text-sm text-muted">Shown when the visitor chooses नेपाली</p>' : f(tab === 'notices' ? 'titleNe' : 'titleNe', tl + ' (Nepali)', item.titleNe)) + f('ne', 'Nepali text', item.ne, tab === 'notices' ? 3 : 5) + '</div></div>' +
+          (tab === 'notices' ? '<div class="grid grid-3"><div class="field"><label>Date</label><input class="input" type="date" data-c="date" value="' + esc(item.date || O.store.today()) + '"></div><div class="field"><label>Type</label><select class="select" data-c="tag">' + ['Notice', 'News'].map(function (x) { return '<option' + (item.tag === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div><div class="field"><label>Source</label><input class="input" data-c="source" value="' + esc(item.source || 'OIBN One Stop Service Centre') + '"></div></div>' + f('href', 'Link (optional)', item.href, 0, 'https://…') : '') +
+          (tab === 'chatbot' && (isNew || item.keywords != null) ? f('keywords', 'Keywords that trigger this answer (comma-separated) <span class="req">*</span>', item.keywords, 0, 'e.g. dividend, repatriation, profit transfer') : '') +
+          '<div class="field"><label>Status</label><select class="select" data-c="status">' + ['Published', 'Draft'].map(function (x) { return '<option' + (item.status === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select><span class="help">Only published items appear on the site' + (tab === 'chatbot' ? ' and in OSSC AI' : '') + '.</span></div><div data-err></div>';
+        var m = ui.modal({ title: (isNew ? 'New ' : 'Edit — ') + (isNew ? tl.toLowerCase() : item.title), size: 'lg', body: body, foot: '<button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" data-cms-save>' + icon('save') + 'Save</button>' });
+        O.on(m.el, 'click', '[data-cms-save]', function () {
+          var v = {}; O.$$('[data-c]', m.el).forEach(function (el) { v[el.getAttribute('data-c')] = el.value.trim(); });
+          var miss = []; if (tab !== 'pages' && !v.title) miss.push(tl); if (tab !== 'notices' && !v.en) miss.push('English text'); if (tab === 'chatbot' && 'keywords' in v && !v.keywords) miss.push('Keywords');
+          if (miss.length) { O.$('[data-err]', m.el).innerHTML = ui.alert('bad', 'Please fill in: ' + miss.join(', ')); return; }
+          var it = Object.assign({ id: item.id }, v);
+          O.store.update(function (s) { O.cms.save(s, tab, it); }, { action: isNew ? 'Content created' : 'Content edited', detail: tab + ': ' + (v.title || item.title) });
+          m.close(); O.router.refresh(); ui.toast('Saved', (v.status === 'Published' ? 'Now live on the site' : 'Saved as draft') + ' — ' + (v.title || item.title), 'ok');
+        });
+      }
+      O.on(root, 'click', '[data-cms-edit]', function (e, el) { open(O.cms.get(tab, el.getAttribute('data-cms-edit')), false); });
+      O.on(root, 'click', '[data-cms-new]', function () { open({ id: tab.slice(0, 3) + '-' + Date.now().toString(36), status: 'Published', keywords: tab === 'chatbot' ? '' : undefined, tag: 'Notice', date: O.store.today() }, true); });
+    }
   });
 
-  /* ---------------- M18-09 Master data ---------------- */
+  /* ---------------- M18-09 Master data (brief §6.2) ----------------
+     Edit, validate, save to the shared data; applied at once to every picker and filter (O.engine.applyMaster). */
+  function master(s) { s.meta.master = s.meta.master || {}; return s.meta.master; }
   O.screen({
     id: 'M18-09', route: '/M18-09', area: 'admin', roles: R, title: 'Master data', keep: true,
     render: function (ctx) {
-      var tab = ctx.query.tab || 'holidays', s = ctx.state, body;
-      if (tab === 'holidays') body = '<p class="text-sm text-2">The time clock counts working days only. Holidays added here are excluded from every clock immediately.</p>' + ui.table([{ key: 'd', label: 'Date', render: function (h) { return O.fmt.date(h) + ' <span class="text-xs text-muted">(' + esc(O.fmt.bs(h)) + ')</span>'; } }, { key: 'x', label: '', sort: false, render: function (h) { return '<button class="btn btn-ghost btn-sm" data-delh="' + h + '">Remove</button>'; } }], s.meta.holidays.slice().sort()) +
+      var tab = ctx.query.tab || 'holidays', s = ctx.state, body, m = (s.meta.master || {}), edited = function (k) { return m[k] ? ui.chip('Edited', 'info', 'pencil') : ''; };
+      var btn = function (k, i) { return '<button class="btn btn-secondary btn-sm" data-md-edit="' + k + ':' + i + '">' + icon('pencil', 'ic-sm') + 'Edit</button>'; };
+      if (tab === 'holidays') body = '<p class="text-sm text-2">The time clock counts working days only. Holidays added here are excluded from every clock immediately.</p>' + ui.table([{ key: 'd', label: 'Date', render: function (h) { return O.fmt.date(h) + ' <span class="text-xs text-muted">(' + esc(O.fmt.bs(h)) + ')</span>'; } }, { key: 'x', label: '', sort: false, render: function (h) { return '<button class="btn btn-ghost btn-sm" data-delh="' + h + '">' + icon('trash-2', 'ic-sm') + 'Remove</button>'; } }], s.meta.holidays.slice().sort()) +
         '<div class="row gap-2 mt-4"><input class="input" type="date" data-newh style="max-width:200px" value="2026-12-03"><button class="btn btn-primary" data-addh>' + icon('plus') + 'Add holiday</button></div>';
-      if (tab === 'sectors') body = ui.table([{ key: 'id', label: 'Code' }, { key: 'label', label: 'Sector' }, { key: 'a', label: 'Activities', render: function (x) { return esc(x.activities.join(', ')); } }], O.data.SECTORS);
-      if (tab === 'locations') body = ui.table([{ key: 0, label: 'Province', render: function (r) { return '<b>' + r[0] + '</b>'; } }, { key: 1, label: 'Districts (sample)', render: function (r) { return esc(r[1].join(', ')); } }], Object.keys(O.data.PROVINCES).map(function (p) { return [p, O.data.PROVINCES[p]]; }));
-      if (tab === 'units') body = ui.table([{ key: 0, label: 'Unit' }, { key: 1, label: 'Used for' }], [['MW', 'Power capacity'], ['rooms', 'Hotels'], ['beds', 'Hotels, hospitals'], ['tonnes per day', 'Factories'], ['ropani', 'Land area (hill)'], ['bigha', 'Land area (Terai)']].map(function (r) { return { 0: r[0], 1: r[1] }; }));
-      if (tab === 'fees') body = ui.table([{ key: 'n', label: 'Fee head', render: function (x) { return esc(x.name); } }, { key: 'a', label: 'Credited to', render: function (x) { return esc(O.agency(x.agency).short); } }, { key: 'f', label: 'Amount', render: function (x) { return x.fee == null ? ui.chip('To be set', 'warn') : (x.feeCurrency || 'NPR') + ' ' + O.fmt.num(x.fee); } }], O.data.services.slice(0, 14));
-      return head('Master data', 'Code lists used everywhere: sectors, locations, units, fee heads and the holiday calendar.') +
+      if (tab === 'sectors') body = '<p class="text-sm text-2">Used by Know Your Approvals, the service catalogue, agency work queues (Sector column and filter), MIS and project monitoring. A deactivated sector keeps its name on existing records but is no longer offered. ' + edited('sectors') + '</p>' +
+        ui.table([{ key: 'id', label: 'Code', render: function (x) { return '<code>' + esc(x.id) + '</code>'; } }, { key: 'label', label: 'Sector', render: function (x) { return '<b>' + esc(x.label) + '</b>'; } }, { key: 'a', label: 'Activities', render: function (x) { return '<span class="text-sm">' + esc((x.activities || []).join(', ')) + '</span>'; } },
+          { key: 'st', label: 'Status', render: function (x) { return x.active === false ? ui.chip('Inactive', 'idle') : ui.chip('Active', 'ok'); } }, { key: 'e', label: '', sort: false, render: function (x, i) { return btn('sectors', x.id); } }], O.sectors(true)) +
+        '<div class="mt-4"><button class="btn btn-primary" data-md-new="sectors">' + icon('plus') + 'Add sector</button></div>';
+      if (tab === 'locations') body = '<p class="text-sm text-2">Provinces and districts offered in Know Your Approvals and business profiles. ' + edited('provinces') + '</p>' + ui.table([{ key: 0, label: 'Province', render: function (r) { return '<b>' + esc(r[0]) + '</b>'; } }, { key: 1, label: 'Districts', render: function (r) { return '<span class="text-sm">' + esc(r[1].join(', ')) + '</span>'; } }, { key: 'e', label: '', sort: false, render: function (r) { return btn('provinces', r[0]); } }], Object.keys(O.data.PROVINCES).map(function (p) { return [p, O.data.PROVINCES[p]]; }));
+      if (tab === 'units') body = '<p class="text-sm text-2">Units of measure for capacity and land. ' + edited('units') + '</p>' + ui.table([{ key: 0, label: 'Unit', render: function (r) { return '<b>' + esc(r[0]) + '</b>'; } }, { key: 1, label: 'Used for' }, { key: 'e', label: '', sort: false, render: function (r, i) { return btn('units', O.data.UNITS.indexOf(r)); } }], O.data.UNITS) +
+        '<div class="mt-4"><button class="btn btn-primary" data-md-new="units">' + icon('plus') + 'Add unit</button></div>';
+      if (tab === 'fees') body = '<p class="text-sm text-2">Government fee for each service, credited to the organisation. Used for fees on the roadmap, the application form and payments. ' + edited('fees') + '</p>' + ui.table([{ key: 'n', label: 'Fee head', render: function (x) { return '<b>' + esc(x.name) + '</b><div class="text-xs text-muted">' + x.id + '</div>'; } }, { key: 'a', label: 'Credited to', render: function (x) { return esc(O.agency(x.agency).short); } },
+          { key: 'f', label: 'Amount', num: true, render: function (x) { return x.fee == null ? ui.chip('To be set', 'warn') : (x.feeCurrency === 'USD' ? 'USD ' + O.fmt.num(x.fee) : O.fmt.npr(x.fee)); } }, { key: 'e', label: '', sort: false, render: function (x) { return btn('fees', x.id); } }], O.data.services.filter(function (x) { return !x.extra; }));
+      return head('Master data', 'Code lists used everywhere: sectors, locations, units, fee heads and the holiday calendar. Changes are saved to the shared data and used at once.') +
         '<div class="card">' + ui.tabs([{ key: 'holidays', label: 'Holidays' }, { key: 'sectors', label: 'Sectors' }, { key: 'locations', label: 'Locations' }, { key: 'units', label: 'Units' }, { key: 'fees', label: 'Fee heads' }], tab).replace(/data-tab="([a-z]+)"/g, 'data-href="#/M18-09?tab=$1"') + '<div class="card-body">' + body + '</div></div>';
     },
     mount: function (ctx, root) {
       O.on(root, 'click', '[data-addh]', function () { var d = O.$('[data-newh]', root).value; if (!d) return; O.store.update(function (s) { if (s.meta.holidays.indexOf(d) === -1) s.meta.holidays.push(d); }, { action: 'Holiday added', detail: d }); ui.toast('Holiday added', 'All time clocks now skip ' + O.fmt.date(d) + '.', 'ok'); O.router.refresh(); });
       O.on(root, 'click', '[data-delh]', function (e, el) { var d = el.getAttribute('data-delh'); O.store.update(function (s) { s.meta.holidays = s.meta.holidays.filter(function (x) { return x !== d; }); }, { action: 'Holiday removed', detail: d }); O.router.refresh(); });
+      function form(kind, key, isNew) {
+        var body, x;
+        if (kind === 'sectors') { x = isNew ? { id: '', label: '', activities: [], active: true } : O.clone(O.sectors(true).find(function (y) { return y.id === key; }));
+          body = '<div class="field"><label>Code <span class="req">*</span></label><input class="input" data-m="id" value="' + esc(x.id) + '"' + (isNew ? ' placeholder="lowercase, e.g. education"' : ' readonly') + '><span class="help">' + (isNew ? 'Stable code stored on records; cannot be changed later.' : 'The code is stored on records and cannot be changed.') + '</span></div><div class="field"><label>Sector name <span class="req">*</span></label><input class="input" data-m="label" value="' + esc(x.label) + '"></div>' +
+            '<div class="field"><label>Activities (one per line)</label><textarea class="textarea" rows="4" data-m="activities">' + esc((x.activities || []).join('\n')) + '</textarea></div><label class="check"><input type="checkbox" data-m="active"' + (x.active === false ? '' : ' checked') + '><span>Active — offered in pickers</span></label>'; }
+        if (kind === 'provinces') body = '<div class="field"><label>Districts of ' + esc(key) + ' (one per line) <span class="req">*</span></label><textarea class="textarea" rows="8" data-m="districts">' + esc((O.data.PROVINCES[key] || []).join('\n')) + '</textarea></div>';
+        if (kind === 'units') { x = isNew ? ['', ''] : O.data.UNITS[+key]; body = '<div class="field"><label>Unit <span class="req">*</span></label><input class="input" data-m="u" value="' + esc(x[0]) + '"></div><div class="field"><label>Used for</label><input class="input" data-m="use" value="' + esc(x[1]) + '"></div>'; }
+        if (kind === 'fees') { x = O.service(key); body = '<p class="text-sm"><b>' + esc(x.name) + '</b> · ' + esc(O.agency(x.agency).name) + '</p><div class="field"><label>Amount (' + (x.feeCurrency || 'NPR') + ') <span class="req">*</span></label><input class="input" type="number" min="0" data-m="fee" value="' + (x.fee == null ? '' : x.fee) + '"><span class="help">Enter 0 for no fee.</span></div>'; }
+        var m = ui.modal({ title: (isNew ? 'Add ' : 'Edit ') + { sectors: 'sector', provinces: 'districts', units: 'unit', fees: 'fee' }[kind], body: body + '<div data-err></div>', foot: '<button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" data-md-save>' + icon('save') + 'Save</button>' });
+        O.on(m.el, 'click', '[data-md-save]', function () {
+          var g = function (k) { var el = O.$('[data-m="' + k + '"]', m.el); return el.type === 'checkbox' ? el.checked : el.value.trim(); }, err = [];
+          if (kind === 'sectors') { if (!/^[a-z][a-z0-9-]{1,20}$/.test(g('id'))) err.push('Code: lowercase letters, digits or hyphens (2–21 characters)'); if (isNew && O.sectors(true).some(function (y) { return y.id === g('id'); })) err.push('Code already exists'); if (!g('label')) err.push('Sector name is required'); if (O.sectors(true).some(function (y) { return y.id !== g('id') && y.label.toLowerCase() === g('label').toLowerCase(); })) err.push('Another sector has this name'); }
+          if (kind === 'provinces' && !g('districts')) err.push('At least one district is needed');
+          if (kind === 'units' && !g('u')) err.push('Unit is required');
+          if (kind === 'fees' && (g('fee') === '' || +g('fee') < 0)) err.push('Amount must be 0 or more');
+          if (err.length) { O.$('[data-err]', m.el).innerHTML = ui.alert('bad', 'Check the entry', err.map(esc).join('<br>')); return; }
+          O.store.update(function (s) {
+            var ms = master(s);
+            if (kind === 'sectors') { var list = ms.sectors = ms.sectors || O.clone(O.engine.masterBase().sectors); var rec = { id: g('id'), label: g('label'), activities: g('activities').split('\n').map(function (z) { return z.trim(); }).filter(Boolean), active: g('active') }; var i = list.findIndex(function (y) { return y.id === rec.id; }); if (i > -1) list[i] = Object.assign({}, list[i], rec); else list.push(rec); }
+            if (kind === 'provinces') { ms.provinces = ms.provinces || O.clone(O.engine.masterBase().provinces); ms.provinces[key] = g('districts').split('\n').map(function (z) { return z.trim(); }).filter(Boolean); }
+            if (kind === 'units') { ms.units = ms.units || O.clone(O.engine.masterBase().units); if (isNew) ms.units.push([g('u'), g('use')]); else ms.units[+key] = [g('u'), g('use')]; }
+            if (kind === 'fees') { ms.fees = ms.fees || {}; ms.fees[key] = +g('fee'); }
+          }, { action: 'Master data saved', detail: kind + (key ? ': ' + key : '') });
+          m.close(); O.router.refresh(); ui.toast('Saved', 'Every screen now uses the new value.', 'ok');
+        });
+      }
+      O.on(root, 'click', '[data-md-edit]', function (e, el) { var p = el.getAttribute('data-md-edit'), i = p.indexOf(':'); form(p.slice(0, i), p.slice(i + 1), false); });
+      O.on(root, 'click', '[data-md-new]', function (e, el) { form(el.getAttribute('data-md-new'), null, true); });
     }
   });
 

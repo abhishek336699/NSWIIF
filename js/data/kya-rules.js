@@ -8,6 +8,7 @@
   'use strict';
   O.data = O.data || {};
 
+  O.data.UNITS = [['MW', 'Power capacity'], ['rooms', 'Hotels'], ['beds', 'Hotels, hospitals'], ['tonnes per day', 'Factories'], ['ropani', 'Land area (hill)'], ['bigha', 'Land area (Terai)']];
   O.data.SECTORS = [
     { id: 'tourism', label: 'Tourism and hospitality', icon: 'hotel', activities: ['Hotel or resort', 'Adventure tourism', 'Cable car', 'Travel and tour operator'] },
     { id: 'energy', label: 'Energy (hydro, solar, wind)', icon: 'zap', activities: ['Hydropower (run-of-river)', 'Hydropower (storage)', 'Solar farm', 'Transmission line'] },

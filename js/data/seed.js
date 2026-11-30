@@ -6,7 +6,7 @@
 (function (O) {
   'use strict';
 
-  O.SEED_VERSION = 'p5-1';
+  O.SEED_VERSION = 'b3-1';
   var TODAY = '2026-11-30'; // Monday — demo start date
 
   /* Working days back from TODAY (weekends skipped), for seeding dates */
@@ -242,6 +242,16 @@
       ] },
       /* Journey C: three agencies ask to inspect the same construction site */
       inspections: [
+        /* Scheduled joint inspection, ready for the inspector's iPhone app (brief §4.2); linked to the DoI amendment case */
+        (function () {
+          var j = { id: 'INSP-090', kind: 'joint', businessId: 'b-haf', site: 'Food processing plant, Ward 11, Bharatpur Metropolitan City, Chitwan', agencies: ['DOI', 'DOLOS'],
+            fromRequests: [], apps: ['OSSC-2026-004902'], date: TODAY, time: '10:30', status: 'confirmed', risk: 'Low', inspectorId: 'u-desk',
+            purpose: 'Plant check before the industry amendment is approved: installed capacity and machinery (DoI); workplace safety (DoLOS)',
+            checklist: {}, photos: [], signatures: {}, createdAt: wdAgo(4) + 'T11:00',
+            history: [{ at: wdAgo(4) + 'T11:00', by: 'u-case', text: 'Joint slot proposed combining DoI and DoLOS requests' }, { at: wdAgo(3) + 'T09:40', by: 'u-cons', text: 'Slot confirmed by the investor' }] };
+          j.agencies.forEach(function (a) { j.checklist[a] = ((O.engine && O.engine.CHECKLISTS[a]) || []).map(function (q) { return { q: q, ans: null, comment: '' }; }); });
+          return j;
+        })(),
         { id: 'REQ-0091', kind: 'request', businessId: 'b-thp', agency: 'DOLOS', site: 'Headworks and tunnel adit, Bidur-4, Nuwakot', purpose: 'Occupational safety and work permits', by: addWd(TODAY, 8), status: 'requested', fromApp: 'OSSC-2026-004377' },
         { id: 'REQ-0094', kind: 'request', businessId: 'b-thp', agency: 'DOED', site: 'Headworks and tunnel adit, Bidur-4, Nuwakot', purpose: 'Construction progress against the licence', by: addWd(TODAY, 10), status: 'requested', fromApp: 'OSSC-2026-004377' },
         { id: 'REQ-0097', kind: 'request', businessId: 'b-thp', agency: 'MOFE', site: 'Headworks and tunnel adit, Bidur-4, Nuwakot', purpose: 'Environmental Management Plan compliance', by: addWd(TODAY, 12), status: 'requested', fromApp: 'OSSC-2026-004377' }

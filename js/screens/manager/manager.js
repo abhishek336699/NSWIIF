@@ -42,6 +42,7 @@
       if (tab === 'delays') body = '<div class="card"><div class="card-head"><h4>' + icon('siren') + ' Delayed and at-risk applications (' + late.length + ')</h4><span class="text-xs text-muted">All organisations · most overdue first</span></div>' + ui.table([
           { key: 'id', label: 'Case', render: function (a) { return '<b>' + a.id + '</b>'; } }, { key: 'o', label: 'Organisation', render: function (a) { return esc(O.agency(a.agency).short); } },
           { key: 's', label: 'Service / business', render: function (a) { return esc(O.service(a.serviceId).name) + '<div class="text-xs text-muted">' + esc(biz(s, a.businessId).name) + '</div>'; } },
+          { key: 'sec', label: 'Sector', render: function (a) { return '<span class="sector-tag">' + esc(O.engine.sectorOf(s, a).label) + '</span>'; } },
           { key: 'st', label: 'Status', render: function (a) { return ui.statusChip(a.status); } }, { key: 'c', label: 'Time clock', sort: false, render: function (a) { return ui.timeClock(a.clock, { compact: true }); } },
           { key: 'x', label: '', sort: false, render: function (a) { return a.status === 'escalated' ? ui.chip('Escalated', 'bad') : '<button class="btn btn-secondary btn-sm" data-esc="' + a.id + '">Escalate</button>'; } }], late, { rowLink: function (a) { return '#/M11-03/' + a.id; }, emptyTitle: 'No delays', empty: 'Every open application is within its time standard.' }) + '</div>';
       if (tab === 'consult') body = '<div class="card"><div class="card-head"><h4>' + icon('messages-square') + ' Inter-agency consultations (' + cons.length + ')</h4></div>' + ui.table([
@@ -73,7 +74,7 @@
         O.store.update(function (s) {
           var a = E().app(s, id);
           O.workflow.transition(s, a, 'escalated', { by: ctx.persona.id, note: 'Escalated by the OSSC Manager to ' + O.agency(a.agency).short + ' management' });
-          O.notify.add(s, { to: 'role:agency', type: 'escalation', title: 'Case escalated', body: a.id + ' — escalated by the OSSC Manager. Please act today.', link: '#/M11-03/' + a.id, channels: ['app'] });
+          O.notify.add(s, { to: 'role:agency', org: a.agency, type: 'escalation', title: 'Case escalated', body: a.id + ' — escalated by the OSSC Manager. Please act today.', link: '#/M11-03/' + a.id, channels: ['app'] });
         }, { action: 'Escalated', target: id });
         ui.toast('Escalated', id + ' flagged to ' + O.agency(E().app(O.store.get(), id).agency).short + ' management.', 'ok');
       });

@@ -9,7 +9,7 @@
             fields: [service-specific field…], docs: [docType…], checklist }
    Field:   { fieldId, commonId?, label, type, section, required, validation,
               options, showIf: { field, equals }, order, src (prefill source) }
-   Types:   text | textarea | number | money | email | tel | date | select | yesno
+   Types:   text | textarea | number | money | email | tel | date | select | multiselect | yesno
    To add a service: add it to the catalogue (services.js) and one entry here.
    ===================================================================== */
 (function (O) {
@@ -157,9 +157,19 @@
 
   var BY = {}; META.forEach(function (m) { BY[m.serviceId] = m; });
   /* Metadata for a service, enriched from the catalogue and organisation master data */
+  /* Form definitions saved in the administrator's Form Builder (M18-06, brief §6.1) replace the
+     default shared-field list and service fields of that service only. O.data.formOverride is a
+     temporary preview of an unsaved definition. Submitted applications keep their own form data. */
+  O.data.baseServiceMeta = function (id) { return BY[id] || S(id, INV.concat(ENT), [f('purpose', 'Describe the request', 'textarea', 1)], [], []); };
+  O.data.savedFormDef = function (id) {
+    var st = O.store && O.store.peek && O.store.peek(), fm = st && st.admin && st.admin.forms;
+    return fm && fm.defs && fm.defs[id] || null;
+  };
   O.data.serviceMeta = function (id) {
     var svc = O.service(id) || { id: id, name: id, agency: '', stage: 'setup' };
-    var m = BY[id] || S(id, INV.concat(ENT), [f('purpose', 'Describe the request', 'textarea', 1)], [], []);
+    var m = O.data.baseServiceMeta(id);
+    var ov = (O.data.formOverride && O.data.formOverride[id]) || O.data.savedFormDef(id);
+    if (ov) m = Object.assign({}, m, { common: ov.common.slice(), fields: ov.fields.map(function (x) { return Object.assign({}, x); }), version: ov.version });
     return Object.assign({ name: svc.name, orgId: svc.agency, stage: svc.stage }, m, { fields: m.fields.map(function (x, i) { return Object.assign({ order: i + 1 }, x); }) });
   };
   O.data.SERVICE_META = BY;

@@ -111,8 +111,31 @@
   /* Leaving a screen closes its dialogs (not a running integration simulation) */
   window.addEventListener('hashchange', function () { O.$$('.modal-backdrop').forEach(function (b) { if (!b.querySelector('.sim')) b.remove(); }); });
   window.addEventListener('hashchange', render);
+  /* Changes from another window or browser: never wipe a form being filled in.
+     While the user types or a dialog is open, offer a "Refresh" bar instead. */
+  document.addEventListener('input', function (e) { var v = e.target.closest && e.target.closest('.view'); if (v) v.__dirty = true; });
+  function editing() {
+    if (O.$('.modal-backdrop')) return true;
+    var a = document.activeElement;
+    if (a && a.closest && a.closest('.view') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return true;
+    var v = O.$('.view'); return !!(v && v.__dirty);
+  }
+  function remoteBar(show) {
+    var b = O.$('.remote-bar');
+    if (!show) { if (b) b.remove(); return; }
+    if (b) return;
+    b = document.createElement('div'); b.className = 'remote-bar';
+    b.innerHTML = O.icon('refresh-cw', 'ic-sm') + '<span>New updates arrived from another window.</span><button class="btn btn-primary btn-sm" data-remote-refresh>Refresh</button><button class="btn-icon" data-remote-later title="Later">' + O.icon('x', 'ic-sm') + '</button>';
+    document.body.appendChild(b);
+  }
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('[data-remote-refresh]')) { remoteBar(false); O.router.refresh(); }
+    else if (e.target.closest('[data-remote-later]')) remoteBar(false);
+  });
+  window.addEventListener('hashchange', function () { remoteBar(false); });
   O.store.subscribe(function (s, source) {
     if (!current) return;
-    if (source === 'remote' || source === 'reset' || !current.def.keep) O.router.refresh();
+    if (source === 'remote' && editing()) { remoteBar(true); return; }
+    if (source === 'remote' || source === 'reset' || !current.def.keep) { remoteBar(false); O.router.refresh(); }
   });
 })(window.OSSC);

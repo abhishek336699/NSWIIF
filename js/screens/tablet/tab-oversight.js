@@ -63,14 +63,17 @@
         '<div class="tp-kpis">' + ui.kpi({ label: 'Physical progress', value: p.actual + '%', sub: 'plan ' + p.planned + '%', icon: 'hard-hat' }) + ui.kpi({ label: 'Behind schedule', value: p.slip + ' months', icon: 'timer' }) + ui.kpi({ label: 'Expected COD', value: O.fmt.date(p.cod), icon: 'flag' }) + ui.kpi({ label: 'Open issues', value: String(p.openIssues.length), icon: 'siren' }) + '</div>' +
         '<div class="m-card"><b>Milestones: planned and actual</b><div id="tp-gantt" style="height:290px"></div></div>' +
         '<div class="m-section-title">Open issues</div>' + (p.openIssues.length ? p.openIssues.map(function (i) {
-          return '<div class="m-card"><div class="row row-between"><b>' + esc(i.title) + '</b>' + ui.chip(L[i.level].short, i.level === 3 ? 'bad' : i.level === 2 ? 'warn' : 'info') + '</div><div class="text-sm text-2 mt-1">' + esc(O.agency(i.agency).name) + ' · ' + PM().age(i.raised, s.meta.today) + ' working days open · ' + esc(i.impact) + '</div><div class="row gap-2 mt-2">' +
+          return '<div class="m-card"><div class="row row-between"><b>' + esc(i.title) + '</b>' + ui.chip(L[i.level].short, i.level === 3 ? 'bad' : i.level === 2 ? 'warn' : 'info') + '</div><div class="text-sm text-2 mt-1">' + esc(O.agency(i.agency).name) + ' · ' + PM().age(i.raised, s.meta.today) + ' working days open · ' + esc(i.impact) + '<br>Owner: ' + esc(i.owner) + ' · due ' + O.fmt.date(i.due) + '</div><div class="row gap-2 mt-2">' +
             (i.level < 3 ? '<button class="btn btn-secondary" data-esc="' + i.id + '">' + icon('circle-arrow-up') + 'Escalate to ' + L[i.level + 1].short + '</button>' : agenda.indexOf(i.id) > -1 ? ui.chip('On ICC agenda', 'purple', 'calendar-check') : '<button class="btn btn-primary" data-agenda="' + i.id + '">' + icon('calendar-plus') + 'Put on ICC agenda</button>') + '<button class="btn btn-ghost" data-call>' + icon('phone') + 'Call agency head</button></div></div>';
-        }).join('') : '<div class="m-card">' + ui.empty({ icon: 'circle-check', title: 'No open issues' }) + '</div>')) + tabs('port');
+        }).join('') : '<div class="m-card">' + ui.empty({ icon: 'circle-check', title: 'No open issues' }) + '</div>') +
+        '<div class="m-section-title">Approvals, investment and jobs</div><div class="tp-two">' + O.pmView.approvalsCard(s, p, false) + O.pmView.jobsCard(p) + '</div>' +
+        '<div class="m-section-title">Meeting notes and documents</div><div class="tp-two">' + O.pmView.notesCard(p, true) + O.pmView.docsCard(p) + '</div>') + tabs('port');
     },
     mount: function (ctx, root) {
       if (!isOv(ctx)) return;
       C().make(O.$('#tp-gantt', root), PM().ganttOption(PM().get(O.store.get(), ctx.params.id), O.store.today()));
       wireIssues(root);
+      O.on(root, 'click', '[data-add-note]', function () { O.pmView.addNote(ctx.params.id); });
     }
   });
 

@@ -80,19 +80,41 @@
   }
 
   function journeyList() {
-    return '<div class="dd-label">Journeys to demonstrate (brief §8)</div>' + JOURNEYS.map(function (j) {
-      return '<details class="journey"' + (j.id === 'A' ? ' open' : '') + '><summary>' + icon('route', 'ic-sm') + 'Journey ' + j.id + ': ' + esc(j.title) + '</summary><ol>' +
+    return '<div class="dd-label">Journeys to demonstrate (brief §8)</div><p style="color:#9aa6bd;margin:0 0 10px">' + icon('circle-play', 'ic-sm') + ' <b>Play</b> runs a journey on the real screens with a moving cursor. Or open the steps and click them yourself.</p>' + JOURNEYS.map(function (j) {
+      var playable = O.player && O.player.list().some(function (x) { return x.id === j.id; });
+      return '<div class="dd-jrow">' + (playable ? '<button class="dd-btn dd-play" data-play="' + j.id + '" title="Play journey ' + j.id + '">' + icon('play', 'ic-sm') + 'Play</button>' : '') + '<details class="journey"' + (j.id === 'A' ? ' open' : '') + '><summary>' + icon('route', 'ic-sm') + 'Journey ' + j.id + ': ' + esc(j.title) + '</summary><ol>' +
         j.steps.map(function (st) {
           var who = st[0] === 'guest' ? 'Public visitor' : st[0] === 'time' ? 'Time travel' : (O.store.get().users.find(function (u) { return u.id === st[0]; }) || {}).name;
           var built = O.isBuilt(st[1]);
           return '<li><a href="#" data-jump="' + st[1] + '" data-as="' + st[0] + '">' + st[1] + '</a> · <i>' + esc(who) + '</i><br>' + esc(st[2]) + (built ? '' : ' <span class="st" style="font-size:10px;opacity:.7">(planned)</span>') + '</li>';
-        }).join('') + '</ol></details>';
+        }).join('') + '</ol></details></div>';
     }).join('');
+  }
+
+  /* Shared JSON data file (brief §2) — see js/core/datafile.js */
+  function sharedPanel() {
+    var D = O.datafile, i = D ? D.info() : { status: 'unsupported' };
+    var head = '<div class="dd-label">Shared data (temporary database)</div>';
+    if (i.status === 'unsupported') return head + '<p class="df-note">A shared data file needs <b>Chrome or Edge</b> on a computer. In this browser the demo data stays in this browser only.</p>';
+    if (i.status === 'off') return head +
+      '<p class="df-note">Now: <b>this browser only</b>. To share one set of demo data between browsers (for example Manager in Chrome, Investor in Edge), connect every browser to the same JSON file, e.g. on the Desktop.</p>' +
+      (i.message ? '<p class="df-note warn">' + esc(i.message) + '</p>' : '') +
+      '<div class="row gap-2 row-wrap"><button class="dd-btn" data-df="create">' + icon('file-plus', 'ic-sm') + 'Create data file</button><button class="dd-btn" data-df="open">' + icon('folder-open', 'ic-sm') + 'Open existing file</button></div>' +
+      '<p class="df-note" style="margin-top:8px">First browser: <i>Create</i> (saves ossc-demo-data.json with the current data). Other browsers: <i>Open existing file</i> and pick the same file.</p>';
+    var st = i.status === 'connected'
+      ? '<div class="df-status ok">' + icon('database', 'ic-sm') + '<span><b>' + esc(i.name) + '</b> · shared · revision ' + i.rev + '<br><span>Last saved ' + esc(D.ago(i.lastSync)) + (i.lastBy ? ' by ' + esc(i.lastBy) : '') + '</span></span></div>'
+      : '<div class="df-status warn">' + icon('triangle-alert', 'ic-sm') + '<span><b>' + esc(i.name || 'Shared data file') + '</b><br><span>' + esc(i.message) + '</span></span></div>';
+    var btns = i.status === 'permission' ? '<button class="dd-btn" data-df="reconnect">' + icon('refresh-cw', 'ic-sm') + 'Reconnect</button>'
+      : i.status === 'version' ? '<button class="dd-btn warn" data-df="reseed">' + icon('rotate-ccw', 'ic-sm') + 'Re-seed shared file</button>'
+      : i.status === 'error' ? '<button class="dd-btn" data-df="open">' + icon('folder-open', 'ic-sm') + 'Connect again</button>'
+      : '<button class="dd-btn" data-df="sync">' + icon('refresh-cw', 'ic-sm') + 'Sync now</button>';
+    return head + st + '<div class="row gap-2 row-wrap" style="margin-top:8px">' + btns + '<button class="dd-btn" data-df="disconnect">' + icon('unplug', 'ic-sm') + 'Disconnect</button></div>';
   }
 
   function timePanel() {
     var today = O.store.today();
-    return '<div class="dd-label">Demo date</div>' +
+    var shared = O.datafile && O.datafile.info().status === 'connected';
+    return sharedPanel() + '<div class="dd-label" style="margin-top:18px">Demo date</div>' +
       '<div class="today">' + O.fmt.date(today) + ' <span style="font-weight:400;color:#9aa6bd">(' + esc(O.fmt.bs(today)) + ' BS)</span></div>' +
       '<p style="color:#9aa6bd;margin:6px 0 10px">Move time forward to show clocks turning amber/red, overdue replies and grievance escalation.</p>' +
       '<div class="row gap-2 row-wrap"><button class="dd-btn" data-travel="1">' + icon('fast-forward', 'ic-sm') + '+1 working day</button>' +
@@ -102,7 +124,7 @@
       '<p style="color:#9aa6bd;margin:0 0 10px">Let the participating organisations act on the investor\'s applications (click again for the next step: scrutiny → query/approval → approval after reply).</p>' +
       '<button class="dd-btn" data-process>' + icon('cog', 'ic-sm') + 'Agencies process pending work</button>' +
       '<div class="dd-label" style="margin-top:18px">Demo data</div>' +
-      '<p style="color:#9aa6bd;margin:0 0 10px">All data is stored only in this browser. Reset returns every persona, application and document to the starting point.</p>' +
+      '<p style="color:#9aa6bd;margin:0 0 10px">' + (shared ? 'Reset returns the <b>shared file</b> to the starting point: every connected browser follows.' : 'Data is stored only in this browser. Reset returns every persona, application and document to the starting point.') + '</p>' +
       '<button class="dd-btn warn" data-reset>' + icon('trash-2', 'ic-sm') + 'Reset demo data</button>' +
       '<div class="dd-label" style="margin-top:18px">Open device views</div>' +
       '<div class="row gap-2 row-wrap"><a class="dd-btn" href="index.html#/home">' + icon('monitor', 'ic-sm') + 'Web</a><a class="dd-btn" href="mobile.html">' + icon('smartphone', 'ic-sm') + 'iPhone app</a><a class="dd-btn" href="tablet.html">' + icon('tablet', 'ic-sm') + 'iPad app</a><a class="dd-btn" href="index.html#/gallery">' + icon('component', 'ic-sm') + 'Component sheet</a></div>';
@@ -121,7 +143,11 @@
 
   function drawerHtml() {
     var body = { personas: personaList, journeys: journeyList, time: timePanel, screens: screenPanel }[tab]();
-    return '<header><div><b>Demo controls</b><span>Presenter tools — not part of the product</span></div><button class="dd-btn" data-demo-close>' + icon('x', 'ic-sm') + '</button></header>' +
+    /* Devices (brief §4.2): the same profile and the same data on the web, the iPhone app and the iPad app */
+    var page = /mobile\.html/.test(location.pathname) ? 'mobile' : /tablet\.html/.test(location.pathname) ? 'tablet' : 'web';
+    var devs = '<div class="dd-devices">' + [['web', 'index.html#/home', 'monitor', 'Web'], ['mobile', 'mobile.html#/app', 'smartphone', 'iPhone'], ['tablet', 'tablet.html#/app', 'tablet', 'iPad']].map(function (d) {
+      return '<a class="dd-dev' + (page === d[0] ? ' on' : '') + '" href="' + d[1] + '" data-device="' + d[0] + '">' + icon(d[2], 'ic-sm') + d[3] + '</a>'; }).join('') + '</div>';
+    return '<header><div><b>Demo controls</b><span>Presenter tools — not part of the product</span></div><button class="dd-btn" data-demo-close>' + icon('x', 'ic-sm') + '</button></header>' + devs +
       '<div class="dd-tabs">' + [['personas', 'Personas'], ['journeys', 'Journeys'], ['time', 'Time & data'], ['screens', 'Screens']].map(function (t) {
         return '<button data-demo-tab="' + t[0] + '" class="' + (tab === t[0] ? 'active' : '') + '">' + t[1] + '</button>';
       }).join('') + '</div><div class="dd-body">' + body + '</div>';
@@ -176,7 +202,7 @@
       if (!O.workflow.isOpen(a.status) || !a.clock || !a.clock.start) return;
       var was = O.clock.evaluate(a.clock, before).state, now = O.clock.evaluate(a.clock, after).state;
       if (was !== now && (now === 'amber' || now === 'red')) {
-        O.notify.add(s, { to: 'role:agency', type: now === 'red' ? 'sla_breach' : 'sla_risk', body: a.id + ' — ' + (O.service(a.serviceId) || {}).name, link: '#/M11-03/' + a.id, at: after + 'T09:00' });
+        O.notify.add(s, { to: 'role:agency', org: a.agency, type: now === 'red' ? 'sla_breach' : 'sla_risk', body: a.id + ' — ' + (O.service(a.serviceId) || {}).name, link: '#/M11-03/' + a.id, at: after + 'T09:00' });
       }
     });
   });
@@ -226,7 +252,7 @@
       return;
     }
     if (e.target.closest('[data-reset]')) {
-      if (confirm('Reset all demo data to the starting point?')) { O.store.reset(); O.ui.toast('Demo data reset', 'Everything is back to the starting point.', 'ok'); draw(); }
+      if (confirm(O.datafile && O.datafile.info().status === 'connected' ? 'Reset the SHARED demo data to the starting point? Every browser connected to the file will follow.' : 'Reset all demo data to the starting point?')) { O.store.reset(); O.ui.toast('Demo data reset', 'Everything is back to the starting point.', 'ok'); draw(); }
     }
   });
   document.addEventListener('input', function (e) {
@@ -235,4 +261,14 @@
     O.$$('[data-screen-list] .scr').forEach(function (r) { r.style.display = !q || r.getAttribute('data-text').indexOf(q) > -1 ? '' : 'none'; });
   });
   O.store.subscribe(function () { if (open) draw(); });
+  if (O.datafile) O.datafile.on(function () { if (open) draw(); });
+  document.addEventListener('click', function (e) { var b = e.target.closest('[data-play]'); if (b && O.player) { e.preventDefault(); O.player.play(b.getAttribute('data-play')); } });
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-df]'); if (!el || !O.datafile) return;
+    var a = el.getAttribute('data-df'), D = O.datafile;
+    if (a === 'create') D.create(); else if (a === 'open') D.open(); else if (a === 'reconnect') D.reconnect();
+    else if (a === 'sync') D.syncNow();
+    else if (a === 'reseed') { if (confirm('Replace the shared file with fresh starting data?')) D.reseed(); }
+    else if (a === 'disconnect') { if (confirm('Stop sharing? This browser keeps a copy of the current data.')) D.disconnect(); }
+  });
 })(window.OSSC);

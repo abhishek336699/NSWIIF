@@ -2,6 +2,11 @@
    Demo store: one data object in localStorage, shared by index.html,
    mobile.html and tablet.html (cross-tab sync via the 'storage' event).
    Seed comes from js/data/seed.js (OSSC.seed()).
+   Optional shared JSON data file (js/core/datafile.js): every change is
+   also handed to O.store.onWrite so it can be saved to the file, and
+   changes made in another browser arrive through O.store.adopt().
+   'session' (who is signed in, chosen organisation and business) always
+   stays in this browser only.
    ===================================================================== */
 (function (O) {
   'use strict';
@@ -32,22 +37,49 @@
 
   function emit(source) { subs.slice().forEach(function (fn) { try { fn(state, source); } catch (e) { console.error(e); } }); }
 
+  var LOCAL = ['session']; /* never shared between browsers */
+  /* Apply one change (and its audit entry) to a state object */
+  function apply(s, mutator, audit) {
+    mutator(s);
+    if (audit) {
+      s.audit.unshift(Object.assign({ id: O.uid('au'), at: O.store.now(), by: (O.persona() || {}).id }, audit));
+      if (s.audit.length > 500) s.audit.length = 500;
+    }
+  }
+
   O.store = {
     get: function () { return state || load(); },
+    /* Current data without loading or seeding (safe to call while the seed is being built) */
+    peek: function () { return state; },
 
     /* Change data. mutator(state) edits in place. audit = {action, by?, target?, detail?} */
     update: function (mutator, audit) {
-      var s = O.store.get();
-      mutator(s);
-      if (audit) {
-        s.audit.unshift(Object.assign({ id: O.uid('au'), at: O.store.now(), by: (O.persona() || {}).id }, audit));
-        if (s.audit.length > 500) s.audit.length = 500;
-      }
+      apply(O.store.get(), mutator, audit);
       save();
       emit('local');
+      if (O.store.onWrite) O.store.onWrite(mutator, audit);
     },
 
-    reset: function () { state = freshSeed(); save(); emit('reset'); },
+    reset: function () { state = freshSeed(); save(); emit('reset'); if (O.store.onReset) O.store.onReset(); },
+
+    /* --- used by the shared data file --- */
+    apply: apply,
+    LOCAL: LOCAL,
+    /* Copy of the data without this browser's session */
+    shared: function () {
+      var s = O.store.get(), out = {};
+      Object.keys(s).forEach(function (k) { if (LOCAL.indexOf(k) < 0) out[k] = s[k]; });
+      return JSON.parse(JSON.stringify(out));
+    },
+    /* Take data from elsewhere (the shared file), keeping this browser's session */
+    adopt: function (data, source) {
+      var keep = O.store.get();
+      var next = JSON.parse(JSON.stringify(data));
+      LOCAL.forEach(function (k) { next[k] = keep[k]; });
+      if (!next.session) next.session = freshSeed().session;
+      state = next; save(); emit(source || 'remote');
+    },
+    fresh: freshSeed,
 
     subscribe: function (fn) { subs.push(fn); return function () { subs = subs.filter(function (f) { return f !== fn; }); }; },
 
@@ -62,7 +94,12 @@
 
   /* Another tab (e.g. the iPhone page) changed the data */
   window.addEventListener('storage', function (e) {
-    if (e.key === KEY) { state = null; load(); emit('remote'); }
+    if (e.key !== KEY) return;
+    try {
+      var s = e.newValue && JSON.parse(e.newValue);
+      /* Ignore a cleared or older-version value: this tab keeps its data */
+      if (s && s.meta && s.meta.seedVersion === O.SEED_VERSION) { state = s; emit('remote'); }
+    } catch (err) { console.warn('[OSSC] could not read data from another tab', err); }
   });
 
   /* Current persona helpers */

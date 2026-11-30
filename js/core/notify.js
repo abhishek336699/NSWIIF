@@ -21,12 +21,13 @@
     info:        { icon: 'info',                    title: 'Notice' }
   };
 
-  /* n: { to: userId | role:<role>, type, title?, body, link?, channels? } */
+  /* n: { to: userId | role:<role>, org?, type, title?, body, link?, channels? } */
   function add(s, n) {
     var t = TYPES[n.type] || TYPES.info;
     s.notifications.unshift({
       id: O.uid('nt'),
       to: n.to,
+      org: n.org || null, /* agency notifications: only officers of this organisation see them */
       type: n.type || 'info',
       icon: t.icon,
       title: n.title || t.title,
@@ -40,7 +41,8 @@
 
   function forUser(s, user) {
     if (!user) return [];
-    return s.notifications.filter(function (n) { return n.to === user.id || n.to === 'role:' + user.role; });
+    /* Agency notifications carry the organisation (n.org): an officer sees only those of the organisation selected */
+    return s.notifications.filter(function (n) { return n.to === user.id || (n.to === 'role:' + user.role && (!n.org || !user.agency || user.agency === 'OIBN' || n.org === user.agency)); });
   }
 
   O.notify = {
