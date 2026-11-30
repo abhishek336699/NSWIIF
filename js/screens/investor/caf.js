@@ -24,7 +24,7 @@
     render: function (ctx) {
       var s = ctx.state, u = ctx.persona, qp = ctx.query.plan && E().plan(s, ctx.query.plan);
       var b = qp ? s.businesses.find(function (x) { return x.id === qp.businessId; }) : biz(s);
-      if (!b) return O.shell.wsHead('Apply for services') + ui.empty({ icon: 'building-2', title: 'No project yet', action: '<a class="btn btn-primary" href="#/M2-01?new=1">' + icon('sparkles') + 'Make a plan</a>' });
+      if (!b) return O.casework.banner(s, b && b.id) + O.shell.wsHead('Apply for services') + ui.empty({ icon: 'building-2', title: 'No project yet', action: '<a class="btn btn-primary" href="#/M2-01?new=1">' + icon('sparkles') + 'Make a plan</a>' });
       var plan = ctx.query.plan ? E().plan(s, ctx.query.plan) : E().plansFor(s, u).filter(function (p) { return p.businessId === b.id; }).pop();
       var pre = (ctx.query.services || ctx.query.add || '').split(',').filter(Boolean);
       var row = function (svc, extra) {
@@ -40,7 +40,7 @@
       var inPlan = plan ? plan.items.map(function (i) { return i.svc; }) : [];
       var others = O.data.services.filter(function (x) { return inPlan.indexOf(x.id) === -1; });
       var switcher = (u.businesses || []).length > 1 ? '<label class="row gap-2 text-sm">Project: <select class="select" style="width:auto" data-biz>' + u.businesses.map(function (id) { var bb = s.businesses.find(function (x) { return x.id === id; }) || {}; return '<option value="' + id + '"' + (id === b.id ? ' selected' : '') + '>' + esc(bb.name) + '</option>'; }).join('') + '</select></label>' : '';
-      return O.shell.wsHead('Apply for services', 'Approvals recommended for <b>' + esc(b.name) + '</b> come first. Tick one or several — one Common Application Form collects the shared information once.', switcher, [{ label: 'Dashboard', href: '#/M9-01' }, { label: 'Apply for services' }]) +
+      return O.casework.banner(s, b.id) + O.shell.wsHead('Apply for services', 'Approvals recommended for <b>' + esc(b.name) + '</b> come first. Tick one or several — one Common Application Form collects the shared information once.', switcher, [{ label: 'Dashboard', href: '#/M9-01' }, { label: 'Apply for services' }]) +
         (u.kyc !== 'verified' ? ui.alert('warn', 'Identity verification pending', 'You can prepare the form, but you can submit only after your identity is verified. <a href="#/M4-02">Verify now</a>') : '') +
         '<div class="apply-wrap mt-4"><div class="col gap-4">' +
           '<section class="card card-pad"><div class="row row-between mb-2"><h3 class="mb-0">' + icon('sparkles') + ' Recommended for this project</h3>' + (plan ? '<a class="text-sm" href="#/M9-04?plan=' + plan.id + '">Plan ' + plan.id + '</a>' : '') + '</div>' +
@@ -63,7 +63,7 @@
       var bs = O.$('[data-biz]', root); if (bs) bs.addEventListener('change', function () { O.store.update(function (st) { st.session.businessId = bs.value; }); O.go('/M7-01'); });
       O.on(root, 'click', '[data-start]', function () {
         var d, l = sel();
-        O.store.update(function (st) { st.session.businessId = b.id; d = E().newDraft(st, b.id, l, plan ? 'kya' : 'catalogue'); d.planId = plan ? plan.id : null; }, { action: 'CAF draft created', detail: l.join(', ') });
+        O.store.update(function (st) { st.session.businessId = b.id; d = E().newDraft(st, b.id, l, plan ? 'kya' : 'catalogue'); d.planId = plan ? plan.id : null; var pp = O.persona(); if (pp && pp.role === 'casemanager') { d.assistedBy = pp.id; var ac = E().actingFor(st, b.id); E().logCase(st, ac.caseId, 'Started an application form for ' + l.map(function (x) { return O.service(x).name; }).join(', ') + ' on behalf of ' + ac.onBehalfName); } }, { action: 'CAF draft created', detail: l.join(', ') });
         O.go('/M7-02/' + d.id);
       });
     }
@@ -92,7 +92,7 @@
       var docs = E().docsFor(s, d.businessId);
       body = '<p class="text-2">Each document is asked for once, even if several approvals need it. Pick it from your Entity Locker or upload it now.</p>' + model.docs.map(function (dc) {
         var okTypes = (O.data.CAF_DOC_LOCKER[dc.type] || []).concat([dc.type]), chosen = d.docs['type:' + dc.type], cand = docs.filter(function (x) { return okTypes.indexOf(x.type) > -1; });
-        return '<div class="doc-req' + (chosen ? ' ok' : '') + '"><span class="dr-ic">' + icon(chosen ? 'circle-check' : 'file-up') + '</span><div class="grow"><b>' + esc(dc.label) + '</b><div class="text-xs text-muted">Needed by: ' + dc.usedBy.map(function (x) { return O.agency(O.service(x).agency).short; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(', ') + '</div>' +
+        return '<div class="doc-req' + (chosen ? ' ok' : '') + '"><span class="dr-ic">' + icon(chosen ? 'circle-check' : 'file-up') + '</span><div class="grow"><b>' + esc(dc.label) + '</b> ' + (dc.required === false ? '<span class="tag">Optional</span>' : '<span class="tag">Mandatory</span>') + (dc.notes && dc.notes.length ? '<div class="text-xs">' + icon('info', 'ic-sm') + ' ' + esc(dc.notes.join(' · ')) + '</div>' : '') + (dc.condition ? '<div class="text-xs text-muted">Only if: ' + esc(dc.condition) + '</div>' : '') + '<div class="text-xs text-muted">Needed by: ' + dc.usedBy.map(function (x) { return O.agency(O.service(x).agency).short; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(', ') + '</div>' +
           '<select class="select mt-2" data-docpick="' + dc.type + '"><option value="">' + (cand.length ? 'Choose from locker…' : 'Nothing in the locker yet') + '</option>' + cand.map(function (x) { return '<option value="' + x.id + '"' + (chosen === x.id ? ' selected' : '') + '>' + esc(x.title + ' · ' + x.number) + '</option>'; }).join('') + '</select></div>' +
           '<button class="btn btn-secondary btn-sm" data-upload="' + dc.type + '">' + icon('upload', 'ic-sm') + 'Upload</button></div>';
       }).join('') + '<button class="link-btn text-sm mt-4" data-upload-all>' + icon('wand-sparkles', 'ic-sm') + 'Upload all sample documents (demo)</button>';
@@ -110,7 +110,16 @@
             Object.keys(p.fields).map(function (k) { return '<dt>' + esc(k) + '</dt><dd>' + (esc(p.fields[k]) || '—') + '</dd>'; }).join('') + '</dl></details>';
         }).join('');
     }
-    if (step === 'declaration') {
+    var cmActing = O.persona() && O.persona().role === 'casemanager', kycUser = cmActing ? (E().ownerOf(s, d.businessId) || { kyc: 'verified' }) : O.persona();
+    if (step === 'declaration' && cmActing) {
+      /* Case Manager: the investor authorises the submission; the Case Manager never signs as the investor (brief 2 §10.6) */
+      var f2 = E().fees(d.services);
+      body = '<div class="declaration"><p>Declaration of <b>' + esc(O.caf.value(d, pf, 'investor.name')) + '</b> (applicant): the information in this application and the attached documents is true and complete, and the OSSC may share it with the agencies that process the applications.</p></div>' +
+        O.authz.authHtml(s, d.businessId, d.services, d.authState) +
+        (probs.length ? '<div class="mt-4">' + ui.alert('warn', 'Complete the form first', probs.length + ' item(s) are missing — see Review.') + '</div>' : '') +
+        '<div class="card card-pad mt-4" style="box-shadow:none"><div class="row row-between"><b>Total to pay</b><b class="text-lg">' + (f2.total ? 'NPR ' + O.fmt.num(f2.total) : 'No fee') + '</b></div><p class="text-xs text-muted mb-0">Submitted by you on behalf of the investor; the investor is the applicant.</p></div>';
+    }
+    if (step === 'declaration' && !cmActing) {
       var u = O.persona(), f = E().fees(d.services);
       body = '<div class="declaration"><p>I, <b>' + esc(O.caf.value(d, pf, 'investor.name')) + '</b>, declare that the information in this application and the attached documents is true and complete. I understand that false information may lead to rejection or cancellation under the prevailing law, and I consent to the OSSC sharing this information with the agencies that process my applications.</p></div>' +
         '<label class="check mt-4"><input type="checkbox" data-agree' + (d.signed ? ' checked' : '') + '><span>I agree to the declaration above.</span></label>' +
@@ -122,11 +131,11 @@
     }
     var help = { investor: 'From your verified account (e-KYC). Fields marked "Used by" are shared by several approvals and asked once.', entity: 'Fields from agency systems are locked. Until the company is registered, the number shows "Will be issued".', project: 'Filled in from your Know Your Approvals plan — check and complete.', financial: 'Used by the approvals that need investment information.', service: 'Only questions for the approvals you selected appear here.', documents: 'Each document once; several agencies can use the same file.', review: 'Each agency receives only its own fields and documents.', declaration: 'Sign with an OTP or a digital signature, then pay once for all approvals.' }[step] || '';
     var next = steps[idx + 1];
-    return O.shell.wsHead('Common Application Form', d.services.map(function (x) { return esc(O.service(x).name); }).join(' · '), '<span class="autosave" data-autosave>' + icon('circle-check', 'ic-sm') + ' Saved</span><a class="btn btn-ghost" href="#/M9-01">Save and exit</a>', [{ label: 'Apply for services', href: '#/M7-01' }, { label: 'Application form' }]) +
+    return O.casework.banner(s, d.businessId) + O.shell.wsHead('Common Application Form', d.services.map(function (x) { return esc(O.service(x).name); }).join(' · '), '<span class="autosave" data-autosave>' + icon('circle-check', 'ic-sm') + ' Saved</span><a class="btn btn-ghost" href="#/M9-01">Save and exit</a>', [{ label: 'Apply for services', href: '#/M7-01' }, { label: 'Application form' }]) +
       '<div class="caf"><aside class="card card-pad caf-steps">' + stepper + '</aside>' +
       '<section class="card"><div class="card-head"><h3>' + (idx + 1) + '. ' + esc(steps[idx].label) + '</h3><span class="text-sm text-muted">Step ' + (idx + 1) + ' of ' + steps.length + '</span></div><div class="card-body caf-form" data-form>' + body + '</div>' +
       '<div class="card-foot row row-between"><a class="btn btn-ghost' + (idx === 0 ? ' disabled' : '') + '" href="#/M7-02/' + d.id + '?step=' + (steps[idx - 1] || steps[0]).key + '">' + icon('arrow-left') + 'Back</a>' +
-      (step === 'declaration' ? '<button class="btn btn-primary" data-topay' + (d.signed && !probs.length && O.persona().kyc === 'verified' ? '' : ' disabled') + '>' + icon('credit-card') + (E().fees(d.services).total ? 'Continue to payment' : 'Submit') + '</button>' : '<a class="btn btn-primary" href="#/M7-02/' + d.id + '?step=' + next.key + '">Save and continue' + icon('arrow-right') + '</a>') + '</div></section>' +
+      (step === 'declaration' ? '<button class="btn btn-primary" data-topay' + (d.signed && !probs.length && kycUser.kyc === 'verified' ? '' : ' disabled') + '>' + icon('credit-card') + (E().fees(d.services).total ? 'Continue to payment' : 'Submit') + '</button>' : '<a class="btn btn-primary" href="#/M7-02/' + d.id + '?step=' + next.key + '">Save and continue' + icon('arrow-right') + '</a>') + '</div></section>' +
       '<aside class="col gap-4 caf-help"><div class="help-panel"><h5>' + icon('lightbulb') + ' Guidance</h5><p class="text-sm mb-0">' + esc(help) + '</p></div>' +
       '<div class="card card-pad text-sm"><b>' + icon('scale', 'ic-sm') + ' Legal basis</b><p class="mb-0 mt-2">' + d.services.map(function (x) { return esc(O.service(x).legal || O.agency(O.service(x).agency).name + ' procedures'); }).join('<br>') + '</p></div>' +
       '<div class="card card-pad text-sm"><button class="btn btn-secondary btn-block btn-sm" data-ask>' + icon('sparkles', 'ic-sm') + 'Ask OSSC AI</button><button class="btn btn-ghost btn-block btn-sm mt-2" data-talk>' + icon('headset', 'ic-sm') + 'Talk to an officer</button></div></aside></div>';
@@ -162,6 +171,9 @@
       O.simulate(otp ? { system: 'otp', steps: ['Sending OTP to your mobile…', 'OTP confirmed'], result: 'Signed with OTP' } : { system: 'esign', steps: ['Reading your signing certificate…', 'Applying digital signature…'], result: 'Digitally signed' })
         .then(function () { save(function (x) { x.signed = O.store.now(); x.signMethod = otp ? 'OTP' : 'Digital signature'; }); O.router.refresh(); });
     });
+    if (O.persona() && O.persona().role === 'casemanager') O.authz.mount(root, { biz: function () { return E().draft(O.store.get(), id).businessId; }, set: function (patch) {
+      O.store.update(function (st) { var x = E().draft(st, id); if ('auth' in patch) { x.authState = patch.auth; if (patch.auth && patch.auth.record) { x.authorization = patch.auth.record; x.signed = patch.auth.record.at; x.signMethod = patch.auth.record.label + ' (investor, collected by the Case Manager)'; } else { x.authorization = null; x.signed = null; } } });
+      O.router.refresh(); } });
     O.on(root, 'click', '[data-topay]', function () {
       if (E().fees(d.services).total) { O.go('/M8-01/' + id); return; }
       O.store.update(function (st) { E().submitDraft(st, E().draft(st, id), 'No fee payable'); }, { action: 'CAF submitted (no fee)', target: id }); O.go('/M7-08/' + id);

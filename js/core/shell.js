@@ -8,8 +8,8 @@
   var icon = O.icon, esc = O.esc, t = function (k, e) { return O.t(k, e); };
 
   /* Four demonstration profiles (spec §1) */
-  O.data.ROLE_LABELS = { investor: 'Investor', agency: 'Agency', manager: 'OSSC Manager', admin: 'Administrator' };
-  O.data.AREA_LABELS = { investor: 'Investor workspace', agency: 'Agency workspace', manager: 'Single Window — OSSC Manager', admin: 'Administrator workspace' };
+  O.data.ROLE_LABELS = { investor: 'Investor', agency: 'Agency', manager: 'OSSC Manager', admin: 'Administrator', casemanager: 'Case Manager' };
+  O.data.AREA_LABELS = { investor: 'Investor workspace', agency: 'Agency workspace', manager: 'Single Window — OSSC Manager', admin: 'Administrator workspace', casemanager: 'Case Manager workspace' };
 
   /* ---------- Navigation definitions ---------- */
   var PUBLIC_NAV = [
@@ -39,8 +39,8 @@
   var APP_NAV = {
     investor: [
       { label: 'Overview', items: [
-        { icon: 'layout-dashboard', label: 'Dashboard', href: '#/M9-01' },
-        { icon: 'files', label: 'My applications', href: '#/M9-02', count: 'apps' },
+        { icon: 'layout-dashboard', label: 'Dashboard', href: '#/M9-01', task: '*' },
+        { icon: 'files', label: 'My applications', href: '#/M9-02', count: 'apps', task: 'apps' },
         { icon: 'route', label: 'My plans (KYA)', href: '#/M9-04' } ] },
       { label: 'Apply', items: [
         { icon: 'square-pen', label: 'Apply (CAF)', href: '#/M7-01' },
@@ -51,27 +51,29 @@
         { icon: 'bell', label: 'Messages and alerts', href: '#/M10-01', count: 'unread' },
         { icon: 'calendar-days', label: 'Compliance calendar', href: '#/M14-01' },
         { icon: 'hard-hat', label: 'Project progress', href: '#/M15-03' },
-        { icon: 'megaphone', label: 'Grievances', href: '#/M13-02' },
-        { icon: 'handshake', label: 'Aftercare', href: '#/M14-07' },
+        { icon: 'megaphone', label: 'Grievances', href: '#/M13-02', task: 'grievances' },
+        { icon: 'handshake', label: 'Aftercare', href: '#/M14-07', task: 'aftercare' },
         { icon: 'shield-check', label: 'Account and security', href: '#/M4-06' } ] }
     ],
     agency: [
       { label: 'My work', items: [
-        { icon: 'layout-dashboard', label: 'Agency dashboard', href: '#/M11-01' },
-        { icon: 'list-checks', label: 'Application work queue', href: '#/M11-02', count: 'queue' },
+        { icon: 'layout-dashboard', label: 'Agency dashboard', href: '#/M11-01', task: '*' },
+        { icon: 'list-checks', label: 'Application work queue', href: '#/M11-02', count: 'queue', task: 'queue' },
         { icon: 'file-check-2', label: 'Process application', href: '#/M11-04' },
         { icon: 'bell', label: 'Queries and notifications', href: '#/M10-01', count: 'unread' } ] },
       { label: 'Coordination', items: [
-        { icon: 'messages-square', label: 'Inter-agency consultation', href: '#/M11-07' },
-        { icon: 'calendar-clock', label: 'Inspections', href: '#/M12-01' },
+        { icon: 'messages-square', label: 'Inter-agency consultation', href: '#/M11-07', task: 'consult' },
+        { icon: 'calendar-clock', label: 'Inspections', href: '#/M12-01', task: 'inspections' },
         { icon: 'user-round-plus', label: 'Assisted mode', href: '#/M11-08' } ] }
     ],
     manager: [
       { label: 'Single window', items: [
-        { icon: 'layout-dashboard', label: 'Single window overview', href: '#/manager' },
+        { icon: 'layout-dashboard', label: 'Single window overview', href: '#/manager', task: '*' },
+        { icon: 'file-search', label: 'Case search', href: '#/case' },
         { icon: 'files', label: 'All applications', href: '#/M11-02', count: 'queue' },
-        { icon: 'headset', label: 'Helpdesk and grievances', href: '#/M13-04' },
-        { icon: 'calendar-clock', label: 'Joint inspections', href: '#/M12-01' },
+        { icon: 'headset', label: 'Helpdesk and grievances', href: '#/M13-04', task: 'grievances' },
+        { icon: 'handshake', label: 'Aftercare requests', href: '#/manager?tab=aftercare', task: 'aftercare' },
+        { icon: 'calendar-clock', label: 'Inspection register', href: '#/M12-01', task: 'inspections' },
         { icon: 'scale', label: 'Payment reconciliation', href: '#/M8-06' } ] },
       { label: 'Oversight and monitoring', items: [
         { icon: 'chart-column', label: 'MIS dashboard', href: '#/M17-01' },
@@ -79,8 +81,26 @@
         { icon: 'users', label: 'Workload', href: '#/M17-03' },
         { icon: 'gauge', label: 'Quality', href: '#/M17-04' },
         { icon: 'briefcase-business', label: 'Project portfolio', href: '#/M15-01' },
-        { icon: 'siren', label: 'Issue escalation', href: '#/M15-04' },
+        { icon: 'siren', label: 'Issue escalation', href: '#/M15-04', task: 'escalation' },
         { icon: 'file-chart-column', label: 'Report builder', href: '#/M17-06' } ] }
+    ],
+    /* Brief 2 §10: Case Manager — assisted investor services for the assigned cases */
+    casemanager: [
+      { label: 'My work', items: [
+        { icon: 'layout-dashboard', label: 'Dashboard', href: '#/cm', task: '*' },
+        { icon: 'briefcase-business', label: 'My cases', href: '#/cm/cases', task: '*' },
+        { icon: 'handshake', label: 'Aftercare requests', href: '#/cm/aftercare', task: 'aftercare' },
+        { icon: 'siren', label: 'Issue escalation (L1)', href: '#/M15-04?lvl=1', task: 'escalation' } ] },
+      { label: 'Active case', items: [
+        { icon: 'panel-top-open', label: 'Case overview', href: '#/cm/case' },
+        { icon: 'files', label: 'Applications', href: '#/M9-02', task: 'apps' },
+        { icon: 'square-pen', label: 'Apply for a service', href: '#/M7-01' },
+        { icon: 'folder-lock', label: 'Documents', href: '#/M6-01' },
+        { icon: 'calendar-days', label: 'Compliance', href: '#/M14-01' },
+        { icon: 'wallet', label: 'Payments', href: '#/M8-05' },
+        { icon: 'megaphone', label: 'Grievances', href: '#/M13-02' },
+        { icon: 'calendar-check', label: 'Inspections', href: '#/cm/case?sec=inspections' },
+        { icon: 'history', label: 'Activity history', href: '#/cm/history' } ] }
     ],
     admin: [
       { label: 'People and structure', items: [
@@ -95,12 +115,12 @@
       { label: 'Platform', items: [
         { icon: 'newspaper', label: 'Content management', href: '#/M18-08' },
         { icon: 'database', label: 'Master data', href: '#/M18-09' },
-        { icon: 'plug-zap', label: 'Integration monitor', href: '#/M18-10' },
-        { icon: 'scroll-text', label: 'Audit logs', href: '#/M18-11' } ] }
+        { icon: 'plug-zap', label: 'Integration monitor', href: '#/M18-10' } ] }
+        /* Audit logs (M18-11) hidden for this demonstration (brief 2 §26); audit recording continues */
     ]
   };
   /* Roles that share a workspace layout */
-  var AREA_FOR_ROLE = { investor: 'investor', agency: 'agency', manager: 'manager', admin: 'admin' };
+  var AREA_FOR_ROLE = { investor: 'investor', agency: 'agency', manager: 'manager', admin: 'admin', casemanager: 'casemanager' };
   O.shell = { PUBLIC_NAV: PUBLIC_NAV, APP_NAV: APP_NAV, AREA_FOR_ROLE: AREA_FOR_ROLE };
 
   /* ---------- Public header ---------- */
@@ -179,7 +199,7 @@
 
   /* ---------- App (workspace) shell ---------- */
   function homeFor(p) {
-    return { investor: '#/M9-01', agency: '#/M11-01', manager: '#/manager', admin: '#/M18-01' }[p.role] || '#/home';
+    return { investor: '#/M9-01', agency: '#/M11-01', manager: '#/manager', admin: '#/M18-01', casemanager: '#/cm' }[p.role] || '#/home';
   }
   O.shell.homeFor = homeFor;
 
@@ -208,7 +228,9 @@
       return '<div class="sn-group"><div class="sn-label">' + esc(g.label) + '</div>' + g.items.map(function (it) {
         var active = path === it.href || ('#/' + def.id) === it.href;
         var c = it.count ? counts(it.count) : '';
-        return '<a href="' + it.href + '" class="' + (active ? 'active' : '') + '">' + icon(it.icon) + '<span>' + esc(it.label) + '</span>' + (c ? '<span class="sn-count">' + c + '</span>' : '') + '</a>';
+        /* green ripple: this module holds work the signed-in stakeholder must do (brief 2 §3) */
+        var tk = it.task && p && O.tasks ? O.tasks.count(ctx.state, p, it.task) : 0;
+        return '<a href="' + it.href + '" class="' + (active ? 'active' : '') + '">' + icon(it.icon) + '<span>' + esc(it.label) + '</span>' + (tk ? O.ui.ripple(tk + ' action' + (tk > 1 ? 's' : '') + ' required') : '') + (c ? '<span class="sn-count">' + c + '</span>' : '') + '</a>';
       }).join('') + '</div>';
     }).join('');
     var unread = p ? O.notify.unreadCount(ctx.state, p) : 0;
@@ -229,8 +251,16 @@
         '</div>' +
       '</header>' +
       '<aside class="sidenav">' + navHtml + '</aside>' +
-      '<main class="app-main" id="main">' + body + '</main>' +
+      '<main class="app-main" id="main">' + (area === 'casemanager' ? caseBar(ctx) : '') + body + '</main>' +
       '</div>';
+  }
+
+  /* Case Manager: the active case stays visible across every module until deliberately changed (brief 2 §10.4) */
+  function caseBar(ctx) {
+    var s = ctx.state, p = ctx.persona, c = p && p.activeCase && (s.cases || []).find(function (x) { return x.id === p.activeCase; });
+    if (!c) return '<div class="case-bar none">' + icon('briefcase-business', 'ic-sm') + '<span class="grow">No case selected — choose the case you are working on.</span><a class="btn btn-primary btn-sm" href="#/cm/cases">Select a case</a></div>';
+    var b = O.engine.caseBusiness(s, c), inv = O.engine.caseInvestor(s, c);
+    return '<div class="case-bar">' + icon('briefcase-business', 'ic-sm') + '<span class="cb-label">Currently working on</span><b>' + esc(c.id) + '</b><span class="grow">' + esc(b.name) + ' · ' + esc(O.sector(b.sector).label) + ' · acting on behalf of investor ' + esc(inv.name) + '</span>' + (O.tasks.has(s, p, c.id) ? O.ui.ripple('Actions required on this case') : '') + '<a class="btn btn-secondary btn-sm" href="#/cm/cases" data-change-case>' + icon('repeat', 'ic-sm') + 'Change case</a></div>';
   }
 
   /* ---------- Public shell ---------- */

@@ -14,9 +14,8 @@
       ['guest', 'M1-01', 'Search "hotel", open the tourism sector page, click Know Your Approvals'],
       ['guest', 'M2-02', 'Answer: foreign joint venture, 60-room hotel, Pokhara, leased land'],
       ['guest', 'M2-04', 'See ~12 approvals in 4 stages with time and fees; save the plan'],
-      ['guest', 'M4-01', 'Sign up as a foreign national; upload passport (e-KYC)'],
-      ['u-cons', 'M4-03', 'Choose "I am setting up a new business"; profile created'],
-      ['u-cons', 'M7-01', 'Start applying: company registration, FDI approval and PAN bundled'],
+      ['guest', 'M2-04', 'Apply: investor name and unit name first, then the +977 mobile and the OTP'],
+      ['u-cons', 'M7-02', 'Choose Manual mode; one Common Application Form for all the selected approvals'],
       ['u-cons', 'M7-05', 'Upload documents once (Entity Locker); pay all fees in one payment'],
       ['u-cons', 'M9-01', 'Track each application; answer one query; certificates arrive in the locker'] ] },
     { id: 'B', title: 'Agency officer processes an application', steps: [
@@ -26,11 +25,12 @@
       ['u-cons', 'M10-02', 'Investor replies with a new lease deed from the Entity Locker; clock restarts'],
       ['u-desk', 'M11-03', 'Run OSSC AI again on the reply (no findings); approve with e-signature'] ] },
     { id: 'C', title: 'A joint inspection', steps: [
-      ['u-case', 'M12-01', 'OSSC case manager combines the DoLOS, DoED and MoFE requests for Trishuli Hydro into one slot'],
-      ['u-cons', 'INSP', 'Investor (consultant) confirms the slot from the notification'],
+      ['u-case', 'M12-01', 'OSSC Manager approves the DoED joint request INSP-101 (with DoLOS and MoFE) in the inspection register'],
+      ['u-desk', 'M12-01', 'DoLOS and MoFE confirm participation; DoED proposes one slot'],
+      ['u-cons', 'INSP', 'Investor confirms the slot from the notification'],
       ['u-desk', 'M12-02', 'iPhone: go offline, open the inspection, fill checklists, take geo-tagged photos'],
       ['u-desk', 'M12-05', 'Both sign on the phone; sign-off is saved offline, then synced'],
-      ['u-cons', 'M12-06', 'Report with corrective actions is shown to the investor within 48 hours'] ] },
+      ['u-cons', 'M12-06', 'Report with corrective actions is shown to the investor'] ] },
     { id: 'D', title: 'A grievance goes up the line', steps: [
       ['u-cons', 'M9-01', 'Ask OSSC AI: "My application has been pending for weeks" → Register grievance → check the prefilled form → Submit'],
       ['u-case', 'M13-04', 'L1 Grievance Redressal Cell acknowledges but does not resolve in time'],
@@ -48,14 +48,54 @@
       ['u-cons', 'M9-01', 'Ask "मान्छेसँग कुरा गर्न चाहन्छु" — the chat goes to a helpdesk agent with its history'],
       ['u-case', 'M13-04', 'Agent replies from the helpdesk console; the reply appears in the investor\'s chat'] ] },
     { id: 'G', title: 'Aftercare for an established project', steps: [
-      ['u-cons', 'M14-07', 'Annapurna is not yet established: Aftercare explains why → Open Aftercare for Himal Agro Foods'],
-      ['u-cons', 'M14-07', 'New request → Start "Tax or VAT issue" → send to the case manager'],
-      ['u-cons', 'M14-07', 'My aftercare requests: progress and the case manager\'s notes; rate a resolved request'] ] }
+      ['u-cons', 'M14-07', 'Annapurna is not yet established → Open Aftercare for Himal Agro Foods → "Tax or VAT issue"'],
+      ['u-case', 'MGR-01', 'OSSC Manager → Aftercare requests: assign it to Case Manager Sushila Rana'],
+      ['u-cm', 'CM-04', 'Case Manager starts work and resolves it with a note'],
+      ['u-cons', 'M14-07', 'My aftercare requests: progress, history and rating'] ] },
+    { id: 'H', title: 'Case Manager-assisted aftercare', steps: [
+      ['u-cons', 'M14-07', 'Himal Agro Foods asks for help with a customs duty exemption'],
+      ['u-case', 'MGR-01', 'OSSC Manager assigns the request to Case Manager Sushila Rana'],
+      ['u-cm', 'CM-02', 'Case Manager selects case CASE-2026-004 and opens the request'],
+      ['u-cm', 'M7-01', 'Applies for the customs duty exemption on the investor\'s behalf; the investor authorises with an OTP'],
+      ['u-desk', 'M11-03', 'Department of Customs approves'],
+      ['u-cm', 'CM-04', 'Case Manager resolves the request; the investor rates it; the manager sees the case overview'] ] },
+    { id: 'I', title: 'AI-assisted application', steps: [
+      ['u-cons', 'M7-01', 'Select approvals → AI-assisted mode'],
+      ['u-cons', 'M7-AI', 'Upload documents or use sample documents → Process documents'],
+      ['u-cons', 'M7-AI', 'OSSC AI reads them and fills one continuous form field by field; missing fields marked'],
+      ['u-cons', 'M7-02', 'Review, validate, sign and pay'] ] },
+    { id: 'J', title: 'Inter-agency consultation', steps: [
+      ['u-desk', 'M11-03', 'DoI raises a consultation to MoFE from the Nilgiri Cement application'],
+      ['u-desk', 'M11-07', 'MoFE asks for a clarification; DoI answers'],
+      ['u-desk', 'M11-07', 'MoFE replies with a supporting note; DoI reviews and closes'],
+      ['u-case', 'MGR-CASE', 'OSSC Manager monitors the consultation on the case overview'] ] },
+    { id: 'K', title: 'Single and joint inspections', steps: [
+      ['u-desk', 'M11-03', 'DoI raises a single-agency and a joint (with DoLOS) inspection request, internally authorised'],
+      ['u-case', 'M12-01', 'OSSC Manager approves both in the inspection register'],
+      ['u-desk', 'M12-01', 'Single: DoI schedules and records the findings. Joint: DoLOS confirms, DoI proposes the slot'],
+      ['u-cons', 'INSP', 'Investor confirms the joint slot and reads the single inspection report'] ] },
+    { id: 'L', title: 'OSSC Manager: consolidated monitoring', steps: [
+      ['u-case', 'MGR-CASE', 'Universal case search and the consolidated case overview'],
+      ['u-case', 'M11-02', 'Search applications; the agency processing panel; a non-binding recommendation'],
+      ['u-case', 'M12-01', 'Inspection register and the portfolio map'],
+      ['u-case', 'M15-04', 'Escalation L2 → L3 and the ICC agenda, with history; aftercare; reconciliation'] ] },
+    { id: 'M', title: 'Administrator: documents and form configuration', steps: [
+      ['u-admin', 'M18-09', 'Master data → Required documents → Add document'],
+      ['u-admin', 'M18-06', 'Form builder: add it to a service form as optional, with instructions and authorisation methods'],
+      ['u-admin', 'M18-10', 'Integration Monitor table'] ] },
+    { id: 'N', title: 'iPad: approving authority and senior official', steps: [
+      ['u-case', 'M11-03', 'OSSC Manager recommends the application (non-binding)'],
+      ['u-desk', 'TAB-DECIDE', 'iPad: the DoI approving authority approves and e-signs'],
+      ['u-case', 'TAB-ISSUES', 'iPad: the senior official escalates an issue and opens a case'],
+      ['u-case', 'M15-04', 'Back on the web: the escalation with its history'] ] }
   ];
   O.data.JOURNEYS = JOURNEYS;
 
   /* Where a screen opens: web page, iPhone page or iPad page */
+  /* screens of brief 2 whose address is not their ID */
+  var JUMP = { 'MGR-01': 'index.html#/manager', 'MGR-CASE': 'index.html#/case', 'CM-02': 'index.html#/cm/cases', 'CM-04': 'index.html#/cm/aftercare', 'M7-AI': 'index.html#/M7-01', 'TAB-DECIDE': 'tablet.html#/app', 'TAB-ISSUES': 'tablet.html#/issues' };
   function hrefFor(id) {
+    if (JUMP[id]) return JUMP[id];
     if (id === 'INSP') { var j = (O.store.get().inspections || []).find(function (x) { return x.kind === 'joint'; }); return 'index.html#/' + (j ? 'inspection/' + j.id : 'M9-01'); }
     var s = (O.data.screens || []).find(function (x) { return x.id === id; });
     var dev = s ? s.device : 'web';
@@ -72,7 +112,7 @@
       '<button class="persona ' + (!s.session.loggedIn ? 'active' : '') + '" data-persona="guest"><span class="avatar" style="background:#3a4560;color:#fff">' + icon('globe', 'ic-sm') + '</span><span><b>Public visitor</b><span>Not logged in — public portal</span></span><span class="dev">Web</span></button>' +
       /* Spec §1: only the four demonstration profiles */
       s.users.filter(function (u) { return u.demo; }).map(function (u) {
-        var what = { investor: 'Investor workspace · 4 companies', agency: 'Agency workspace · switch among 14 organisations', manager: 'Single window, oversight and monitoring', admin: 'Administrator workspace' }[u.role];
+        var what = { investor: 'Investor workspace · 4 companies', agency: 'Agency workspace · switch among 14 organisations', manager: 'Single window, oversight and monitoring', admin: 'Administrator workspace', casemanager: 'Assisted services for 4 assigned investor cases' }[u.role];
         return '<button class="persona ' + (s.session.loggedIn && cur === u.id ? 'active' : '') + '" data-persona="' + u.id + '">' + O.ui.avatar(u.name, u.color) +
           '<span><b>' + esc(O.data.ROLE_LABELS[u.role]) + ' — ' + esc(u.name) + '</b><span>' + esc(what) + '</span></span><span class="dev">' + devLabel[u.device] + '</span></button>';
       }).join('') +
@@ -85,7 +125,7 @@
       return '<div class="dd-jrow">' + (playable ? '<button class="dd-btn dd-play" data-play="' + j.id + '" title="Play journey ' + j.id + '">' + icon('play', 'ic-sm') + 'Play</button>' : '') + '<details class="journey"' + (j.id === 'A' ? ' open' : '') + '><summary>' + icon('route', 'ic-sm') + 'Journey ' + j.id + ': ' + esc(j.title) + '</summary><ol>' +
         j.steps.map(function (st) {
           var who = st[0] === 'guest' ? 'Public visitor' : st[0] === 'time' ? 'Time travel' : (O.store.get().users.find(function (u) { return u.id === st[0]; }) || {}).name;
-          var built = O.isBuilt(st[1]);
+          var built = O.isBuilt(st[1]) || !!JUMP[st[1]];
           return '<li><a href="#" data-jump="' + st[1] + '" data-as="' + st[0] + '">' + st[1] + '</a> · <i>' + esc(who) + '</i><br>' + esc(st[2]) + (built ? '' : ' <span class="st" style="font-size:10px;opacity:.7">(planned)</span>') + '</li>';
         }).join('') + '</ol></details></div>';
     }).join('');
@@ -131,7 +171,7 @@
   }
 
   function screenPanel() {
-    var list = O.data.screens || [];
+    var list = (O.data.screens || []).filter(function (x) { return (O.data.HIDDEN_SCREENS || []).indexOf(x.id) === -1; });
     var built = list.filter(function (s) { return O.isBuilt(s.id); }).length;
     return '<input class="dd-search" placeholder="Filter screens (e.g. M7, locker)…" data-screen-filter>' +
       '<div class="dd-label">' + built + ' of ' + list.length + ' screens built</div><div data-screen-list>' +
@@ -163,6 +203,9 @@
   /* Persona → where to land (respecting device) */
   function landFor(u) {
     if (!u) return 'index.html#/home';
+    /* switching profile on the iPad or iPhone keeps the device when that profile has a view there (brief 2 §28) */
+    if (/tablet\.html/.test(location.pathname) && (u.role === 'agency' || u.role === 'manager')) return 'tablet.html#/app';
+    if (/mobile\.html/.test(location.pathname) && (u.role === 'agency' || u.role === 'investor')) return 'mobile.html#/app';
     if (u.device === 'mobile') return 'mobile.html';
     if (u.device === 'tablet') return 'tablet.html';
     return 'index.html' + O.shell.homeFor(u);

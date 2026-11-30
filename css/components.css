@@ -291,3 +291,18 @@ form .row:has(> .field) { flex-direction: column; align-items: stretch; }
 .field .input, .field .select, .field .textarea { max-width: 640px; }
 
 .ms-group { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: var(--r-md); }
+
+/* ---------- Action-required indicator (brief 2 §3): green blinking dot with a ripple ---------- */
+.act-ripple { position: relative; display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; background: #1baf7a; margin: 0 6px; vertical-align: middle; animation: actBlink 1.6s ease-in-out infinite; }
+.act-ripple::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid #1baf7a; opacity: 0; animation: actRipple 1.6s ease-out infinite; }
+@keyframes actBlink { 50% { opacity: .55; } }
+@keyframes actRipple { 0% { transform: scale(.4); opacity: .9; } 100% { transform: scale(1.6); opacity: 0; } }
+.sidenav a .act-ripple { margin-left: auto; margin-right: 4px; }
+.sidenav a .act-ripple + .sn-count { margin-left: 0; }
+td .act-ripple:first-child { margin-left: 0; }
+
+/* Nepal mobile number: fixed +977 (brief 2 §6) */
+.np-mob { display: flex; align-items: stretch; flex: 1; min-width: 0; }
+.np-mob .np-cc { display: inline-flex; align-items: center; padding: 0 12px; border: 1px solid var(--border-strong); border-right: 0; border-radius: var(--r-md) 0 0 var(--r-md); background: var(--surface-2); color: var(--text-2, #4a5568); font-weight: 600; user-select: none; }
+.np-mob .input { border-top-left-radius: 0; border-bottom-left-radius: 0; flex: 1; min-width: 0; }
+.input-group .np-mob .input { border-radius: 0; }

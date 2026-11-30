@@ -7,7 +7,7 @@
 (function (O) {
   'use strict';
   var icon = O.icon, esc = O.esc, ui = O.ui, C = function () { return O.charts; }, PM = function () { return O.pm; };
-  var TABS = [{ key: 'home', href: '#/app', icon: 'house', label: 'Home' }, { key: 'port', href: '#/M15-01', icon: 'briefcase-business', label: 'Portfolio' }, { key: 'iss', href: '#/issues', icon: 'siren', label: 'Issues' }];
+  var TABS = [{ key: 'home', href: '#/app', icon: 'house', label: 'Home' }, { key: 'port', href: '#/M15-01', icon: 'briefcase-business', label: 'Portfolio' }, { key: 'iss', href: '#/issues', icon: 'siren', label: 'Issues' }, { key: 'case', href: '#/cases', icon: 'folder-search', label: 'Cases' }];
   function tabs(k) { var n = PM().list(O.store.get()).reduce(function (m, p) { return m + p.openIssues.filter(function (i) { return i.level >= 2; }).length; }, 0); return O.m.tabbar(TABS.map(function (t) { return t.key === 'iss' ? Object.assign({ badge: n }, t) : t; }), k); }
   function isOv(ctx) { return ctx.state.session.loggedIn && ctx.persona && ctx.persona.role === 'manager'; }
   function guard(ctx, title) { return isOv(ctx) ? null : O.m.nav(title, '#/app') + O.m.body('<div class="m-card">' + ui.empty({ icon: 'log-in', title: 'For OIBN senior officials', text: 'Choose the OIBN senior official persona.', action: '<button class="btn btn-primary" data-open-demobar>Choose persona</button>' }) + '</div>'); }
@@ -97,10 +97,25 @@
     mount: function (ctx, root) { wireIssues(root); }
   });
 
+  /* ---------- Cases: universal search and the consolidated case view (brief 2 §16, reused on the iPad) ---------- */
+  O.screen({
+    id: 'TAB-CASES', route: '/cases', aliases: ['/cases/:id'], area: 'tablet', title: 'Cases', lightStatus: false,
+    render: function (ctx) {
+      var g = guard(ctx, 'Cases'); if (g) return g;
+      var s = ctx.state, id = ctx.params.id, q = (ctx.query.q || '').toLowerCase();
+      if (id) return O.m.nav('Case ' + id, '#/cases') + O.m.body('<div class="m-card tab-case">' + O.caseView.html(s, id, { viewer: 'tablet' }) + '</div>') + tabs('case');
+      var rows = (s.cases || []).map(function (c) { var b = s.businesses.find(function (x) { return x.id === c.businessId; }) || {}; return { c: c, b: b, pend: O.caseView.pending(s, c).length }; })
+        .filter(function (r) { return !q || (r.c.id + ' ' + r.b.name + ' ' + s.applications.filter(function (a) { return a.businessId === r.b.id; }).map(function (a) { return a.id; }).join(' ')).toLowerCase().indexOf(q) > -1; });
+      return O.m.nav('Investor cases', '#/app') + O.m.body('<div class="m-card"><input class="input" data-tq placeholder="Search case ID, application ID or business name" value="' + esc(ctx.query.q || '') + '"></div>' +
+        '<div class="m-list mt-2">' + (rows.length ? rows.map(function (r) { return '<a href="#/cases/' + r.c.id + '">' + icon('folder-open', 'ic-lg') + '<span class="grow"><b>' + esc(r.c.id) + '</b> · ' + esc(r.b.name || '') + '<br><span class="text-xs text-muted">' + esc(O.sector(r.b.sector).label) + ' · ' + r.pend + ' pending action' + (r.pend === 1 ? '' : 's') + '</span></span>' + icon('chevron-right') + '</a>'; }).join('') : '<div class="m-item text-muted">No case matches.</div>') + '</div>') + tabs('case');
+    },
+    mount: function (ctx, root) { var i = O.$('[data-tq]', root); if (i) i.addEventListener('change', function () { O.go('/cases' + (i.value.trim() ? '?q=' + encodeURIComponent(i.value.trim()) : '')); }); }
+  });
+
   function wireIssues(root) {
     O.on(root, 'click', '[data-esc]', function (e, el) {
       var id = el.getAttribute('data-esc');
-      O.store.update(function (s) { var st = PM().state(s), cur; PM().list(s).forEach(function (p) { p.issues.forEach(function (i) { if (i.id === id) cur = i; }); }); st.esc[id] = Object.assign({}, st.esc[id], { level: cur.level + 1 }); }, { action: 'Issue escalated (iPad)', target: id });
+      O.store.update(function (s) { PM().moveIssue(s, id, 'esc', 'Escalated from the iPad'); }, { action: 'Issue escalated (iPad)', target: id });
       ui.toast('Escalated', id + ' moved up one level; the agency head is notified.', 'ok');
     });
     O.on(root, 'click', '[data-agenda]', function (e, el) { var id = el.getAttribute('data-agenda'); O.store.update(function (s) { var a = PM().state(s).agenda; if (a.indexOf(id) === -1) a.push(id); }, { action: 'Added to ICC agenda (iPad)', target: id }); ui.toast('Added to the ICC agenda', '', 'ok'); });

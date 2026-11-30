@@ -214,10 +214,11 @@
     }
     function registerStep(t) {
       var d = draft(), r = d.reg || {};
-      if (d.step === 'name') { if (t.trim().length < 3) return bot('Please type your full name.'); r.name = t.trim(); saveDraft(function (x) { x.reg = r; x.step = 'mobile'; }); return bot('Thanks, ' + r.name.split(' ')[0] + '. Your **mobile number**? I will send a one-time password to it.'); }
+      if (d.step === 'name') { if (t.trim().length < 3) return bot('Please type your full name.'); r.name = t.trim(); saveDraft(function (x) { x.reg = r; x.step = 'unit'; }); return bot('Thanks, ' + r.name.split(' ')[0] + '. What is the **business or unit name**? (The proposed company name is fine.)'); }
+      if (d.step === 'unit') { if (t.trim().length < 3) return bot('Please type the business or unit name.'); r.unit = t.trim(); saveDraft(function (x) { x.reg = r; x.step = 'mobile'; }); return bot('Your **Nepal mobile number** (10 digits — the +977 country code is added for you)? I will send a one-time password to it.'); }
       if (d.step === 'mobile') {
-        if (E().normMobile(t).length < 7) return bot('That does not look like a mobile number — please type it with digits, for example +977 98XXXXXXXX.');
-        r.mobile = t.trim(); var ex = E().findInvestorByMobile(O.store.get(), r.mobile);
+        if (!O.npMobile.valid(t)) return bot(O.npMobile.error + ' The +977 country code is fixed.');
+        r.mobile = O.npMobile.format(t); var ex = E().findInvestorByMobile(O.store.get(), r.mobile);
         if (ex) { r.existing = ex.id; saveDraft(function (x) { x.reg = r; x.step = 'otp'; }); return bot('This number is already registered to **' + ex.name + '**. I have sent a 6-digit OTP to ' + r.mobile + ' to sign you in (demo code: **482913**). Please type it.'); }
         saveDraft(function (x) { x.reg = r; x.step = 'email'; }); return bot('And your **email address**?');
       }
@@ -226,7 +227,7 @@
         if (!/^\d{6}$/.test(t.trim())) return bot('Please type the 6-digit code.');
         return O.simulate({ system: 'otp', title: 'Verifying OTP', steps: ['Checking the one-time password…', 'Verified'], result: 'Verified' }).then(function () {
           var user, isNew = false;
-          O.store.update(function (s) { var res = r.existing ? { user: s.users.find(function (u) { return u.id === r.existing; }) } : E().registerInvestor(s, { name: r.name, mobile: r.mobile, email: r.email }); user = res.user; isNew = !r.existing; E().login(s, user); }, { action: isNew ? 'Investor profile created (KYA save)' : 'Investor signed in (KYA save)' });
+          O.store.update(function (s) { var res = r.existing ? { user: s.users.find(function (u) { return u.id === r.existing; }) } : E().registerInvestor(s, { name: r.name, mobile: r.mobile, email: r.email }); user = res.user; isNew = !r.existing; if (r.unit) s.session.pendingUnit = r.unit; E().login(s, user); }, { action: isNew ? 'Investor profile created (KYA save)' : 'Investor signed in (KYA save)' });
           saveDraft(function (x) { x.reg = null; });
           return doSave(user, isNew);
         });
@@ -352,28 +353,36 @@
   /* ---------------- Auth check for Apply (spec §4.4): OTP login or quick profile ---------------- */
   function authThen(cb) {
     var p = investor(); if (p) return cb(p);
-    var m = ui.modal({ title: 'Log in or create your investor profile', body:
-      '<p class="text-sm text-2">Your approval plan and selection are kept — you continue right after verification.</p>' +
-      '<div class="field"><label>Mobile number</label><input class="input" data-am value="+977 98410 77881"></div>' +
-      '<div class="field hidden" data-anew><label>Full name</label><input class="input" data-an placeholder="Your full name"></div>' +
-      '<div class="field hidden" data-anew2><label>Email</label><input class="input" data-ae placeholder="you@example.com"></div>' +
-      '<div class="field hidden" data-aotp><label>One-time password <span class="text-xs text-muted">(demo code 482913)</span></label><input class="input" data-ao inputmode="numeric" maxlength="6"></div>',
+    /* Brief 2 §5: investor name and business/unit name are captured BEFORE the OTP, so every later screen shows them */
+    var m = ui.modal({ title: 'Your details, then a one-time password', body:
+      '<p class="text-sm text-2">Your approval plan and selection are kept — you continue to the application right after verification. Project details come from Know Your Approvals; they are not asked again.</p>' +
+      '<div class="field"><label>Investor name <span class="req">*</span></label><input class="input" data-an placeholder="Full name of the investor or authorised representative"></div>' +
+      '<div class="field"><label>Business / unit name <span class="req">*</span></label><input class="input" data-au placeholder="e.g. Fewa Lakeside Resorts Pvt. Ltd. (proposed)"></div>' +
+      '<div class="field"><label>Mobile number <span class="req">*</span></label>' + O.ui.mobileField('data-am', '') + '</div>' +
+      '<div class="field hidden" data-aotp><label>One-time password <span class="text-xs text-muted">(demo code 482913)</span></label><input class="input" data-ao inputmode="numeric" maxlength="6"></div><div data-aerr></div>',
       foot: '<button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" data-anext>Send OTP</button>' });
-    var stage = 'mobile', existing = null;
+    var stage = 'details', existing = null;
+    var err = function (t) { O.$('[data-aerr]', m.el).innerHTML = t ? ui.alert('bad', t) : ''; };
     O.on(m.el, 'click', '[data-anext]', function (e, b) {
-      if (stage === 'mobile') {
-        var mob = O.$('[data-am]', m.el).value; if (E().normMobile(mob).length < 7) { ui.toast('Enter a valid mobile number', '', 'warn'); return; }
-        existing = E().findInvestorByMobile(O.store.get(), mob);
-        if (!existing) { O.$('[data-anew]', m.el).classList.remove('hidden'); O.$('[data-anew2]', m.el).classList.remove('hidden'); }
+      var name = O.$('[data-an]', m.el).value.trim(), unit = O.$('[data-au]', m.el).value.trim(), mob = O.$('[data-am]', m.el).value;
+      if (stage === 'details') {
+        if (name.length < 3) return err('Enter the investor name.');
+        if (unit.length < 3) return err('Enter the business or unit name.');
+        if (!O.npMobile.valid(mob)) return err(O.npMobile.error);
+        err(''); existing = E().findInvestorByMobile(O.store.get(), O.npMobile.format(mob));
+        O.$$('[data-an], [data-au], [data-am]', m.el).forEach(function (x) { x.readOnly = true; });
         O.$('[data-aotp]', m.el).classList.remove('hidden'); stage = 'otp'; b.textContent = existing ? 'Verify and log in' : 'Verify and create profile';
-        ui.toast('OTP sent', 'Demo code: 482913', 'info'); return;
+        ui.toast('OTP sent to ' + O.npMobile.format(mob), 'Demo code: 482913', 'info'); return;
       }
-      if (!/^\d{6}$/.test(O.$('[data-ao]', m.el).value)) { ui.toast('Enter the 6-digit code', '', 'warn'); return; }
-      if (!existing && O.$('[data-an]', m.el).value.trim().length < 3) { ui.toast('Enter your name', '', 'warn'); return; }
+      if (!/^\d{6}$/.test(O.$('[data-ao]', m.el).value)) return err('Enter the 6-digit code.');
       m.close();
-      O.simulate({ system: 'otp', title: 'Verifying OTP', steps: ['Checking the one-time password…', existing ? 'Signing you in…' : 'Creating your investor profile…'], result: 'Verified' }).then(function () {
+      O.simulate({ system: 'otp', title: 'Verifying OTP', steps: ['Checking the one-time password…', existing ? 'Retrieving your investor profile…' : 'Creating your investor profile…'], result: 'Verified' }).then(function () {
         var user;
-        O.store.update(function (s) { user = existing ? s.users.find(function (u) { return u.id === existing.id; }) : E().registerInvestor(s, { name: O.$('[data-an]', m.el).value.trim(), mobile: O.$('[data-am]', m.el).value, email: O.$('[data-ae]', m.el).value.trim() }).user; E().login(s, user); }, { action: existing ? 'Investor signed in (Apply)' : 'Investor profile created (Apply)' });
+        O.store.update(function (s) {
+          user = existing ? s.users.find(function (u) { return u.id === existing.id; }) : E().registerInvestor(s, { name: name, mobile: O.npMobile.format(mob) }).user;
+          s.session.pendingUnit = unit; /* names the company created from the plan */
+          E().login(s, user);
+        }, { action: existing ? 'Investor signed in (OTP)' : 'Investor profile created (OTP)', detail: name + ' · ' + unit });
         cb(O.persona());
       });
     });

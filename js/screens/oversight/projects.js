@@ -19,7 +19,7 @@
   O.screen({
     id: 'M15-01', route: '/M15-01', area: 'manager', roles: OV, title: 'Project portfolio',
     render: function (ctx) {
-      var s = ctx.state, q = ctx.query, view = q.view || 'cards', all = PM().list(s);
+      var s = ctx.state, q = ctx.query, view = q.view || 'map', all = PM().list(s);
       var list = all.filter(function (p) { return (!q.rag || p.rag === q.rag) && (!q.sector || p.sector === q.sector) && (!q.zone || p.zone === q.zone); });
       var tot = all.reduce(function (n, p) { return n + p.investment; }, 0), open = issuesAll(s).filter(function (i) { return i.status === 'open'; });
       var cnt = function (r) { return all.filter(function (p) { return p.rag === r; }).length; };
@@ -47,7 +47,7 @@
     mount: function (ctx, root) {
       O.on(root, 'change', '[data-zone]', function (e, el) { var o = Object.assign({}, ctx.query); if (el.value) o.zone = encodeURIComponent(el.value); else delete o.zone; O.go('/M15-01?' + Object.keys(o).map(function (k) { return k + '=' + o[k]; }).join('&')); });
       O.on(root, 'change', '[data-sector]', function (e, el) { var o = Object.assign({}, ctx.query); if (el.value) o.sector = el.value; else delete o.sector; O.go('/M15-01?' + Object.keys(o).map(function (k) { return k + '=' + o[k]; }).join('&')); });
-      if ((ctx.query.view || 'cards') === 'map') {
+      if ((ctx.query.view || 'map') === 'map') {
         var q = ctx.query, list = PM().list(O.store.get()).filter(function (p) { return (!q.rag || p.rag === q.rag) && (!q.sector || p.sector === q.sector) && (!q.zone || p.zone === q.zone); });
         var ch = C().make('#pm-map', PM().mapOption(list));
         if (ch) ch.on('click', function (x) { if (x.data && x.data.id) O.go('/M15-02/' + x.data.id); });
@@ -120,36 +120,59 @@
     }
   });
 
-  /* ---------------- M15-04 Issue escalation ---------------- */
+  /* ---------------- M15-04 Issue escalation (brief 2 §21) ----------------
+     Three tabs for the SoP Annex 8 ladder — L1 Case Manager · L2 OSSC Head (IPF Joint Secretary) ·
+     L3 ICC chaired by the CEO — each a row-wise register with search, filters and sorting. The history is
+     kept when an issue moves up. Ripples show the issues the signed-in stakeholder must act on. */
+  var LVL = { 1: 'L1 · Case Manager', 2: 'L2 · OSSC Head (IPF Joint Secretary)', 3: 'L3 · ICC chaired by the CEO' };
+  function escRows(s, p) {
+    var rows = O.pm.allIssues(s);
+    if (p.role === 'casemanager') { var mine = O.engine.casesFor(s, p).map(function (c) { return c.id; }); rows = rows.filter(function (r) { return r.caseId && mine.indexOf(r.caseId) > -1; }); }
+    return rows;
+  }
   O.screen({
-    id: 'M15-04', route: '/M15-04', area: 'manager', roles: OV, title: 'Issue escalation',
+    id: 'M15-04', route: '/M15-04', area: 'manager', roles: OV.concat(['casemanager']), title: 'Issue escalation',
     render: function (ctx) {
-      var s = ctx.state, L = PM().LEVELS, agenda = PM().state(s).agenda, only = ctx.query.p;
-      var all = issuesAll(s).filter(function (i) { return !only || i.project === only; }), open = all.filter(function (i) { return i.status === 'open'; });
-      var col = function (lv) {
-        var l = open.filter(function (i) { return i.level === lv; }).sort(function (a, b) { return a.raised < b.raised ? -1 : 1; });
-        return '<div class="pm-col"><div class="pm-col-head"><b>' + L[lv].label + '</b><span class="text-xs text-muted">Target: resolve within ' + L[lv].days + ' working days</span></div>' + (l.length ? l.map(function (i) {
-          var ag = PM().age(i.raised, s.meta.today), over = ag > L[lv].days;
-          return '<div class="card pm-issue' + (over ? ' over' : '') + '"><div class="row row-between"><span class="text-xs text-muted">' + i.id + ' · ' + esc(O.agency(i.agency).short) + '</span>' + PM().ragChip(i.rag) + '</div><b>' + esc(i.title) + '</b><a class="text-xs" href="#/M15-02/' + i.project + '">' + esc(i.projectName) + '</a><p class="text-xs mt-1 mb-1">' + icon('zap', 'ic-sm') + ' ' + esc(i.impact) + '</p>' +
-            '<div class="text-xs ' + (over ? 'text-bad' : 'text-muted') + '">' + icon('clock', 'ic-sm') + ' ' + ag + ' working days open' + (over ? ' — past target' : '') + '</div><div class="row gap-1 mt-2 wrap">' +
-            (lv < 3 ? '<button class="btn btn-secondary btn-sm" data-esc="' + i.id + '">' + icon('circle-arrow-up', 'ic-sm') + 'Escalate to ' + L[lv + 1].short + '</button>' : '') +
-            (lv === 3 ? (agenda.indexOf(i.id) > -1 ? ui.chip('On ICC agenda', 'purple', 'calendar-check') : '<button class="btn btn-secondary btn-sm" data-agenda="' + i.id + '">' + icon('calendar-plus', 'ic-sm') + 'Add to ICC agenda</button>') : '') +
-            '<button class="btn btn-ghost btn-sm" data-res="' + i.id + '">' + icon('check', 'ic-sm') + 'Resolved</button></div></div>';
-        }).join('') : '<p class="text-sm text-muted">No open issues.</p>') + '</div>';
-      };
-      return O.shell.wsHead('Issue escalation', 'Blockages on large projects, by escalation level (SoP Annex 8: ACM → OSSC Head → ICC chaired by the CEO).' + (only ? ' Showing ' + esc(only) + ' only.' : ''), (only ? '<a class="btn btn-ghost" href="#/M15-04">Show all projects</a>' : '') + '<a class="btn btn-secondary" href="#/M15-05">' + icon('presentation') + 'Meeting pack</a>', [{ label: 'Project portfolio', href: '#/M15-01' }, { label: 'Issue escalation' }]) +
-        '<div class="kpi-row">' + [1, 2, 3].map(function (lv) { var l = open.filter(function (i) { return i.level === lv; }); return ui.kpi({ label: L[lv].short, value: String(l.length), sub: l.filter(function (i) { return PM().age(i.raised, s.meta.today) > L[lv].days; }).length + ' past target', icon: lv === 3 ? 'landmark' : lv === 2 ? 'user-cog' : 'user' }); }).join('') +
-          ui.kpi({ label: 'Resolved', value: String(all.filter(function (i) { return i.status !== 'open'; }).length), icon: 'circle-check' }) + ui.kpi({ label: 'On ICC agenda', value: String(agenda.length), icon: 'calendar-check' }) + '</div>' +
-        '<div class="pm-board mt-4">' + col(1) + col(2) + col(3) + '</div>';
+      var s = ctx.state, p = ctx.persona, q = ctx.query, cm = p.role === 'casemanager', lvl = +(q.lvl || (cm ? 1 : 2)), all = escRows(s, p), L = PM().LEVELS;
+      var term = (q.q || '').toLowerCase(), stf = q.st || 'open';
+      var rows = all.filter(function (r) { return r.level === lvl && (stf === 'all' || (stf === 'open' ? r.status === 'open' : r.status !== 'open')) && (!q.sec || r.sector === q.sec) && (!term || (r.id + ' ' + (r.caseId || '') + ' ' + r.business + ' ' + r.title + ' ' + r.agencyShort).toLowerCase().indexOf(term) > -1); });
+      var openAt = function (n) { return all.filter(function (r) { return r.level === n && r.status === 'open'; }).length; };
+      var secs = all.map(function (r) { return r.sector; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; });
+      var canAct = function (r) { return r.status === 'open' && (cm ? r.level === 1 : r.level >= 1); };
+      return O.shell.wsHead('Issue escalation', 'Blockages on investor cases and projects by escalation level (SoP Annex 8). ' + (cm ? 'You handle L1 for your cases and escalate to the OSSC Head when needed.' : 'The OSSC Head handles L2; L3 goes to the ICC chaired by the CEO.'), null, [{ label: cm ? 'Case Manager' : 'Project portfolio', href: cm ? '#/cm' : '#/M15-01' }, { label: 'Issue escalation' }]) +
+        '<div class="tabs mb-2">' + [1, 2, 3].map(function (n) { return '<a href="#/M15-04?lvl=' + n + '" class="' + (lvl === n ? 'active' : '') + '">' + LVL[n] + ' <span class="cv-n">' + openAt(n) + ' open</span>' + (O.tasks.list(s, p).some(function (t) { return t.module === 'escalation' && t.level === n; }) ? O.ui.ripple() : '') + '</a>'; }).join('') + '</div>' +
+        '<div class="card card-pad md-bar"><input class="input" data-eq placeholder="Search reference, case, business, issue or agency…" value="' + esc(q.q || '') + '"><select class="select" data-ef="st" style="width:auto"><option value="open"' + (stf === 'open' ? ' selected' : '') + '>Open</option><option value="closed"' + (stf === 'closed' ? ' selected' : '') + '>Resolved</option><option value="all"' + (stf === 'all' ? ' selected' : '') + '>All</option></select>' +
+          '<select class="select" data-ef="sec" style="width:auto"><option value="">All sectors</option>' + secs.map(function (x) { return '<option value="' + x + '"' + (q.sec === x ? ' selected' : '') + '>' + esc(O.sector(x).label) + '</option>'; }).join('') + '</select><span class="grow"></span><span class="text-xs text-muted">Target at this level: resolve within ' + L[lvl].days + ' working days</span></div>' +
+        '<div class="card mt-2">' + ui.table([
+          { key: 'id', label: 'Reference', render: function (r) { return O.ui.rippleFor(r.id) + '<b>' + esc(r.id) + '</b>' + (r.source === 'aftercare' ? '<div class="text-xs text-muted">from ' + esc(r.ref) + '</div>' : ''); } },
+          { key: 'caseId', label: 'Case', render: function (r) { return r.caseId ? (cm ? esc(r.caseId) : '<a href="#/case/' + r.caseId + '">' + esc(r.caseId) + '</a>') : (r.project ? '<a href="#/M15-02/' + r.project + '">' + esc(r.project) + '</a>' : '—'); } },
+          { key: 'business', label: 'Business / project', render: function (r) { return esc(r.business); } }, { key: 'sector', label: 'Sector', render: function (r) { return r.sector ? '<span class="sector-tag">' + esc(O.sector(r.sector).label) + '</span>' : '—'; } },
+          { key: 'title', label: 'Issue', render: function (r) { return '<b>' + esc(r.title) + '</b><div class="text-xs text-muted">' + esc(r.agencyShort) + ' · ' + esc(r.impact || '') + '</div>'; } },
+          { key: 'resp', label: 'Responsible', render: function (r) { return esc(r.responsible); } }, { key: 'raised', label: 'Escalated on', render: function (r) { return O.fmt.date(r.escalatedOn || r.raised); } },
+          { key: 'age', label: 'Pending', num: true, render: function (r) { var d = PM().age(r.escalatedOn || r.raised, s.meta.today); return r.status === 'open' ? '<span class="' + (d > L[lvl].days ? 'text-bad' : '') + '">' + d + ' wd</span>' : '—'; } },
+          { key: 'status', label: 'Status', render: function (r) { return r.status === 'open' ? ui.chip(r.onAgenda ? 'On ICC agenda' : 'Open', r.onAgenda ? 'purple' : 'warn') : ui.chip('Resolved', 'ok'); } },
+          { key: 'a', label: '', sort: false, render: function (r) { if (!canAct(r)) return '<button class="btn btn-ghost btn-sm" data-ehist="' + r.id + '">History</button>'; return '<div class="row gap-1 row-wrap">' + (r.level < 3 && !(cm && r.level !== 1) ? '<button class="btn btn-secondary btn-sm" data-eesc="' + r.id + '">' + icon('circle-arrow-up', 'ic-sm') + 'Escalate to L' + (r.level + 1) + '</button>' : '') + (r.level === 3 && !r.onAgenda && !cm ? '<button class="btn btn-secondary btn-sm" data-eag="' + r.id + '">' + icon('calendar-plus', 'ic-sm') + 'Add to ICC agenda</button>' : '') + '<button class="btn btn-ghost btn-sm" data-eres="' + r.id + '">' + icon('check', 'ic-sm') + 'Resolve</button><button class="btn btn-ghost btn-sm" data-ehist="' + r.id + '">History</button></div>'; } }],
+          rows, { emptyTitle: 'No ' + (stf === 'open' ? 'open ' : '') + 'issues at ' + LVL[lvl], empty: 'Change the tab, status or search.' }) + '</div>';
     },
     mount: function (ctx, root) {
-      function set(id, patch, msg) {
-        O.store.update(function (s) { var st = PM().state(s), cur = issuesAll(s).find(function (i) { return i.id === id; }); st.esc[id] = Object.assign({}, st.esc[id], patch(cur)); O.notify.add(s, { to: 'role:agency', type: 'info', title: msg + ': ' + cur.title, body: cur.projectName, link: '#/M15-04' }); }, { action: msg, target: id });
-        ui.toast(msg, id, 'ok');
+      var go = function () { var parts = ['lvl=' + (ctx.query.lvl || (ctx.persona.role === 'casemanager' ? 1 : 2))]; var t = O.$('[data-eq]', root).value.trim(); if (t) parts.push('q=' + encodeURIComponent(t)); O.$$('[data-ef]', root).forEach(function (el) { if (el.value) parts.push(el.getAttribute('data-ef') + '=' + el.value); }); O.go('/M15-04?' + parts.join('&')); };
+      O.$('[data-eq]', root).addEventListener('change', go); O.on(root, 'change', '[data-ef]', go);
+      function act(id, kind) {
+        var r = O.pm.allIssues(O.store.get()).find(function (x) { return x.id === id; });
+        var m = ui.modal({ title: { esc: 'Escalate ' + id + ' to L' + (r.level + 1), res: 'Resolve ' + id, ag: 'Add ' + id + ' to the ICC agenda' }[kind], body: '<p class="text-sm"><b>' + esc(r.title) + '</b> · ' + esc(r.business) + '</p><div class="field"><label>Note <span class="req">*</span></label><textarea class="textarea" rows="3" data-en></textarea></div>', foot: '<button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" data-eok>Confirm</button>' });
+        O.on(m.el, 'click', '[data-eok]', function () {
+          var n = O.$('[data-en]', m.el).value.trim(); if (n.length < 3) { ui.toast('Add a note', '', 'warn'); return; }
+          O.store.update(function (s) { O.pm.moveIssue(s, id, kind, n); }, { action: { esc: 'Issue escalated', res: 'Issue resolved', ag: 'Added to ICC agenda' }[kind], target: id });
+          m.close(); ui.toast('Saved', 'History kept on the issue.', 'ok'); O.router.refresh();
+        });
       }
-      O.on(root, 'click', '[data-esc]', function (e, el) { var id = el.getAttribute('data-esc'); set(id, function (c) { return { level: c.level + 1, raised: c.raised }; }, 'Issue escalated'); });
-      O.on(root, 'click', '[data-res]', function (e, el) { set(el.getAttribute('data-res'), function () { return { status: 'resolved' }; }, 'Issue resolved'); });
-      O.on(root, 'click', '[data-agenda]', function (e, el) { var id = el.getAttribute('data-agenda'); O.store.update(function (s) { var a = PM().state(s).agenda; if (a.indexOf(id) === -1) a.push(id); }, { action: 'Added to ICC agenda', target: id }); ui.toast('Added to the ICC agenda', 'It will appear in the next review meeting pack.', 'ok'); });
+      O.on(root, 'click', '[data-eesc]', function (e, el) { act(el.getAttribute('data-eesc'), 'esc'); });
+      O.on(root, 'click', '[data-eres]', function (e, el) { act(el.getAttribute('data-eres'), 'res'); });
+      O.on(root, 'click', '[data-eag]', function (e, el) { act(el.getAttribute('data-eag'), 'ag'); });
+      O.on(root, 'click', '[data-ehist]', function (e, el) {
+        var r = O.pm.allIssues(O.store.get()).find(function (x) { return x.id === el.getAttribute('data-ehist'); });
+        ui.modal({ title: 'History — ' + r.id, body: '<p class="text-sm"><b>' + esc(r.title) + '</b></p><ul class="timeline">' + r.history.map(function (h) { return '<li class="done"><span class="tl-dot"></span><div class="tl-title">' + esc(h.text) + '</div><div class="tl-meta">' + O.fmt.date(String(h.at).slice(0, 10)) + (h.by ? ' · ' + esc(((O.store.get().users.find(function (u) { return u.id === h.by; })) || {}).name || h.by) : '') + '</div></li>'; }).join('') + '</ul>', foot: '<button class="btn btn-primary" data-close>Close</button>' });
+      });
     }
   });
 

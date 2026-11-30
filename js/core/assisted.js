@@ -48,8 +48,8 @@
     if (n === 1) return !!(w.org && w.biz && w.verified);
     if (n === 2) return w.svcs.length > 0;
     if (n === 3) return !problems(s, w).length;
-    if (n === 4) return model(w).docs.every(function (dc) { return w.scans[dc.type]; });
-    return !!w.signed;
+    if (n === 4) return model(w).docs.every(function (dc) { return dc.required === false || w.scans[dc.type]; });
+    return !!(w.auth && w.auth.record);
   }
 
   function render(ctx, opts) {
@@ -64,7 +64,7 @@
         '<div class="field"><label>Investor / business <span class="req">*</span></label><select class="select" data-as-biz><option value="">Search by business or investor name…</option>' + s.businesses.map(function (x) {
           var o = owners(s, x.id)[0]; return '<option value="' + x.id + '"' + (w.biz === x.id ? ' selected' : '') + '>' + esc(x.name + (o ? ' — ' + o.name : '') + ' · ' + O.sector(x.sector).label) + '</option>'; }).join('') + '</select><span class="help">A new investor registers first (Sign up), then the desk continues here.</span></div>' +
         (b ? '<div class="as-biz">' + icon('building-2') + '<div class="grow"><b>' + esc(b.name) + '</b><div class="text-xs text-muted">' + esc(O.sector(b.sector).label) + ' · ' + esc((b.location || {}).municipality || '') + ' · owner ' + esc((owners(s, b.id)[0] || {}).name || '—') + '</div></div>' +
-          (w.verified ? O.ui.chip('Identity verified', 'ok', 'fingerprint') : '<button class="btn btn-secondary btn-sm" data-as-nid>' + icon('fingerprint', 'ic-sm') + 'Verify with National ID</button>') + '</div>' : '');
+          (w.verified ? O.ui.chip('Identity verified', 'ok', 'fingerprint') : O.ui.chip('Not verified yet', 'idle')) + '</div>' + O.authz.identityHtml(s, w.biz, w.identity) : '');
     }
     if (step === 2) {
       var svcs = O.orgServices(w.org);
@@ -92,13 +92,12 @@
       body = '<div class="as-sum"><div><span class="text-xs text-muted">Investor</span><b>' + esc(own.name) + ' · ' + esc(bz.name) + '</b></div><div><span class="text-xs text-muted">Organisation</span><b>' + esc(org.name) + '</b></div>' +
         '<div><span class="text-xs text-muted">Services (' + w.svcs.length + ')</span><b>' + w.svcs.map(function (id) { return esc(O.service(id).name); }).join('<br>') + '</b></div><div><span class="text-xs text-muted">Documents</span><b>' + Object.keys(w.scans).length + ' ready</b></div>' +
         (fees ? '<div><span class="text-xs text-muted">Fees</span><b>' + (fees.total ? O.fmt.npr(fees.total) + ' — cash at the OSSC counter' : 'No fee') + '</b></div>' : '') + '</div>' +
-        '<div class="consent mt-4"><p class="text-sm">I, <b>' + esc(own.name) + '</b>, authorise the OSSC desk officer to submit this application on my behalf and consent to sharing my data with the agencies concerned for processing it.</p></div>' +
-        '<div class="m-section-title">Investor signature</div><canvas class="sigpad" width="' + (tab ? 600 : 500) + '" height="120" data-sig></canvas>' +
-        (w.signed ? '<p class="text-sm" style="color:var(--ok)">' + icon('circle-check', 'ic-sm') + ' Consent signed</p>' : '<button class="link-btn text-sm" data-as-sign>' + icon('pen-line', 'ic-sm') + 'Sign (demo signature)</button>');
+        (w.identity && w.identity.result ? '<div class="mt-4">' + O.authz.resultCard(w.identity.result) + '</div>' : '') +
+        '<div class="mt-4">' + O.authz.authHtml(s, w.biz, w.svcs, w.auth, { wide: tab }) + '</div>';
     }
     var nav = '<div class="card-foot row row-between">' + (step > 1 ? '<a class="btn btn-ghost" href="#' + base + '?step=' + (step - 1) + '">' + icon('arrow-left') + 'Back</a>' : '<button class="btn btn-ghost" data-as-reset>' + icon('rotate-ccw') + 'Start again</button>') +
       (step < 5 ? '<button class="btn btn-primary" data-as-next="' + step + '"' + (step === 3 ? '' : stepOk(s, w, step) ? '' : ' disabled') + '>Continue' + icon('arrow-right') + '</button>'
-        : '<button class="btn btn-primary btn-lg" data-as-submit' + (w.signed ? '' : ' disabled') + '>' + icon('send') + 'Submit on behalf of the investor</button>') + '</div>';
+        : '<button class="btn btn-primary btn-lg" data-as-submit' + (w.auth && w.auth.record ? '' : ' disabled') + '>' + icon('send') + 'Submit on behalf of the investor</button>') + '</div>';
     return '<div class="card card-pad mb-4">' + (org ? '<div class="as-org">' + icon('landmark', 'ic-sm') + ' Desk for <b>' + esc(org.short) + '</b> — ' + esc(org.name) + '</div>' : '') +
       O.ui.hstepper(STEPS.map(function (l, i) { return { label: l, state: i + 1 < step ? 'done' : i + 1 === step ? 'current' : '' }; })) + '</div>' +
       '<div class="card"><div class="card-body">' + body + '</div>' + nav + '</div>';
@@ -115,11 +114,9 @@
   function mount(ctx, root, opts) {
     var base = opts.base;
     O.on(root, 'change', '[data-as-org]', function (e, el) { save(function (w) { w.org = el.value; w.svcs = []; w.data = {}; w.scans = {}; }); O.router.refresh(); });
-    O.on(root, 'change', '[data-as-biz]', function (e, el) { save(function (w) { w.biz = el.value; w.verified = false; w.data = {}; w.scans = {}; }); O.router.refresh(); });
-    O.on(root, 'click', '[data-as-nid]', function () {
-      O.simulate({ system: 'nid', title: 'Biometric check', subtitle: 'Fingerprint scanner at the OSSC desk', steps: ['Reading fingerprint…', 'Matching with National ID…'], result: 'Identity verified' })
-        .then(function () { save(function (w) { w.verified = true; }); O.router.refresh(); });
-    });
+    O.on(root, 'change', '[data-as-biz]', function (e, el) { save(function (w) { w.biz = el.value; w.verified = false; w.identity = null; w.auth = null; w.data = {}; w.scans = {}; }); O.router.refresh(); });
+    /* identity check (step 1) and investor authorisation (step 5): js/core/authz.js */
+    O.authz.mount(root, { biz: function () { return walk(O.store.get(), O.persona()).biz; }, set: function (patch) { save(function (w) { Object.assign(w, patch); }); O.router.refresh(); } });
     O.on(root, 'change', '[data-as-svc]', function () { var l = O.$$('[data-as-svc]:checked', root).map(function (c) { return c.getAttribute('data-as-svc'); }); save(function (w) { w.svcs = l; w.scans = {}; }); var b = O.$('[data-as-next]', root); if (b) b.disabled = !l.length; });
     O.cafUi.bind(root, function (k, v) { save(function (w) { w.data = w.data || {}; w.data[k] = v; }); });
     O.on(root, 'click', '[data-as-scan]', function (e, el) {
@@ -132,10 +129,6 @@
         }, { action: 'Document scanned at the OSSC desk', detail: O.data.CAF_DOCS[t] || t });
         O.router.refresh();
       });
-    });
-    O.on(root, 'click', '[data-as-sign]', function () {
-      var cv = O.$('[data-sig]', root), c = cv.getContext('2d'); c.strokeStyle = '#0b2d5c'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(30, 80); for (var x = 30; x < 420; x += 6) c.lineTo(x, 70 + Math.sin(x / 15) * 20); c.stroke();
-      setTimeout(function () { save(function (w) { w.signed = O.store.now(); }); O.router.refresh(); }, 300);
     });
     O.on(root, 'click', '[data-as-next]', function (e, el) {
       var n = +el.getAttribute('data-as-next'), s = O.store.get(), w = walk(s, ctx.persona);
@@ -151,8 +144,11 @@
       O.store.update(function (s) {
         var w = walk(s, O.persona()), d = E().newDraft(s, w.biz, w.svcs, 'assisted');
         d.data = O.clone(w.data || {}); Object.keys(w.scans).forEach(function (t) { d.docs['type:' + t] = w.scans[t].id; });
-        d.signed = w.signed; d.assistedBy = (O.persona() || {}).id;
+        d.signed = w.auth.record.at; d.signMethod = w.auth.record.label; d.assistedBy = (O.persona() || {}).id; d.authorization = w.auth.record;
         r = E().submitDraft(s, d, 'Cash at OSSC counter');
+        var cs = E().caseOf(s, w.biz);
+        O.authz.record(s, w.auth.record, r.apps.map(function (a) { return a.id; }), cs && cs.id);
+        r.apps.forEach(function (a) { a.identityCheck = w.identity && w.identity.result; a.submittedBy = { id: (O.persona() || {}).id, role: (O.persona() || {}).role, onBehalfOf: w.auth.record.investorId, mode: 'Assisted — OSSC desk' }; });
         r.apps.forEach(function (a) { a.assisted = true; var last = a.timeline[a.timeline.length - 1]; if (last) last.note = (last.note || '') + ' — submitted at the OSSC desk (assisted mode' + (opts.device === 'tablet' ? ', iPad' : '') + ')'; });
         owners(s, w.biz).forEach(function (u) { O.notify.add(s, { to: u.id, type: 'submitted', title: 'Submitted for you at the OSSC desk', body: r.apps.map(function (a) { return a.id + ' — ' + O.service(a.serviceId).name; }).join('; '), link: '#/M9-02', channels: ['app', 'sms'] }); });
         s.session.walkin = { org: w.org, done: { ids: r.apps.map(function (a) { return a.id; }), org: w.org } };

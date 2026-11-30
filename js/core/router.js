@@ -67,7 +67,7 @@
     var def = m.def;
     /* Workspace screens open inside the current profile's own workspace shell
        (4 profiles: investor, agency, manager, admin — spec §1) */
-    var WS = { investor: 1, agency: 1, manager: 1, admin: 1 }, pp = O.persona();
+    var WS = { investor: 1, agency: 1, manager: 1, admin: 1, casemanager: 1 }, pp = O.persona(), origArea = def.area;
     if (WS[def.area] && pp && O.shell.AREA_FOR_ROLE[pp.role] && O.shell.AREA_FOR_ROLE[pp.role] !== def.area) def = Object.assign({}, def, { area: O.shell.AREA_FOR_ROLE[pp.role] });
     current = { def: def, params: m.params, query: r.query, path: r.path };
     O.i18n.scope = (def.area === 'public') ? 'public' : 'app';
@@ -79,6 +79,8 @@
     var root = document.createElement('div');
     root.className = 'view';
     var guard = roleGuard(def, ctx);
+    /* A Case Manager works on investor screens only for the active case (brief 2 §10.4) */
+    if (!guard && pp && pp.role === 'casemanager' && origArea === 'investor' && !pp.activeCase) guard = '<div class="card card-pad" style="max-width:640px;margin:40px auto">' + O.ui.empty({ icon: 'briefcase-business', title: 'Select a case first', text: 'Choose the investor case you are working on. It stays active across every module until you change it.', action: '<a class="btn btn-primary" href="#/cm/cases">My cases</a>' }) + '</div>';
     var body = guard || def.render(ctx);
     root.innerHTML = O.shell.wrap(def, ctx, body);
     host.replaceChildren(root);
@@ -92,7 +94,7 @@
   function roleGuard(def, ctx) {
     if (!def.roles || def.area === 'public') return null;
     var p = ctx.persona;
-    if (p && def.roles.indexOf(p.role) > -1) return null;
+    if (p && (def.roles.indexOf(p.role) > -1 || (p.role === 'casemanager' && def.roles.indexOf('investor') > -1))) return null; /* Case Manager: assisted access to investor screens */
     var who = O.data.ROLE_LABELS || {};
     return '<div class="card card-pad" style="max-width:640px;margin:40px auto">' + O.ui.empty({
       icon: 'user-round-cog', title: 'This screen is for ' + def.roles.map(function (r) { return who[r] || r; }).join(' / '),

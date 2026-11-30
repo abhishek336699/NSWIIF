@@ -6,7 +6,7 @@
 (function (O) {
   'use strict';
 
-  O.SEED_VERSION = 'b3-1';
+  O.SEED_VERSION = 'b4-3';
   var TODAY = '2026-11-30'; // Monday — demo start date
 
   /* Working days back from TODAY (weekends skipped), for seeding dates */
@@ -34,6 +34,12 @@
     return a;
   }
 
+  /* inspection record with its agencies' checklists (answers given for completed ones) */
+  function insp(o) {
+    o.checklist = {}; o.photos = []; o.signatures = {}; o.acks = o.acks || {}; o.inspectorId = 'u-desk'; o.apps = o.appId ? [o.appId] : []; o.createdAt = (o.history[0] || {}).at;
+    o.agencies.forEach(function (a) { o.checklist[a] = ((O.engine && O.engine.CHECKLISTS[a]) || []).map(function (q, i) { return { q: q, ans: o.done ? (o.done[i] === 0 ? 'no' : 'yes') : null, comment: '' }; }); });
+    delete o.done; return o;
+  }
   function biz(id, name, sector, activity, prov, dist, inv, fshare, status) {
     return { id: id, name: name, type: fshare >= 100 ? 'foreign' : fshare > 0 ? 'jv' : 'domestic', status: status, sector: sector, activity: activity, location: { province: prov, district: dist, municipality: '', ward: 1 },
       investment: inv, foreignShare: fshare, uid: 'OSSC-B-' + id.slice(2).toUpperCase(), companyNo: '2' + Math.abs(id.charCodeAt(2) * 7919 % 90000) + '/080/081', pan: '61' + (id.charCodeAt(3) * 104729 % 9000000), completeness: 80,
@@ -109,7 +115,32 @@
         { id: 'u-cons',  name: 'Sabina Shrestha', role: 'investor', demo: true, title: 'Investor — authorised representative of 4 companies', businesses: ['b-avr', 'b-haf', 'b-nsc', 'b-thp'], device: 'web', kyc: 'verified', nationality: 'Nepali', email: 'sabina@everestadvisory.example', mobile: '+977 98410 77881', color: '#8e5bd0' },
         { id: 'u-desk',  name: 'Anjana K.C.',     role: 'agency',   demo: true, title: 'Agency officer', device: 'web', color: '#3b78d8' },
         { id: 'u-case',  name: 'Bikash Thapa',    role: 'manager',  demo: true, title: 'OSSC Manager, IPF Directorate, OIBN', agency: 'OIBN', device: 'web', color: '#00a3a3' },
-        { id: 'u-admin', name: 'Kritika Rai',     role: 'admin',    demo: true, title: 'System Administrator, OSSC', agency: 'OIBN', device: 'web', color: '#5f6773' }
+        { id: 'u-admin', name: 'Kritika Rai',     role: 'admin',    demo: true, title: 'System Administrator, OSSC', agency: 'OIBN', device: 'web', color: '#5f6773' },
+        /* Brief 2 §10: OSSC Case Managers assist investors (not an approval authority) */
+        { id: 'u-cm',    name: 'Sushila Rana',    role: 'casemanager', demo: true, title: 'Case Manager, One Stop Service Centre (OIBN)', agency: 'OIBN', device: 'web', color: '#1baf7a', mobile: '+977 98510 22014' },
+        { id: 'u-cm2',   name: 'Nirmala Bhattarai', role: 'casemanager', demo: false, title: 'Case Manager, One Stop Service Centre (OIBN)', agency: 'OIBN', device: 'web', color: '#6250d6' }
+      ],
+
+      /* ---------- Investment cases: one per business; the OSSC assigns a Case Manager (SoP p.40, Annex 8) ---------- */
+      caseLog: [
+        { id: 'cl-s1', caseId: 'CASE-2026-004', at: wdAgo(1) + 'T15:20', by: 'u-cm', byRole: 'casemanager', text: 'Aftercare AC-2026-0298: asked the Department of Immigration about a business visa for a food technologist', ref: 'AC-2026-0298' },
+        { id: 'cl-s2', caseId: 'CASE-2026-004', at: wdAgo(5) + 'T14:30', by: 'u-cm', byRole: 'casemanager', text: 'Aftercare AC-2026-0298: started work on the request', ref: 'AC-2026-0298' },
+        { id: 'cl-s3', caseId: 'CASE-2026-004', at: wdAgo(8) + 'T11:00', by: 'u-cm', byRole: 'casemanager', text: 'Aftercare AC-2026-0311: resolved — NEA connected the three-phase supply', ref: 'AC-2026-0311' },
+        { id: 'cl-s4', caseId: 'CASE-2026-002', at: wdAgo(6) + 'T10:15', by: 'u-cm', byRole: 'casemanager', text: 'Uploaded the revised hydrology report to the Entity Locker on behalf of the investor' },
+        { id: 'cl-s5', caseId: 'CASE-2026-011', at: wdAgo(9) + 'T16:40', by: 'u-cm', byRole: 'casemanager', text: 'Explained the approval roadmap to the investor at the OSSC desk' },
+        { id: 'cl-s6', caseId: 'CASE-2026-009', at: wdAgo(12) + 'T12:00', by: 'u-cm', byRole: 'casemanager', text: 'Followed up the DoI query on the lease deed with the company secretary' }
+      ],
+      cases: [
+        { id: 'CASE-2026-011', businessId: 'b-avr', investorId: 'u-cons', caseManagerId: 'u-cm', assignedAt: wdAgo(40) },
+        { id: 'CASE-2026-004', businessId: 'b-haf', investorId: 'u-cons', caseManagerId: 'u-cm', assignedAt: wdAgo(160) },
+        { id: 'CASE-2026-002', businessId: 'b-thp', investorId: 'u-cons', caseManagerId: 'u-cm', assignedAt: wdAgo(220) },
+        { id: 'CASE-2026-009', businessId: 'b-nsc', investorId: 'u-cons', caseManagerId: 'u-cm', assignedAt: wdAgo(70) },
+        { id: 'CASE-2026-013', businessId: 'b-kgs', investorName: 'Omar Al Mansoori', caseManagerId: 'u-cm2', assignedAt: wdAgo(55) },
+        { id: 'CASE-2026-006', businessId: 'b-bdp', investorName: 'Hiroshi Tanaka', caseManagerId: 'u-cm2', assignedAt: wdAgo(120) },
+        { id: 'CASE-2026-010', businessId: 'b-ktd', investorName: 'Lim Wei Jie', caseManagerId: 'u-cm2', assignedAt: wdAgo(90) },
+        { id: 'CASE-2026-012', businessId: 'b-hpp', investorName: 'Farhana Rahman', caseManagerId: 'u-cm2', assignedAt: wdAgo(60) },
+        { id: 'CASE-2026-003', businessId: 'b-dmc', investorName: 'Anil Kapoor Sharma', caseManagerId: 'u-cm2', assignedAt: wdAgo(200) },
+        { id: 'CASE-2026-014', businessId: 'b-smx', investorName: 'Chen Hao', caseManagerId: null, assignedAt: null }
       ],
 
       /* ---------- Businesses (brief §9.5, adjusted to the NPR 6 bn OIBN threshold) ---------- */
@@ -236,25 +267,44 @@
       ],
       /* §14: aftercare requests for the established project (Himal Agro Foods) */
       later: { claims: [], repat: [], exit: {}, tickets: [
-        { id: 'AC-2026-0311', biz: 'b-haf', cat: 'Power, water or road access', cls: 'B', subject: 'Three-phase supply to the new cold store is delayed', detail: 'NEA demand letter paid on 2 Nov.', at: wdAgo(12), status: 'resolved', note: 'NEA crew scheduled; line energised on ' + O.fmt.date(wdAgo(3)) + '.', csat: null },
-        { id: 'AC-2026-0298', biz: 'b-haf', cat: 'Policy question', cls: 'C', subject: 'Can we hire a foreign food technologist on a business visa?', at: wdAgo(5), status: 'in progress', note: 'Checking with the Department of Immigration and DoLOS; a work permit will be needed.', csat: null },
-        { id: 'AC-2026-0327', biz: 'b-haf', cat: 'Customs clearance', cls: 'B', subject: 'Spare parts for the packaging line held at Birgunj customs', detail: 'Bill of entry BRJ-2026-88124.', at: wdAgo(1), status: 'acknowledged', note: 'Received. I have asked the Department of Customs for the reason for the hold.', csat: null }
+        /* Aftercare lifecycle (brief 2 §11): received → assigned by the OSSC Manager → Case Manager works and resolves */
+        { id: 'AC-2026-0311', biz: 'b-haf', cat: 'Power, water or road access', cls: 'B', subject: 'Three-phase supply to the new cold store is delayed', detail: 'NEA demand letter paid on 2 Nov.', at: wdAgo(12), status: 'resolved', assignedTo: 'u-cm', assignedAt: wdAgo(12) + 'T15:00', resolvedAt: wdAgo(3) + 'T16:00', csat: null,
+          history: [{ at: wdAgo(12) + 'T10:20', by: 'u-cons', status: 'received', text: 'Request raised by the investor' }, { at: wdAgo(12) + 'T15:00', by: 'u-case', status: 'assigned', text: 'Assigned to Sushila Rana (Case Manager) by the OSSC Manager' }, { at: wdAgo(10) + 'T11:00', by: 'u-cm', status: 'in progress', kind: 'update', text: 'Asked the NEA Bharatpur distribution centre for a connection date.' }, { at: wdAgo(3) + 'T16:00', by: 'u-cm', status: 'resolved', kind: 'update', text: 'Resolved: NEA crew scheduled; line energised on ' + O.fmt.date(wdAgo(3)) + '.' }] },
+        { id: 'AC-2026-0298', biz: 'b-haf', cat: 'Policy question', cls: 'C', subject: 'Can we hire a foreign food technologist on a business visa?', at: wdAgo(5), status: 'in progress', assignedTo: 'u-cm', assignedAt: wdAgo(5) + 'T14:00', csat: null,
+          history: [{ at: wdAgo(5) + 'T09:40', by: 'u-cons', status: 'received', text: 'Request raised by the investor' }, { at: wdAgo(5) + 'T14:00', by: 'u-case', status: 'assigned', text: 'Assigned to Sushila Rana (Case Manager) by the OSSC Manager' }, { at: wdAgo(4) + 'T10:30', by: 'u-cm', status: 'in progress', kind: 'update', text: 'Checking with the Department of Immigration and DoLOS; a work permit will be needed.' }] },
+        { id: 'AC-2026-0327', biz: 'b-haf', cat: 'Customs clearance', cls: 'B', subject: 'Spare parts for the packaging line held at Birgunj customs', detail: 'Bill of entry BRJ-2026-88124.', at: wdAgo(1), status: 'assigned', assignedTo: 'u-cm', assignedAt: wdAgo(1) + 'T12:10', csat: null,
+          history: [{ at: wdAgo(1) + 'T09:15', by: 'u-cons', status: 'received', text: 'Request raised by the investor' }, { at: wdAgo(1) + 'T12:10', by: 'u-case', status: 'assigned', text: 'Assigned to Sushila Rana (Case Manager) by the OSSC Manager' }] },
+        /* received, not yet assigned: waits for the OSSC Manager */
+        { id: 'AC-2026-0331', biz: 'b-haf', cat: 'Tax or VAT issue', cls: 'B', subject: 'TDS certificate for the cold-store contractor not issued', detail: 'Contractor invoice INV-2083-114; IRD portal shows the TDS as unpaid.', at: wdAgo(0), status: 'received', csat: null,
+          history: [{ at: wdAgo(0) + 'T09:05', by: 'u-cons', status: 'received', text: 'Request raised by the investor' }] }
       ] },
       /* Journey C: three agencies ask to inspect the same construction site */
       inspections: [
         /* Scheduled joint inspection, ready for the inspector's iPhone app (brief §4.2); linked to the DoI amendment case */
         (function () {
-          var j = { id: 'INSP-090', kind: 'joint', businessId: 'b-haf', site: 'Food processing plant, Ward 11, Bharatpur Metropolitan City, Chitwan', agencies: ['DOI', 'DOLOS'],
+          var j = { id: 'INSP-090', kind: 'joint', businessId: 'b-haf', site: 'Food processing plant, Ward 11, Bharatpur Metropolitan City, Chitwan', agencies: ['DOI', 'DOLOS'], requestedBy: 'DOI', appId: 'OSSC-2026-004902',
+            internalAuth: { by: 'Director General, Department of Industry', at: wdAgo(6) + 'T15:00' }, acks: { DOI: wdAgo(5) + 'T10:00', DOLOS: wdAgo(5) + 'T13:20' }, by: addWd(TODAY, 3), scheduledOnce: true,
             fromRequests: [], apps: ['OSSC-2026-004902'], date: TODAY, time: '10:30', status: 'confirmed', risk: 'Low', inspectorId: 'u-desk',
             purpose: 'Plant check before the industry amendment is approved: installed capacity and machinery (DoI); workplace safety (DoLOS)',
             checklist: {}, photos: [], signatures: {}, createdAt: wdAgo(4) + 'T11:00',
-            history: [{ at: wdAgo(4) + 'T11:00', by: 'u-case', text: 'Joint slot proposed combining DoI and DoLOS requests' }, { at: wdAgo(3) + 'T09:40', by: 'u-cons', text: 'Slot confirmed by the investor' }] };
+            history: [{ at: wdAgo(6) + 'T15:00', by: 'u-desk', text: 'Joint-agency inspection requested by DoI (internally authorised by the Director General) with DoLOS' }, { at: wdAgo(5) + 'T09:30', by: 'u-case', text: 'Approved by the OSSC Manager — participating agencies asked to acknowledge' }, { at: wdAgo(5) + 'T13:20', by: 'u-desk', text: 'DoLOS acknowledged participation — all agencies confirmed' }, { at: wdAgo(4) + 'T11:00', by: 'u-desk', text: 'Slot proposed by DoI: ' + O.fmt.date(TODAY) + ' 10:30 — investor to confirm' }, { at: wdAgo(3) + 'T09:40', by: 'u-cons', text: 'Slot confirmed by the investor' }] };
           j.agencies.forEach(function (a) { j.checklist[a] = ((O.engine && O.engine.CHECKLISTS[a]) || []).map(function (q) { return { q: q, ans: null, comment: '' }; }); });
           return j;
         })(),
-        { id: 'REQ-0091', kind: 'request', businessId: 'b-thp', agency: 'DOLOS', site: 'Headworks and tunnel adit, Bidur-4, Nuwakot', purpose: 'Occupational safety and work permits', by: addWd(TODAY, 8), status: 'requested', fromApp: 'OSSC-2026-004377' },
-        { id: 'REQ-0094', kind: 'request', businessId: 'b-thp', agency: 'DOED', site: 'Headworks and tunnel adit, Bidur-4, Nuwakot', purpose: 'Construction progress against the licence', by: addWd(TODAY, 10), status: 'requested', fromApp: 'OSSC-2026-004377' },
-        { id: 'REQ-0097', kind: 'request', businessId: 'b-thp', agency: 'MOFE', site: 'Headworks and tunnel adit, Bidur-4, Nuwakot', purpose: 'Environmental Management Plan compliance', by: addWd(TODAY, 12), status: 'requested', fromApp: 'OSSC-2026-004377' }
+        /* Joint request waiting for the OSSC Manager's approval (journey C / K) */
+        insp({ id: 'INSP-101', kind: 'joint', businessId: 'b-thp', appId: 'OSSC-2026-004377', requestedBy: 'DOED', agencies: ['DOED', 'DOLOS', 'MOFE'], site: 'Headworks and tunnel adit, Bidur-4, Nuwakot',
+          purpose: 'Construction progress against the generation licence (DoED), occupational safety and work permits (DoLOS), Environmental Management Plan compliance (MoFE)', by: addWd(TODAY, 10), status: 'pending_approval',
+          internalAuth: { by: 'Director General, Department of Electricity Development', at: wdAgo(1) + 'T14:00' }, history: [{ at: wdAgo(1) + 'T14:00', by: 'u-desk', text: 'Joint-agency inspection requested by DoED (internally authorised by the Director General) with DoLOS, MoFE' }] }),
+        /* Single-agency inspection: approved, DoLOS to schedule */
+        insp({ id: 'INSP-098', kind: 'single', businessId: 'b-nsc', appId: null, requestedBy: 'DOLOS', agencies: ['DOLOS'], site: 'Plant site, Ward 6, Tansen, Palpa', purpose: 'Workplace safety before the foreign workers\' permits are renewed', by: addWd(TODAY, 8), status: 'approved',
+          internalAuth: { by: 'Director General, Department of Labour and Occupational Safety', at: wdAgo(3) + 'T11:00' }, history: [{ at: wdAgo(3) + 'T11:00', by: 'u-desk', text: 'Single-agency inspection requested by DoLOS (internally authorised by the Director General)' }, { at: wdAgo(2) + 'T10:00', by: 'u-case', text: 'Approved by the OSSC Manager — DoLOS to schedule it' }] }),
+        /* Completed single-agency inspection with a report */
+        insp({ id: 'INSP-094', kind: 'single', businessId: 'b-dmc', appId: null, requestedBy: 'MOFE', agencies: ['MOFE'], site: 'Hospital campus, Dhulikhel, Kavrepalanchok', purpose: 'IEE condition compliance', by: wdAgo(6), date: wdAgo(8), time: '11:00', status: 'reported', scheduledOnce: true,
+          internalAuth: { by: 'Secretary, Ministry of Forests and Environment', at: wdAgo(15) + 'T10:00' }, done: [1, 1, 0, 1], report: { at: wdAgo(7) + 'T16:00', id: 'RPT-094', nonCompliance: [{ agency: 'MOFE', item: 'Spoil disposed of only at approved sites', comment: 'Construction debris near the north boundary', action: 'Correct and send evidence (photo or document) through the OSSC', due: addWd(TODAY, 8) }] },
+          history: [{ at: wdAgo(15) + 'T10:00', by: 'u-desk', text: 'Single-agency inspection requested by MoFE' }, { at: wdAgo(14) + 'T09:00', by: 'u-case', text: 'Approved by the OSSC Manager' }, { at: wdAgo(12) + 'T12:00', by: 'u-desk', text: 'Scheduled by MoFE: ' + O.fmt.date(wdAgo(8)) + ' 11:00' }, { at: wdAgo(7) + 'T16:00', by: 'system', text: 'Report generated and shared with the investor (1 corrective action)' }] }),
+        /* Cancelled joint request */
+        insp({ id: 'INSP-092', kind: 'joint', businessId: 'b-bdp', appId: null, requestedBy: 'DOC', agencies: ['DOC', 'MOPIT'], site: 'Dry port yard, Birgunj, Parsa', purpose: 'Customs bonded area layout', by: wdAgo(2), status: 'cancelled',
+          internalAuth: { by: 'Director General, Department of Customs', at: wdAgo(9) + 'T10:00' }, history: [{ at: wdAgo(9) + 'T10:00', by: 'u-desk', text: 'Joint-agency inspection requested by DoC with MoPIT' }, { at: wdAgo(8) + 'T15:00', by: 'u-case', text: 'Cancelled by the OSSC Manager: the layout was approved on documents; no visit needed' }] })
       ],
       /* Helpdesk queue (all channels) */
       tickets: [

@@ -66,4 +66,6 @@
     var p = r.split('|');
     return { id: p[0], module: p[0].split('-')[0], title: p[1], priority: p[2], area: p[3], device: p[4], round: +p[5] };
   });
+  /* Built but not shown in this demonstration (brief 2 §26: administrator audit log view) */
+  O.data.HIDDEN_SCREENS = ['M18-11'];
 })(window.OSSC);

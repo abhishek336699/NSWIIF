@@ -56,7 +56,7 @@
     P({ id: 'P-112', name: 'Far-West Agro-processing and Cold Chain Park', sector: 'agro', district: 'Kailali', province: 'Sudurpashchim', xy: [80.59, 28.7], investment: 6.1e9, foreign: 25, origin: 'Netherlands', route: 'Joint venture (FITTA)', start: '2024-08-01', stage: 3, slip: 1, acm: 'Sunita Bhandari', issues: [] })
   ];
 
-  var LEVELS = { 1: { label: 'L1 · Aftercare Case Manager', short: 'ACM', days: 10 }, 2: { label: 'L2 · OSSC Head (IPF Joint Secretary)', short: 'OSSC Head', days: 15 }, 3: { label: 'L3 · ICC chaired by the CEO', short: 'ICC / CEO', days: 30 } };
+  var LEVELS = { 1: { label: 'L1 · Case Manager', short: 'Case Manager', days: 10 }, 2: { label: 'L2 · OSSC Head (IPF Joint Secretary)', short: 'OSSC Head', days: 15 }, 3: { label: 'L3 · ICC chaired by the CEO', short: 'ICC / CEO', days: 30 } };
   var RAG = { green: ['On track', 'ok', 'good'], amber: ['At risk', 'warn', 'warning'], red: ['Off track', 'bad', 'critical'] };
 
   /* ---- Project page extras (brief §5.2; wireframe brief M15): zone, investment and jobs realised, documents,
@@ -158,12 +158,49 @@
     var C = O.charts; opts = opts || {};
     var max = Math.max.apply(null, projects.map(function (p) { return p.investment; }));
     var series = ['green', 'amber', 'red'].map(function (r) {
-      return { name: RAG[r][0], type: 'scatter', coordinateSystem: 'geo', data: projects.filter(function (p) { return p.rag === r; }).map(function (p) { return { name: p.name, value: p.xy.concat([p.investment]), id: p.id }; }),
+      return { name: RAG[r][0], type: 'scatter', coordinateSystem: 'geo', data: projects.filter(function (p) { return p.rag === r; }).map(function (p) { return { name: p.name, value: p.xy.concat([p.investment]), id: p.id, sector: (O.sector ? O.sector(p.sector).label : p.sector) }; }),
         symbolSize: function (v) { return 10 + Math.sqrt(v[2] / max) * 30; }, itemStyle: { color: C.STATUS[RAG[r][2]], borderColor: '#fff', borderWidth: 2, opacity: .9 }, emphasis: { scale: 1.2 } };
     });
-    return { tooltip: { trigger: 'item', formatter: function (x) { return '<b>' + O.esc(x.name) + '</b><br>' + O.fmt.nprShort(x.value[2]) + ' · ' + x.seriesName; } }, legend: { bottom: 0 },
+    return { tooltip: { trigger: 'item', formatter: function (x) { return '<b>' + O.esc(x.name) + '</b><br>' + O.esc((x.data && x.data.sector) || '') + '<br>' + O.fmt.nprShort(x.value[2]) + ' · ' + x.seriesName; } }, legend: { bottom: 0 },
       geo: { map: 'nepal', roam: !!opts.roam, layoutCenter: ['50%', '45%'], layoutSize: opts.size || '100%', itemStyle: { areaColor: '#e4ebf5', borderColor: '#fff', borderWidth: 1.5 }, emphasis: { disabled: true }, label: { show: true, color: C.MUTED, fontSize: 10 } }, series: series };
   }
 
-  O.pm = { LEVELS: LEVELS, RAG: RAG, state: pmState, list: list, get: get, approvals: approvals, sectorLabel: sectorLabel, ragChip: ragChip, age: age, ganttOption: ganttOption, mapOption: mapOption, TODAY: TODAY };
+  var RESP = { 2: 'OSSC Head (IPF Joint Secretary)', 3: 'ICC chaired by the CEO' };
+  /* Every escalation issue with its case, sector and responsible stakeholder (brief 2 §21) */
+  function allIssues(s) {
+    var st = pmState(s), out = [];
+    var add = function (i, prj) {
+      var bizId = (prj && prj.biz) || i.biz, c = bizId && O.engine.caseOf ? O.engine.caseOf(s, bizId) : null, b = bizId ? (s.businesses.find(function (x) { return x.id === bizId; }) || {}) : {};
+      var e = st.esc[i.id] || {}, x = Object.assign({}, i, e), cm = c && O.engine.caseManager(s, c);
+      x.caseId = c ? c.id : null; x.project = prj ? prj.id : i.project || null; x.business = b.name || (prj ? prj.name : '');
+      x.sector = b.sector || (prj ? prj.sector : ''); x.agencyShort = O.agency ? O.agency(x.agency).short : x.agency;
+      x.responsible = x.level === 1 ? (cm ? cm.name + ' (Case Manager)' : (prj && prj.acm ? prj.acm + ' (Aftercare Case Manager)' : 'Case Manager')) : RESP[x.level];
+      x.onAgenda = st.agenda.indexOf(x.id) > -1;
+      x.history = [{ at: i.raised, text: 'Raised at L' + (i.originLevel || i.level) + ' — ' + (i.impact || i.title) }].concat(e.history || []);
+      out.push(x);
+    };
+    list(s).forEach(function (p) { p.issues.forEach(function (i) { add(i, p); }); });
+    st.issues.filter(function (i) { return !i.project; }).forEach(function (i) { add(i, null); });
+    return out;
+  }
+  /* escalate one level, resolve, or put on the ICC agenda — keeping the history */
+  function moveIssue(s, id, kind, note) {
+    var st = pmState(s), cur = allIssues(s).find(function (x) { return x.id === id; }); if (!cur) return;
+    var e = st.esc[id] = Object.assign({ originLevel: cur.originLevel || cur.level }, st.esc[id]), p = O.persona() || {};
+    e.history = (e.history || []);
+    if (kind === 'esc') { e.level = cur.level + 1; e.escalatedOn = s.meta.today; e.history.push({ at: O.store.now(), by: p.id, text: 'Escalated from L' + cur.level + ' to L' + e.level + ' — ' + note }); O.notify.add(s, { to: 'role:manager', type: 'info', title: 'Issue escalated to L' + e.level, body: cur.title, link: '#/M15-04?lvl=' + e.level }); }
+    if (kind === 'res') { e.status = 'resolved'; e.history.push({ at: O.store.now(), by: p.id, text: 'Resolved at L' + cur.level + ' — ' + note }); }
+    if (kind === 'ag') { if (st.agenda.indexOf(id) === -1) st.agenda.push(id); e.history.push({ at: O.store.now(), by: p.id, text: 'Added to the ICC agenda — ' + note }); }
+    if (cur.caseId && O.engine.logCase) O.engine.logCase(s, cur.caseId, 'Issue ' + id + ': ' + e.history[e.history.length - 1].text);
+  }
+  /* an aftercare request escalated by the Case Manager becomes an L2 issue */
+  function escalateAftercare(s, t, note) {
+    var st = pmState(s), prj = list(s).find(function (p) { return p.biz === t.biz; });
+    st.issues.push({ id: 'IS-3' + String(100 + st.issues.length), project: prj ? prj.id : null, biz: t.biz, title: t.subject, agency: 'OIBN', level: 2, originLevel: 1, raised: s.meta.today, impact: 'Escalated from aftercare request ' + t.id + ': ' + note, status: 'open', source: 'aftercare', ref: t.id });
+  }
+  if (O.tasks) {
+    O.tasks.rule('manager', function (s) { return allIssues(s).filter(function (r) { return r.status === 'open' && r.level >= 2 && !r.onAgenda; }).map(function (r) { return { module: 'escalation', level: r.level, ref: r.id, caseId: r.caseId, label: 'Issue ' + r.id + ' at L' + r.level + ': ' + r.title, href: '#/M15-04?lvl=' + r.level }; }); });
+    O.tasks.rule('casemanager', function (s, p) { var mine = O.engine.casesFor(s, p).map(function (c) { return c.id; }); return allIssues(s).filter(function (r) { return r.status === 'open' && r.level === 1 && r.caseId && mine.indexOf(r.caseId) > -1; }).map(function (r) { return { module: 'escalation', level: 1, ref: r.id, caseId: r.caseId, label: 'L1 issue ' + r.id + ': ' + r.title, href: '#/M15-04?lvl=1' }; }); });
+  }
+  O.pm = { LEVELS: LEVELS, RAG: RAG, state: pmState, list: list, get: get, approvals: approvals, allIssues: allIssues, moveIssue: moveIssue, escalateAftercare: escalateAftercare, sectorLabel: sectorLabel, ragChip: ragChip, age: age, ganttOption: ganttOption, mapOption: mapOption, TODAY: TODAY };
 })(window.OSSC);

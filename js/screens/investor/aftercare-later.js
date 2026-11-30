@@ -48,17 +48,18 @@
   var SERVICES = [['M14-03', 'badge-percent', 'Incentive claims', 'Tax and customs concessions under the Industrial Enterprises Act'], ['M14-04', 'expand', 'Expansion and changes', 'Capacity, ownership or location changes'],
     ['M14-05', 'banknote', 'Repatriation', 'Dividends, loan repayments and sale proceeds'], ['M15-03', 'file-up', 'Progress update', 'Monthly report on your project'], ['M14-06', 'door-open', 'Exit and closure', 'Checklist for winding up or handover']];
   var CAT_IC = { A: 'shield-alert', B: 'wrench', C: 'lightbulb' };
-  var STEPS = ['Received', 'Acknowledged', 'In progress', 'Resolved'];
-  function stepOf(t) { return { acknowledged: 1, 'in progress': 2, resolved: 3 }[t.status] || 0; }
+  var STEPS = ['Received', 'Assigned to a case manager', 'In progress', 'Resolved'];
+  function stepOf(t) { return { assigned: 1, acknowledged: 1, 'in progress': 2, 'waiting for investor': 2, escalated: 2, resolved: 3 }[t.status] || 0; }
+  var AC_KIND = { received: ['Received — awaiting assignment', 'warn', 'inbox'], assigned: ['Assigned', 'info', 'user-round-check'], 'in progress': ['In progress', 'info', 'loader'], 'waiting for investor': ['Waiting for you', 'warn', 'user-round'], resolved: ['Resolved', 'ok', 'circle-check'], escalated: ['Escalated to the OSSC Head', 'bad', 'circle-arrow-up'] };
 
   /* ---------------- M14-07 Aftercare (sequential; New request / My aftercare requests) ---------------- */
   O.screen({
     id: 'M14-07', route: '/M14-07', aliases: ['/aftercare'], area: 'investor', roles: INV, title: 'Aftercare', keep: true,
     render: function (ctx) {
       var g = gate(ctx); if (g) return g;
-      var s = ctx.state, b = O.business(), prj = project(s, b), si = stageIdx(b), seg = segment(b), acm = s.users.find(function (u) { return u.id === 'u-case'; }) || { name: 'OSSC case manager', title: '' };
+      var s = ctx.state, b = O.business(), prj = project(s, b), si = stageIdx(b), seg = segment(b), cse = O.engine.caseOf(s, b.id), acm = (cse && O.engine.caseManager(s, cse)) || { name: 'Not assigned yet', title: '' };
       var tab = ctx.query.tab === 'mine' ? 'mine' : 'new', list = tickets(s, b).sort(function (x, y) { return x.at < y.at ? 1 : -1; }), open = list.filter(function (t) { return t.status !== 'resolved'; }).length;
-      var st = function (t) { return t.status === 'resolved' ? ui.chip('Resolved', 'ok', 'circle-check') : t.status === 'in progress' ? ui.chip('In progress', 'info', 'loader') : ui.chip('Acknowledged', 'idle', 'check'); };
+      var st = function (t) { var k = AC_KIND[t.status] || [t.status, 'idle', 'circle']; return ui.chip(k[0], k[1], k[2]); };
       var body = '';
       if (tab === 'new') {
         body = '<h4 class="aft-h">' + icon('life-buoy') + ' Ask your case manager for help</h4><div class="aft-list">' + CATS.map(function (c, i) {
@@ -78,7 +79,9 @@
           return '<details class="aft-row aft-req"' + (ctx.query.open === t.id ? ' open' : '') + '><summary class="aft-row-head"><span class="aft-ic cls-' + t.cls + '">' + icon(CAT_IC[t.cls]) + '</span><div class="grow"><b>' + esc(t.subject) + '</b><div class="text-xs text-muted">' + t.id + ' · ' + esc(t.cat) + ' · raised ' + O.fmt.date(t.at) + '</div></div>' + st(t) + icon('chevron-down') + '</summary>' +
             '<div class="aft-detail">' + ui.hstepper(STEPS.map(function (x, i) { return { label: x, state: i < k || (k === 3 && i === 3) ? 'done' : i === k ? 'current' : '' }; })) +
             '<dl class="kv mt-4"><dt>Class</dt><dd>' + esc(c.label) + '</dd><dt>Resolve by</dt><dd>' + O.fmt.date(O.clock.addWorkingDays(t.at, c.resolve)) + '</dd>' + (t.detail ? '<dt>Your details</dt><dd>' + esc(t.detail) + '</dd>' : '') + '</dl>' +
-            (t.updates || []).concat(t.note ? [{ by: 'acm', text: t.note }] : []).map(function (u) { return '<div class="msg off"><b>' + esc(acm.name) + ' (case manager)</b><p class="mb-0">' + esc(u.text) + '</p></div>'; }).join('') +
+            '<div class="text-sm mt-2">' + icon('user-round-check', 'ic-sm') + ' Case manager: <b>' + esc(t.assignedTo ? ((s.users.find(function (u) { return u.id === t.assignedTo; }) || {}).name || '') : 'not assigned yet — the OSSC assigns one') + '</b></div>' +
+            (t.history || []).filter(function (h) { return h.kind === 'update' || h.status === 'assigned'; }).map(function (h) { var hu = s.users.find(function (u) { return u.id === h.by; }) || {}; return '<div class="msg off"><b>' + esc(hu.name || 'OSSC') + (hu.role === 'casemanager' ? ' (case manager)' : hu.role === 'manager' ? ' (OSSC Manager)' : '') + '</b> · <span class="text-xs text-muted">' + O.fmt.dateTime(h.at) + '</span><p class="mb-0">' + esc(h.text) + '</p></div>'; }).join('') +
+            (t.status === 'waiting for investor' ? '<div class="field mt-2"><label>Your answer to the case manager</label><textarea class="textarea" rows="2" data-ac-reply="' + t.id + '"></textarea></div><button class="btn btn-primary btn-sm" data-ac-send="' + t.id + '">' + icon('send', 'ic-sm') + 'Send</button>' : '') +
             (t.status === 'resolved' ? (t.csat ? '<p class="text-xs text-muted mb-0">You rated this ' + t.csat + ' / 5. Thank you.</p>' : '<div class="row gap-2 mt-2"><span class="text-sm">How satisfied are you?</span>' + [1, 2, 3, 4, 5].map(function (n) { return '<button class="btn btn-ghost btn-sm" data-csat="' + t.id + '" data-n="' + n + '">' + n + '</button>'; }).join('') + '</div>') : '') +
             '</div></details>';
         }).join('') + '</div>' : ui.empty({ icon: 'inbox', title: 'No aftercare requests yet', text: 'Start one from the New request tab.' });
@@ -102,16 +105,24 @@
       O.on(root, 'click', '[data-send]', function (e, el) {
         var i = +el.getAttribute('data-send'), f = O.$('[data-form="' + i + '"]', root), c = CATS[i], subj = O.$('[data-subj]', f).value.trim(), det = O.$('[data-det]', f).value.trim();
         if (subj.length < 5) { ui.toast('Add a subject', 'Say in one line what you need.', 'warn'); return; }
-        O.simulate({ system: 'agency', title: 'Aftercare request', subtitle: 'OSSC aftercare module', steps: ['Creating the request…', 'Assigning to your case manager…'], result: 'Request acknowledged' }).then(function () {
+        O.simulate({ system: 'agency', title: 'Aftercare request', subtitle: 'OSSC aftercare module', steps: ['Creating the request…', 'Sending it to the OSSC for assignment…'], result: 'Request received' }).then(function () {
           var id;
           O.store.update(function (s) {
             var b = O.business(); id = 'AC-2026-0' + (340 + L(s).tickets.length);
-            L(s).tickets.unshift({ id: id, biz: b.id, cat: c[0], cls: c[1], subject: subj, detail: det, at: s.meta.today, status: 'acknowledged', note: 'Received. I will contact the agency and update you within ' + CLASSES[c[1]].ack + ' working day.' });
-            O.notify.add(s, { to: 'u-case', type: 'info', title: 'New aftercare request (Class ' + c[1] + ')', body: b.name + ': ' + subj, link: '#/M14-07' });
-            O.notify.add(s, { to: ctx.persona.id, type: 'info', title: 'Aftercare request ' + id, body: 'Acknowledged by your case manager — Class ' + c[1] + ', resolve within ' + CLASSES[c[1]].resolve + ' working days.', link: '#/M14-07?tab=mine&open=' + id });
+            var t = { id: id, biz: b.id, cat: c[0], cls: c[1], subject: subj, detail: det, at: s.meta.today, status: 'received', csat: null, history: [] };
+            L(s).tickets.unshift(t);
+            O.engine.ac.add(s, t, 'Request raised' + (ctx.persona.role === 'casemanager' ? ' by the case manager on behalf of the investor' : ' by the investor'), 'received');
+            O.notify.add(s, { to: 'role:manager', type: 'info', title: 'New aftercare request (Class ' + c[1] + ') — assign a case manager', body: b.name + ': ' + subj, link: '#/manager?tab=aftercare&open=' + id });
+            O.notify.add(s, { to: ctx.persona.id, type: 'info', title: 'Aftercare request ' + id, body: 'Received by the OSSC — Class ' + c[1] + ', resolve within ' + CLASSES[c[1]].resolve + ' working days. A case manager is assigned next.', link: '#/M14-07?tab=mine&open=' + id });
           }, { action: 'Aftercare request raised', target: id });
-          ui.toast('Request ' + id + ' sent', 'Your case manager has been notified.', 'ok'); O.go('/M14-07?tab=mine&open=' + id);
+          ui.toast('Request ' + id + ' sent', 'The OSSC assigns it to your case manager.', 'ok'); O.go('/M14-07?tab=mine&open=' + id);
         });
+      });
+      O.on(root, 'click', '[data-ac-send]', function (e, el) {
+        var id = el.getAttribute('data-ac-send'), txt = (O.$('[data-ac-reply="' + id + '"]', root) || {}).value || '';
+        if (txt.trim().length < 3) { ui.toast('Write your answer first', '', 'warn'); return; }
+        O.store.update(function (s) { var t = O.engine.ac.get(s, id); O.engine.ac.add(s, t, 'Investor: ' + txt.trim(), 'in progress', { kind: 'update' }); if (t.assignedTo) O.notify.add(s, { to: t.assignedTo, type: 'info', title: 'The investor answered ' + id, body: txt.trim(), link: '#/cm/aftercare/' + id }); }, { action: 'Aftercare information sent', target: id });
+        ui.toast('Sent to your case manager', '', 'ok'); O.router.refresh();
       });
       O.on(root, 'click', '[data-csat]', function (e, el) {
         var id = el.getAttribute('data-csat'), n = +el.getAttribute('data-n');

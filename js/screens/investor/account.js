@@ -120,36 +120,93 @@
     }
   });
 
-  /* ---------------- M11-07 Inter-agency consultation ---------------- */
+  /* ---------------- M11-07 Inter-agency consultation (brief 2 §13) ----------------
+     Received (to answer) and Sent lists for the selected organisation; the OSSC Manager sees all and
+     monitors. A consultation never moves the application or its decision to the consulted agency. */
+  function cChip(c) { var st = E().consult.status(c), k = E().consult.ST[st] || [st, 'idle']; return ui.chip(k[0], k[1]); }
+  function docTitle(s, id) { var d = (s.documents || []).find(function (x) { return x.id === id; }); return d ? d.title + (d.number ? ' · ' + d.number : '') : id; }
   O.screen({
     id: 'M11-07', route: '/M11-07', area: 'agency', roles: ['agency', 'manager'], title: 'Inter-agency consultation', keep: true,
     render: function (ctx) {
-      var s = ctx.state, p = ctx.persona, list = s.consultations || [], app = ctx.query.app;
-      var mine = s.applications.filter(function (a) { return (p.agency === 'OIBN' || a.agency === p.agency) && O.workflow.isOpen(a.status); });
-      return head('Inter-agency consultation', 'Ask another agency for comments with a deadline. Replies appear in the case.', [{ label: 'Officer home', href: '#/M11-01' }, { label: 'Consultation' }]) +
-        '<div class="grid" style="grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);align-items:start"><div class="card"><div class="card-head"><h4>Consultations</h4></div>' + ui.table([
-          { key: 'c', label: 'Case', render: function (c) { return '<a href="#/M11-03/' + c.appId + '"><b>' + c.appId + '</b></a>'; } }, { key: 't', label: 'Asked', render: function (c) { return esc(O.agency(c.to).short); } },
-          { key: 'q', label: 'Question', render: function (c) { return esc(c.question) + (c.reply ? '<div class="msg me mt-2 mb-0"><b>' + esc(O.agency(c.to).short) + ':</b> ' + esc(c.reply) + '</div>' : ''); } },
-          { key: 'd', label: 'Due', render: function (c) { return O.fmt.date(c.due); } }, { key: 's', label: 'Status', render: function (c) { return c.reply ? ui.chip('Replied', 'ok') : ui.chip('Waiting', 'warn'); } },
-          { key: 'x', label: '', sort: false, render: function (c) { return c.reply ? '' : '<button class="btn btn-secondary btn-sm" data-sim="' + c.id + '">Simulate reply</button>'; } }], list, { empty: 'No consultations yet.' }) + '</div>' +
-        '<div class="card card-pad"><h4>' + icon('messages-square') + ' Ask another agency</h4><div class="field"><label>Case</label><select class="select" data-ca>' + mine.map(function (a) { return '<option value="' + a.id + '"' + (a.id === app ? ' selected' : '') + '>' + a.id + ' — ' + esc(O.service(a.serviceId).name) + '</option>'; }).join('') + '</select></div>' +
-          '<div class="field"><label>Agency</label><select class="select" data-to>' + O.data.agencies.filter(function (a) { return a.id !== p.agency; }).map(function (a) { return '<option value="' + a.id + '"' + (a.id === 'MOFE' ? ' selected' : '') + '>' + esc(a.name) + '</option>'; }).join('') + '</select></div>' +
-          '<div class="field"><label>Question</label><textarea class="textarea" data-q rows="3">Please confirm that the IEE approval for the plant site covers the revised capacity of 3,000 tonnes per day.</textarea></div>' +
-          '<div class="field"><label>Reply needed within</label><select class="select" data-d><option value="5">5 working days</option><option value="3">3 working days</option></select></div><button class="btn btn-primary" data-ask>' + icon('send') + 'Send request</button></div></div>';
+      var s = ctx.state, p = ctx.persona, mgr = p.role === 'manager', org = p.agency, q = ctx.query, all = s.consultations || [];
+      var open = q.open && all.find(function (c) { return c.id === q.open; });
+      if (open) {
+        var c = open, a = E().app(s, c.appId) || {}, b = s.businesses.find(function (x) { return x.id === a.businessId; }) || {}, st = E().consult.status(c);
+        var isTo = !mgr && c.to === org, isFrom = !mgr && c.from === org;
+        var actions = '';
+        if (isTo && (st === 'awaiting response' || st === 'under review')) actions = '<div class="card card-pad"><h4>' + icon('reply') + ' Your response</h4><div class="field"><label>Opinion / response <span class="req">*</span></label><textarea class="textarea" rows="4" data-cr></textarea></div>' +
+          '<div class="row gap-2 row-wrap"><button class="btn btn-secondary btn-sm" data-cup>' + icon('paperclip', 'ic-sm') + 'Attach supporting document</button><span class="text-xs text-muted" data-cupn>' + ((ctx.state.session.cAttach || {})[c.id] || []).length + ' attached</span></div>' +
+          '<div class="row gap-2 mt-4"><button class="btn btn-primary" data-csend>' + icon('send') + 'Submit response</button></div><hr><div class="field"><label>Need more information first?</label><input class="input" data-cq placeholder="Your question to ' + esc(O.agency(c.from).short) + '"></div><button class="btn btn-ghost btn-sm" data-cask>' + icon('message-circle-question', 'ic-sm') + 'Request clarification</button></div>';
+        if (isFrom && st === 'clarification requested') actions = '<div class="card card-pad"><h4>' + icon('message-circle-question') + ' Clarification requested</h4><p class="text-sm">' + esc(((c.clarifications || []).slice(-1)[0] || {}).q || '') + '</p><div class="field"><label>Your answer <span class="req">*</span></label><textarea class="textarea" rows="3" data-ca2></textarea></div><button class="btn btn-primary" data-cclar>' + icon('send') + 'Send answer</button></div>';
+        if (isFrom && st === 'response submitted') actions = '<div class="card card-pad"><h4>' + icon('check-check') + ' Review the response</h4><p class="text-sm">The response is part of the case. ' + esc(O.agency(c.from).short) + ' keeps the application and the decision.</p><div class="field"><label>Note (optional)</label><input class="input" data-cnote></div><div class="row gap-2"><button class="btn btn-primary" data-cclose>' + icon('check') + 'Accept response and continue processing</button><a class="btn btn-secondary" href="#/M11-03/' + c.appId + '">Open the case</a></div></div>';
+        if (mgr) actions = ui.alert('info', 'Monitoring view', 'The OSSC Manager follows the consultation; the agencies exchange opinions and ' + esc(O.agency(c.from).short) + ' keeps the decision.');
+        return head('Consultation ' + c.id, esc(c.subject || c.question), [{ label: 'Inter-agency consultation', href: '#/M11-07' }, { label: c.id }]) +
+          '<div class="grid" style="grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);align-items:start"><div class="col gap-4">' +
+            '<div class="card card-pad"><div class="row row-between"><h4 class="mb-0">' + esc(c.subject || 'Consultation') + '</h4>' + cChip(c) + '</div><dl class="kv mt-2"><dt>From → to</dt><dd>' + esc(O.agency(c.from).name) + ' → ' + esc(O.agency(c.to).name) + '</dd><dt>Priority</dt><dd>' + esc(c.priority || 'Normal') + '</dd><dt>Response due</dt><dd>' + O.fmt.date(c.due) + '</dd><dt>Raised</dt><dd>' + (c.at ? O.fmt.dateTime(c.at) : '—') + '</dd></dl>' +
+              '<div class="msg off mt-2"><b>' + esc(O.agency(c.from).short) + '</b><p class="mb-0">' + esc(c.question) + '</p></div>' +
+              (c.clarifications || []).map(function (x) { return '<div class="msg off"><b>' + esc(O.agency(c.to).short) + ' asks:</b> ' + esc(x.q) + (x.a ? '<div class="mt-1"><b>' + esc(O.agency(c.from).short) + ':</b> ' + esc(x.a) + '</div>' : '') + '</div>'; }).join('') +
+              (c.reply ? '<div class="msg me"><b>' + esc(O.agency(c.to).short) + ' response</b> <span class="text-xs text-muted">' + (c.repliedAt ? O.fmt.dateTime(c.repliedAt) : '') + '</span><p class="mb-0">' + esc(c.reply) + '</p>' + ((c.replyDocs || []).length ? '<div class="text-xs mt-1">' + icon('paperclip', 'ic-sm') + ' ' + c.replyDocs.map(function (d) { return esc(docTitle(s, d)); }).join(', ') + '</div>' : '') + '</div>' : '') + '</div>' +
+            actions + '</div>' +
+          '<aside class="col gap-4"><div class="card card-pad"><h4>' + icon('file-text') + ' Application</h4><dl class="kv"><dt>Case</dt><dd>' + (mgr && E().caseOf(s, a.businessId) ? '<a href="#/case/' + E().caseOf(s, a.businessId).id + '">' + esc(E().caseOf(s, a.businessId).id) + '</a>' : esc((E().caseOf(s, a.businessId) || {}).id || '—')) + '</dd><dt>Application</dt><dd>' + esc(a.id || c.appId) + '</dd><dt>Service</dt><dd>' + esc(a.serviceId ? O.service(a.serviceId).name : '') + '</dd><dt>Business</dt><dd>' + esc(b.name || '') + '</dd><dt>Sector</dt><dd>' + esc(O.sector(b.sector).label) + '</dd><dt>Status</dt><dd>' + (a.status ? ui.statusChip(a.status) : '') + '</dd><dt>Owner of the decision</dt><dd>' + esc(O.agency(c.from).short) + '</dd></dl></div>' +
+            '<div class="card card-pad"><h4>' + icon('paperclip') + ' Shared documents</h4>' + ((c.docs || []).length ? '<ul class="text-sm" style="padding-left:18px;margin:0">' + c.docs.map(function (d) { return '<li>' + esc(docTitle(s, d)) + '</li>'; }).join('') + '</ul>' : '<p class="text-sm text-muted mb-0">No documents shared.</p>') + '</div>' +
+            '<div class="card card-pad"><h4>' + icon('history') + ' History</h4><ul class="timeline">' + (c.history || []).slice().reverse().map(function (h) { return '<li class="done"><span class="tl-dot"></span><div class="tl-title">' + esc(h.text) + '</div><div class="tl-meta">' + O.fmt.dateTime(h.at) + '</div></li>'; }).join('') + '</ul></div></aside></div>';
+      }
+      var tab = mgr ? 'all' : (q.tab || 'received');
+      var list = all.filter(function (c) { return mgr || (tab === 'received' ? c.to === org : c.from === org); });
+      var term = (q.q || '').toLowerCase(); list = list.filter(function (c) { return !term || (c.id + ' ' + c.appId + ' ' + (c.subject || '') + ' ' + c.question + ' ' + O.agency(c.from).short + ' ' + O.agency(c.to).short).toLowerCase().indexOf(term) > -1; });
+      return head('Inter-agency consultation', mgr ? 'All consultations between participating agencies — monitoring view.' : esc(O.agency(org).name) + ' · raise a consultation from the case view (Raise consultation request). The application stays with the agency that processes it.', [{ label: mgr ? 'Single window overview' : 'Agency dashboard', href: mgr ? '#/manager' : '#/M11-01' }, { label: 'Consultation' }]) +
+        (mgr ? '' : '<div class="tabs mb-2">' + [['received', 'Received — to answer'], ['sent', 'Sent by us']].map(function (t) { var n = all.filter(function (c) { return t[0] === 'received' ? c.to === org : c.from === org; }).length; return '<a href="#/M11-07?tab=' + t[0] + '" class="' + (tab === t[0] ? 'active' : '') + '">' + t[1] + ' (' + n + ')</a>'; }).join('') + '</div>') +
+        '<div class="card card-pad md-bar"><input class="input" data-cq-s placeholder="Search consultation, application, subject or agency…" value="' + esc(q.q || '') + '"></div>' +
+        '<div class="card mt-2">' + ui.table([
+          { key: 'id', label: 'Consultation', render: function (c) { return O.ui.rippleFor(c.id) + '<a href="#/M11-07?open=' + c.id + '"><b>' + esc(c.id) + '</b></a>'; } },
+          { key: 'a', label: 'Application', render: function (c) { return esc(c.appId); } }, { key: 'f', label: 'From → to', render: function (c) { return esc(O.agency(c.from).short + ' → ' + O.agency(c.to).short); } },
+          { key: 's', label: 'Subject', render: function (c) { return esc(c.subject || c.question.slice(0, 80)); } }, { key: 'p', label: 'Priority', render: function (c) { return c.priority === 'High' ? ui.chip('High', 'bad') : '<span class="text-xs text-muted">Normal</span>'; } },
+          { key: 'd', label: 'Due', render: function (c) { return O.fmt.date(c.due) + (!c.reply && c.due < s.meta.today ? ' ' + ui.chip('Overdue', 'bad') : ''); } }, { key: 'st', label: 'Status', render: cChip }], list, { rowLink: function (c) { return '#/M11-07?open=' + c.id; }, emptyTitle: 'No consultations', empty: tab === 'received' ? 'No other agency has asked you anything.' : 'Raise one from a case with Raise consultation request.' }) + '</div>';
     },
     mount: function (ctx, root) {
-      O.on(root, 'click', '[data-ask]', function () {
-        var appId = O.$('[data-ca]', root).value, to = O.$('[data-to]', root).value;
-        O.store.update(function (s) { s.consultations = s.consultations || []; s.consultations.unshift({ id: O.uid('ic'), appId: appId, from: ctx.persona.agency, to: to, question: O.$('[data-q]', root).value, due: O.clock.addWorkingDays(s.meta.today, +O.$('[data-d]', root).value), reply: null }); var a = E().app(s, appId); if (a && a.status === 'scrutiny') O.workflow.transition(s, a, 'referred', { note: 'Referred to ' + O.agency(to).short + ' for comment' }); }, { action: 'Inter-agency consultation sent', target: appId });
-        ui.toast('Request sent to ' + O.agency(to).short, 'The case shows "Referred" until the reply arrives.', 'ok'); O.router.refresh();
+      var id = ctx.query.open, search = O.$('[data-cq-s]', root);
+      if (search) search.addEventListener('change', function () { O.go('/M11-07?' + (ctx.query.tab ? 'tab=' + ctx.query.tab + '&' : '') + 'q=' + encodeURIComponent(search.value)); });
+      if (!id) return;
+      var c0 = E().consult.get(O.store.get(), id);
+      if (c0 && ctx.persona.role === 'agency' && c0.to === ctx.persona.agency && E().consult.status(c0) === 'awaiting response') O.store.update(function (s) { E().consult.open(s, E().consult.get(s, id)); });
+      O.on(root, 'click', '[data-cup]', function () {
+        O.simulate({ system: 'agency', title: 'Attach document', steps: ['Uploading…', 'Saved to the case file'], result: 'Attached' }).then(function () {
+          O.store.update(function (s) { var a = E().app(s, E().consult.get(s, id).appId), did = O.uid('d'); s.documents.unshift({ id: did, businessId: a.businessId, type: 'agency-opinion', title: O.agency(ctx.persona.agency).short + ' supporting note for ' + id, issuer: O.agency(ctx.persona.agency).name, number: 'NOTE-' + String(Date.now()).slice(-4), issued: s.meta.today, verified: true }); s.session.cAttach = s.session.cAttach || {}; (s.session.cAttach[id] = s.session.cAttach[id] || []).push(did); });
+          var n = O.$('[data-cupn]', root); if (n) n.textContent = (O.store.get().session.cAttach[id] || []).length + ' attached';
+        });
       });
-      O.on(root, 'click', '[data-sim]', function (e, el) {
-        var id = el.getAttribute('data-sim');
-        O.store.update(function (s) { var c = s.consultations.find(function (x) { return x.id === id; }); c.reply = 'Confirmed. The IEE approval covers up to 3,000 tonnes per day; no further study is needed.'; var a = E().app(s, c.appId); if (a && a.status === 'referred') O.workflow.transition(s, a, 'scrutiny', { note: 'Comment received from ' + O.agency(c.to).short }); (a.notes = a.notes || []).push({ by: 'system', at: O.store.now(), text: O.agency(c.to).short + ': ' + c.reply }); }, { action: 'Consultation reply received' });
-        O.router.refresh();
+      O.on(root, 'click', '[data-csend]', function () {
+        var t = O.$('[data-cr]', root).value.trim(); if (t.length < 5) { ui.toast('Write the response first', '', 'warn'); return; }
+        O.store.update(function (s) { E().consult.reply(s, E().consult.get(s, id), t, (s.session.cAttach || {})[id] || []); if (s.session.cAttach) delete s.session.cAttach[id]; }, { action: 'Consultation response submitted', target: id });
+        ui.toast('Response submitted', 'Sent back to ' + O.agency(E().consult.get(O.store.get(), id).from).short + '.', 'ok'); O.router.refresh();
       });
+      O.on(root, 'click', '[data-cask]', function () { var q = O.$('[data-cq]', root).value.trim(); if (q.length < 5) { ui.toast('Write your question first', '', 'warn'); return; } O.store.update(function (s) { E().consult.askClarification(s, E().consult.get(s, id), q); }, { action: 'Consultation clarification requested', target: id }); ui.toast('Clarification requested', '', 'ok'); O.router.refresh(); });
+      O.on(root, 'click', '[data-cclar]', function () { var a = O.$('[data-ca2]', root).value.trim(); if (a.length < 3) { ui.toast('Write the answer first', '', 'warn'); return; } O.store.update(function (s) { E().consult.clarify(s, E().consult.get(s, id), a); }, { action: 'Consultation clarified', target: id }); ui.toast('Answer sent', '', 'ok'); O.router.refresh(); });
+      O.on(root, 'click', '[data-cclose]', function () { var n = (O.$('[data-cnote]', root) || {}).value || ''; O.store.update(function (s) { E().consult.close(s, E().consult.get(s, id), n.trim()); }, { action: 'Consultation closed', target: id }); ui.toast('Consultation closed', 'Processing of the application continues.', 'ok'); O.router.refresh(); });
     }
   });
+
+  /* Raise a consultation from the case view (brief 2 §13.1) */
+  O.raiseConsultation = function (appId) {
+    var s = O.store.get(), a = E().app(s, appId), org = a.agency;
+    var docs = (a.docs || []).map(function (id) { return (s.documents || []).find(function (d) { return d.id === id; }); }).filter(Boolean);
+    var m = ui.modal({ title: 'Raise consultation request', size: 'lg', body:
+      '<dl class="kv"><dt>Case</dt><dd>' + esc((E().caseOf(s, a.businessId) || {}).id || '—') + '</dd><dt>Application / service</dt><dd>' + esc(a.id + ' · ' + O.service(a.serviceId).name) + '</dd><dt>Requesting agency</dt><dd>' + esc(O.agency(org).name) + '</dd></dl>' +
+      '<div class="field"><label>Receiving agency <span class="req">*</span></label><select class="select" data-cto><option value="">Choose a participating agency…</option>' + O.orgs().filter(function (o) { return o.id !== org; }).map(function (o) { return '<option value="' + o.id + '">' + esc(o.short + ' — ' + o.name) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="field"><label>Subject <span class="req">*</span></label><input class="input" data-csub placeholder="e.g. Does the IEE cover the revised capacity?"></div>' +
+      '<div class="field"><label>Consultation details <span class="req">*</span></label><textarea class="textarea" rows="4" data-cdet placeholder="Your questions and the context the other agency needs"></textarea></div>' +
+      '<div class="field"><label>Documents to share</label>' + (docs.length ? '<div class="ins-ag">' + docs.map(function (d) { return '<label class="check"><input type="checkbox" value="' + d.id + '" data-cdoc checked><span>' + esc(d.title) + '</span></label>'; }).join('') + '</div>' : '<p class="text-sm text-muted mb-0">No documents on this application.</p>') + '</div>' +
+      '<div class="grid grid-2"><div class="field"><label>Response due</label><select class="select" data-cdue><option value="5">5 working days (standard)</option><option value="3">3 working days</option><option value="10">10 working days</option></select></div><div class="field"><label>Priority</label><select class="select" data-cpri><option>Normal</option><option>High</option></select></div></div><div data-cerr></div>',
+      foot: '<button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" data-csub-go>' + icon('send') + 'Submit consultation request</button>' });
+    O.on(m.el, 'click', '[data-csub-go]', function () {
+      var to = O.$('[data-cto]', m.el).value, sub = O.$('[data-csub]', m.el).value.trim(), det = O.$('[data-cdet]', m.el).value.trim(), err = [];
+      if (!to) err.push('Choose the receiving agency.'); if (sub.length < 5) err.push('Enter a subject.'); if (det.length < 10) err.push('Enter the consultation details.');
+      if (err.length) { O.$('[data-cerr]', m.el).innerHTML = ui.alert('bad', err.join(' ')); return; }
+      var c;
+      O.store.update(function (st) { c = E().consult.raise(st, appId, { to: to, subject: sub, details: det, docs: O.$$('[data-cdoc]:checked', m.el).map(function (x) { return x.value; }), due: O.clock.addWorkingDays(st.meta.today, +O.$('[data-cdue]', m.el).value), priority: O.$('[data-cpri]', m.el).value }); }, { action: 'Consultation raised', target: appId });
+      m.close(); ui.toast('Consultation ' + c.id + ' sent to ' + O.agency(to).short, 'Their response appears in this case.', 'ok'); O.router.refresh();
+    });
+  };
 
   /* ---------------- M11-08 Assisted mode (OSSC desk) ---------------- */
   O.screen({

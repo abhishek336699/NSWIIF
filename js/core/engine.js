@@ -57,6 +57,31 @@
     });
   }
   E.applyMaster = applyMaster;
+
+  /* ---------- Required Document Master (brief 2 §22): reusable supporting-document definitions ----------
+     s.meta.master.documents = [{ id, code, name, category, description, formats, maxMb, validity, status }]
+     The code is the stable reference used by service forms and applications (never deleted, only deactivated). */
+  function docCat(t) {
+    return /passport|citizen|kyc|photo|identity/.test(t) ? 'Identity' : /incorporation|moa|aoa|pan|vat|board|share|registration|-reg|licen|certificate|jv-|power-of|recommendation|permit/.test(t) ? 'Business'
+      : /financ|bank|audit|tax|fee|loan|remit|budget|invest|fund|valuation/.test(t) ? 'Financial' : /report|design|technical|eia|iee|emp|study|plan|map|survey|equipment|tor|scheme|grid|spectrum|frequency|packing|drawing/.test(t) ? 'Technical' : 'Other';
+  }
+  var DOC_BASE = null;
+  function baseDocs() {
+    if (!DOC_BASE) DOC_BASE = O.clone((O.data && O.data.CAF_DOCS) || {});
+    return Object.keys(DOC_BASE).map(function (code, i) {
+      var name = DOC_BASE[code];
+      return { id: 'DOC-' + String(i + 1).padStart(3, '0'), code: code, name: name, category: docCat(code), description: 'A clear, complete scan of the ' + name.charAt(0).toLowerCase() + name.slice(1) + '.', formats: 'PDF, JPG, PNG', maxMb: 10,
+        validity: /passport|lease|permit|licen|clearance|insurance|visa/.test(code) ? 'Must be valid on the date of submission' : '', status: 'Active' };
+    });
+  }
+  O.docMaster = function (all) {
+    var st = O.store.peek(), m = st && st.meta && st.meta.master && st.meta.master.documents, l = m || baseDocs();
+    return all ? l : l.filter(function (d) { return d.status !== 'Inactive'; });
+  };
+  O.docByCode = function (code) { return O.docMaster(true).find(function (d) { return d.code === code; }) || null; };
+  E.docMasterBase = baseDocs;
+  /* Names in the master are the names shown everywhere (O.data.CAF_DOCS) */
+  O.store.subscribe(function (s) { var m = s && s.meta && s.meta.master && s.meta.master.documents; if (!m || !O.data.CAF_DOCS) return; baseDocs(); m.forEach(function (d) { O.data.CAF_DOCS[d.code] = d.name; }); });
   E.masterBase = function () { applyMaster(O.store.peek()); return BASE; };
   O.store.subscribe(function (s) { applyMaster(s); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { applyMaster(O.store.get()); });
@@ -119,11 +144,14 @@
   E.planLocked = function (s, plan) { return !!plan && (plan.locked || E.planApps(s, plan).length > 0); };
   /* Create a project (and a proposed company) for a new plan */
   E.newProject = function (s, user, a) {
-    var id = O.uid('b'), name = 'Proposed company — ' + (a.activity || 'new project');
+    var id = O.uid('b'), name = a.unitName || 'Proposed company — ' + (a.activity || 'new project');
     s.businesses.push({ id: id, name: name, type: a.investorType || 'domestic', status: 'new', sector: a.sector, activity: a.activity || '', location: { province: a.province || '', district: a.district || '', municipality: a.municipality || '', ward: '' },
       investment: a.investment || 0, foreignShare: a.investorType === 'foreign' ? 100 : a.investorType === 'jv' ? 51 : 0, uid: 'OSSC-B-' + String(Date.now()).slice(-6), companyNo: null, pan: null, completeness: 20,
       profile: { legalForm: 'Private limited company (proposed)', shareholders: [], directors: [{ name: user.name, nationality: user.nationality || '', role: 'Promoter' }], products: a.activity || '', capacity: a.capacity ? a.capacity + ' ' + (a.capacityUnit || '') : '', employees: { nepali: (a.staff || 0) - (a.foreignStaff || 0), foreign: a.foreignStaff || 0 } } });
     var u = s.users.find(function (x) { return x.id === user.id; }); u.businesses = (u.businesses || []).concat([id]);
+    /* Every new project is an investment case; the OSSC Manager assigns a Case Manager */
+    s.cases = s.cases || [];
+    s.cases.push({ id: 'CASE-2026-' + String(100 + s.cases.length).padStart(3, '0'), businessId: id, investorId: user.id, caseManagerId: null, assignedAt: null, openedAt: O.store.now() });
     var prj = { id: 'PRJ-' + id.slice(2).toUpperCase(), businessId: id, name: (a.activity || 'Project') + ' — ' + (a.municipality || a.district || a.province || 'Nepal'), stage: 'pre-registration', established: false };
     (s.projects = s.projects || []).push(prj);
     s.session.businessId = id;
@@ -132,11 +160,12 @@
   /* Save the KYA result as a NEW plan (never overwrites a plan linked to applications) */
   E.savePlan = function (s, user, answers, opts) {
     opts = opts || {};
-    var r = E.kya(answers), bizId = opts.businessId, prj;
+    var r = E.kya(answers), bizId = opts.businessId, prj, unit = s.session && s.session.pendingUnit;
+    if (unit) { delete s.session.pendingUnit; answers = Object.assign({}, answers, { unitName: unit }); }
     if (!bizId) {
       /* reuse the investor's own proposed company if it has no plan yet; otherwise start a new project */
       var free = (s.businesses || []).find(function (b) { return (user.businesses || []).indexOf(b.id) > -1 && b.status === 'new' && !(s.plans || []).some(function (p) { return p.businessId === b.id; }); });
-      if (free) { bizId = free.id; prj = (s.projects || []).find(function (x) { return x.businessId === free.id; }); }
+      if (free) { bizId = free.id; prj = (s.projects || []).find(function (x) { return x.businessId === free.id; }); if (unit) free.name = unit; }
     }
     if (!bizId) { prj = E.newProject(s, user, answers); bizId = prj.businessId; }
     if (!prj) { prj = { id: 'PRJ-' + bizId.slice(2).toUpperCase(), businessId: bizId, name: (answers.activity || 'Project'), stage: 'pre-registration', established: false }; (s.projects = s.projects || []).push(prj); }
@@ -229,9 +258,16 @@
       return a;
     });
     draft.status = 'submitted'; draft.paymentId = pay.id; draft.appIds = created.map(function (a) { return a.id; });
+    var acting = E.actingFor && E.actingFor(s, draft.businessId);
+    if (acting) {
+      created.forEach(function (a) { a.submittedBy = acting; a.assisted = true; if (draft.authorization) a.authorization = O.clone(draft.authorization); var last = a.timeline[a.timeline.length - 1]; if (last) last.note += ' — submitted by ' + acting.byName + ' (Case Manager) on behalf of ' + acting.onBehalfName; });
+      if (draft.authorization && O.authz) O.authz.record(s, draft.authorization, created.map(function (a) { return a.id; }), acting.caseId);
+      E.logCase(s, acting.caseId, 'Submitted on behalf of ' + acting.onBehalfName + ': ' + created.map(function (a) { return a.id + ' (' + O.service(a.serviceId).name + ')'; }).join(', ') + (draft.authorization ? ' · authorisation: ' + draft.authorization.label : ''), { kind: 'submit' });
+      var own = E.ownerOf(s, draft.businessId); if (own) O.notify.add(s, { to: own.id, type: 'submitted', title: 'Submitted for you by your case manager', body: created.length + ' application(s): ' + created.map(function (a) { return a.id; }).join(', '), link: '#/M9-02' });
+    }
     var plan = draft.planId && (s.plans || []).find(function (p) { return p.id === draft.planId; });
     if (plan) plan.locked = true; /* linked to applications: can no longer be removed or restarted (spec §7.2) */
-    if (user && draft.source !== 'assisted') { /* assisted mode notifies the investor itself */
+    if (user && draft.source !== 'assisted' && user.role === 'investor') { /* assisted mode and the Case Manager notify the investor themselves */
       if (pay.amount) O.notify.add(s, { to: user.id, type: 'payment', body: 'NPR ' + O.fmt.num(pay.amount) + ' received (' + pay.ref + '). E-receipt is in Payments.', link: '#/M8-04/' + pay.id });
       O.notify.add(s, { to: user.id, type: 'submitted', body: created.length + ' applications sent to ' + created.map(function (a) { return O.agency(a.agency).short; }).join(', ') + '.', link: '#/M9-02' });
     }
@@ -253,6 +289,8 @@
     var q = app.queries[app.queries.length - 1];
     if (!q) return;
     q.reply = { text: text, docs: docIds || [], by: by, at: O.store.now() };
+    var actingQ = E.actingFor && E.actingFor(s, app.businessId);
+    if (actingQ) { q.reply.onBehalf = actingQ; E.logCase(s, actingQ.caseId, 'Answered the query on ' + app.id + ' on behalf of ' + actingQ.onBehalfName, { kind: 'query' }); }
     /* attached documents replace older documents of the same type in the case */
     (docIds || []).forEach(function (id) {
       var d = E.doc(s, id);

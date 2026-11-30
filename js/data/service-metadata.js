@@ -170,6 +170,10 @@
     var m = O.data.baseServiceMeta(id);
     var ov = (O.data.formOverride && O.data.formOverride[id]) || O.data.savedFormDef(id);
     if (ov) m = Object.assign({}, m, { common: ov.common.slice(), fields: ov.fields.map(function (x) { return Object.assign({}, x); }), version: ov.version });
+    /* Required documents (brief 2 §23): [{ type, required, condition, order, note }] in the saved form; defaults: all mandatory */
+    var dl = ov && ov.docs ? ov.docs.slice().sort(function (a, b) { return (a.order || 0) - (b.order || 0); }) : m.docs.map(function (t, i) { return { type: t, required: true, order: i + 1 }; });
+    var rules = {}; dl.forEach(function (x) { rules[x.type] = x; });
+    m = Object.assign({}, m, { docs: dl.map(function (x) { return x.type; }), docRules: rules, authMethods: (ov && ov.authMethods) || ['esign', 'paper', 'otp'] });
     return Object.assign({ name: svc.name, orgId: svc.agency, stage: svc.stage }, m, { fields: m.fields.map(function (x, i) { return Object.assign({ order: i + 1 }, x); }) });
   };
   O.data.SERVICE_META = BY;

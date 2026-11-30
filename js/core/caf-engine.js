@@ -25,10 +25,14 @@
         if (common[cid].usedBy.indexOf(id) === -1) common[cid].usedBy.push(id);
       });
       m.fields.forEach(function (fd) { sections.service.fields.push(Object.assign({ key: id + '.' + fd.fieldId, svc: id, usedBy: [id] }, fd)); });
-      m.docs.forEach(function (t) { (docs[t] = docs[t] || { type: t, label: O.data.CAF_DOCS[t] || t, usedBy: [] }).usedBy.push(id); });
+      m.docs.forEach(function (t, i) {
+        var r = (m.docRules || {})[t] || {}, x = docs[t] = docs[t] || { type: t, label: O.data.CAF_DOCS[t] || t, usedBy: [], required: false, notes: [], order: 999 };
+        x.usedBy.push(id); x.required = x.required || r.required !== false; x.order = Math.min(x.order, r.order || i + 1);
+        if (r.note) x.notes.push(r.note); if (r.condition) x.condition = r.condition;
+      });
     });
     Object.keys(sections).forEach(function (k) { if (k !== 'service') sections[k].fields.sort(function (a, b) { return (a.order || 0) - (b.order || 0); }); });
-    return { services: serviceIds.slice(), sections: sections, docs: Object.keys(docs).map(function (t) { return docs[t]; }), commonCount: Object.keys(common).length,
+    return { services: serviceIds.slice(), sections: sections, docs: Object.keys(docs).map(function (t) { return docs[t]; }).sort(function (a, b) { return a.order - b.order; }), commonCount: Object.keys(common).length,
       totalRequested: serviceIds.reduce(function (n, id) { var m = META(id); return n + m.common.length + m.fields.length; }, 0) };
   }
 
@@ -40,7 +44,9 @@
 
   /* Prefill from the investor's profile, business, approval plan and KYA */
   function prefill(s, d) {
-    var u = s.users.find(function (x) { return x.id === s.session.personaId; }) || {}, b = s.businesses.find(function (x) { return x.id === d.businessId; }) || {}, p = b.profile || {}, loc = b.location || {};
+    /* The applicant is the business's investor — also when an OSSC desk officer or Case Manager fills the form on their behalf */
+    var owner = O.engine.ownerOf ? O.engine.ownerOf(s, d.businessId) : null;
+    var u = owner || s.users.find(function (x) { return x.id === s.session.personaId; }) || {}, b = s.businesses.find(function (x) { return x.id === d.businessId; }) || {}, p = b.profile || {}, loc = b.location || {};
     var plan = d.planId && (s.plans || []).find(function (x) { return x.id === d.planId; });
     var k = Object.assign({}, (s.session.kyaDraft || {}).answers || {}, plan ? plan.answers : {});
     var sector = (O.data.SECTORS.find(function (x) { return x.id === (k.sector || b.sector); }) || {}).label;
@@ -80,7 +86,7 @@
     Object.keys(model.sections).forEach(function (k) {
       model.sections[k].fields.forEach(function (fd) { if (!visible(fd, d, pf)) return; var e = check(fd, value(d, pf, fd.key)); if (e) out.push({ step: k, key: fd.key, text: fd.label + (fd.svc ? ' (' + O.service(fd.svc).name + ')' : '') + ' ' + e }); });
     });
-    model.docs.forEach(function (doc) { if (!d.docs['type:' + doc.type]) out.push({ step: 'documents', key: 'doc:' + doc.type, text: doc.label + ' not attached' }); });
+    model.docs.forEach(function (doc) { if (doc.required !== false && !d.docs['type:' + doc.type]) out.push({ step: 'documents', key: 'doc:' + doc.type, text: doc.label + ' not attached' }); });
     return out;
   }
   /* Each agency receives only the fields and documents of its own service (spec §9.5) */

@@ -57,16 +57,16 @@
 
   /* ---------------- M8-06 Payment reconciliation ---------------- */
   function txns(s) {
-    var y = O.clock.addWorkingDays(s.meta.today, -1), names = s.businesses.map(function (b) { return b.name; });
+    var y = O.clock.addWorkingDays(s.meta.today, -1), names = s.businesses.map(function (b) { return b.name; }), ids = s.businesses.map(function (b) { return b.id; });
     var base = [['DOI', 25500], ['OCR', 9500], ['IRD', 1500], ['NRB', 5500], ['DOI', 52000], ['DOLOS', 11500], ['DOIMM', 8200], ['OCR', 24500], ['DOC', 3500], ['MOFE', 15500], ['DOI', 2260], ['NEA', 40500]];
     var list = base.map(function (x, i) {
       var amt = x[1], credited = amt, issue = null;
       if (i === 3) { credited = 0; issue = 'Not credited to the agency revenue account'; }
       if (i === 7) { credited = amt - 500; issue = 'Agency credit is NPR 500 less than collected'; }
       if (i === 10) { issue = 'Duplicate payment by the investor (same voucher paid twice)'; }
-      return { id: 'PAY-7712' + String(1000 + i * 37), at: y + 'T' + String(9 + Math.floor(i / 2)).padStart(2, '0') + ':' + String((i * 17) % 60).padStart(2, '0'), biz: names[i % names.length], agency: x[0], gateway: amt, settled: amt, credited: credited, issue: issue };
+      return { id: 'PAY-7712' + String(1000 + i * 37), at: y + 'T' + String(9 + Math.floor(i / 2)).padStart(2, '0') + ':' + String((i * 17) % 60).padStart(2, '0'), biz: names[i % names.length], bizId: ids[i % ids.length], agency: x[0], gateway: amt, settled: amt, credited: credited, issue: issue };
     });
-    s.payments.slice(0, 3).forEach(function (p) { list.unshift({ id: p.id, at: p.at, biz: (s.businesses.find(function (b) { return b.id === p.businessId; }) || {}).name, agency: (p.lines[0] || {}).agency || 'DOI', gateway: p.amount, settled: p.amount, credited: p.amount, issue: null }); });
+    s.payments.slice(0, 3).forEach(function (p) { list.unshift({ id: p.id, at: p.at, biz: (s.businesses.find(function (b) { return b.id === p.businessId; }) || {}).name, bizId: p.businessId, agency: (p.lines[0] || {}).agency || 'DOI', gateway: p.amount, settled: p.amount, credited: p.amount, issue: null }); });
     return list;
   }
   O.screen({
@@ -85,7 +85,7 @@
         '<div class="card"><div class="card-head"><h4>' + icon('files') + ' Common reconciliation files</h4></div><div class="card-body col gap-2">' + [['connectIPS settlement file', 'From NCHL — every payment collected through the gateway', 'CSV'], ['Bank statement', 'Collection account of the OSSC at the settlement bank', 'CSV'], ['Agency revenue credit report', 'Credits to each agency\'s revenue account', 'CSV'], ['Reconciliation report', 'Matched and unmatched items, prepared by the OSSC finance desk', 'PDF / CSV']].map(function (f, i) {
             return '<div class="ticket row row-between"><span><b>' + f[0] + '</b><br><span class="text-xs text-muted">' + f[1] + ' · ' + f[2] + '</span></span>' + (ran ? '<span class="row gap-2">' + ui.chip(i === 3 ? (exc.length ? exc.length + ' unmatched' : 'All matched') : 'Received', i === 3 && exc.length ? 'warn' : 'ok') + '<button class="btn btn-ghost btn-sm" data-csv>' + icon('download', 'ic-sm') + '</button></span>' : ui.chip('Not fetched', 'idle')) + '</div>'; }).join('') +
           '<p class="text-xs text-muted mb-0">Unmatched items are followed up by the OSSC finance desk with the bank and the agency.</p></div></div></div>' +
-        '<div class="card mt-4">' + ui.table([{ key: 'id', label: 'Receipt', render: function (t) { return '<b>' + t.id + '</b>'; } }, { key: 'at', label: 'Paid', render: function (t) { return O.fmt.dateTime(t.at); } }, { key: 'biz', label: 'Paid by', render: function (t) { return esc(t.biz); } }, { key: 'agency', label: 'Agency', render: function (t) { return esc(O.agency(t.agency).short); } },
+        '<div class="card mt-4">' + ui.table([{ key: 'id', label: 'Receipt', render: function (t) { return '<b>' + t.id + '</b>'; } }, { key: 'at', label: 'Paid', render: function (t) { return O.fmt.dateTime(t.at); } }, { key: 'cs', label: 'Case', render: function (t) { var c = O.engine.caseOf(s, t.bizId); return c ? (ctx.persona.role === 'manager' ? '<a href="#/case/' + c.id + '">' + esc(c.id) + '</a>' : esc(c.id)) : '—'; } }, { key: 'biz', label: 'Paid by', render: function (t) { return esc(t.biz); } }, { key: 'agency', label: 'Agency', render: function (t) { return esc(O.agency(t.agency).short); } },
           { key: 'gateway', label: 'Gateway', num: true, render: function (t) { return O.fmt.num(t.gateway); } }, { key: 'settled', label: 'Bank', num: true, render: function (t) { return O.fmt.num(t.settled); } }, { key: 'credited', label: 'Agency credit', num: true, render: function (t) { return O.fmt.num(t.credited); } }, { key: 'st', label: 'Status', sort: false, render: status }], list) + '</div>';
     },
     mount: function (ctx, root) {

@@ -97,7 +97,8 @@
   ];
   E.raiseGrievance = function (s, user, g) {
     var L = E.GRIEVANCE_LEVELS[1];
-    var gr = Object.assign({ id: 'GRV-2026-' + String(310 + s.grievances.length), userId: user.id, businessId: s.session.businessId, level: 1, status: 'received',
+    var actG = E.actingFor && E.actingFor(s, s.session.businessId), ownG = actG && E.ownerOf(s, s.session.businessId);
+    var gr = Object.assign({ id: 'GRV-2026-' + String(310 + s.grievances.length), userId: (ownG || user).id, filedBy: actG || null, businessId: s.session.businessId, level: 1, status: 'received',
       filedAt: O.store.now(), deadline: O.clock.addWorkingDays(s.meta.today, L.days), ack: null, history: [], resolution: null, rating: null }, g);
     gr.history.push({ at: O.store.now(), level: 1, by: user.id, text: 'Grievance filed through the portal' });
     s.grievances.unshift(gr);

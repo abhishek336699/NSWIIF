@@ -42,7 +42,7 @@
   }
   function describe(t) { return typeof t === 'string' ? t : t.nodeType === 1 ? (t.getAttribute('data-k') || t.tagName.toLowerCase()) : '"' + t.text + '"'; }
   /* something is still happening on screen: integration simulation, AI typing or streaming, AI agent steps */
-  function busy() { return !!document.querySelector('.modal-backdrop .sim') || !!document.querySelector('.ai-typing') || !!document.querySelector('.ai-streaming') || !!document.querySelector('.ai-steps li.active'); }
+  function busy() { return !!document.querySelector('.ai-live') || !!document.querySelector('.modal-backdrop .sim') || !!document.querySelector('.ai-typing') || !!document.querySelector('.ai-streaming') || !!document.querySelector('.ai-steps li.active'); }
   async function idle(max) { var t0 = Date.now(); while (busy() && Date.now() - t0 < (max || 15000)) { await sleep(120); await held(); } }
   async function wait(t, ms) {
     var t0 = Date.now(), limit = ms || 12000, el;
@@ -69,11 +69,22 @@
   async function moveTo(el) {
     var r = el.getBoundingClientRect();
     if (r.top < 60 || r.bottom > innerHeight - 90) { el.scrollIntoView({ block: 'center', behavior: 'auto' }); await sleep(dur(250)); r = el.getBoundingClientRect(); }
+    await dodge(el); r = el.getBoundingClientRect();
     var c = ensureCursor(), x = Math.round(r.left + Math.min(r.width / 2, 40)), y = Math.round(r.top + r.height / 2);
     c.style.transitionDuration = dur(650) + 'ms';
     c.style.transform = 'translate(' + x + 'px,' + y + 'px)';
     ss(KEY + '-xy', { x: x, y: y });
     await sleep(dur(700));
+  }
+  /* the target must never sit under the Demo dock: scroll it clear, else move the dock to the other side */
+  function overlaps(a, b) { return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top; }
+  async function dodge(el) {
+    if (!bar || !bar.isConnected || bar.contains(el) || el.closest('.demo-drawer')) return;
+    bar.classList.remove('aside');
+    var r = el.getBoundingClientRect(), d = bar.getBoundingClientRect();
+    if (!overlaps(r, d)) return;
+    var before = r.top; window.scrollBy(0, r.bottom - d.top + 24); await sleep(dur(200)); r = el.getBoundingClientRect();
+    if (r.top === before || overlaps(r, bar.getBoundingClientRect())) bar.classList.add('aside');
   }
   function ripple() {
     var c = ensureCursor(), r = document.createElement('span'); r.className = 'player-ripple';
@@ -81,6 +92,8 @@
     r.style.left = m[1] + 'px'; r.style.top = m[2] + 'px'; document.body.appendChild(r); setTimeout(function () { r.remove(); }, 600);
   }
 
+  /* the Demo pill: inside the player dock while a journey plays */
+  function fab() { return document.querySelector('.player-dock .pl-demo') ? '.player-dock .pl-demo' : '.demo-fab'; }
   /* ---------- Actions used by the journey scripts ---------- */
   var P = {
     sleep: function (ms) { return sleep(dur(ms)); },
@@ -123,7 +136,7 @@
     /* Switch profile through the Demo menu, like the presenter */
     as: async function (id, o) {
       o = o || {};
-      if (!document.querySelector('.demo-drawer')) await P.click('.demo-fab', { after: 300 });
+      if (!document.querySelector('.demo-drawer')) await P.click(fab(), { after: 300 });
       var tab = find('[data-demo-tab="personas"]'); if (tab && !tab.classList.contains('active')) await P.click(tab, { after: 250 });
       await P.click('[data-persona="' + (id || 'guest') + '"]', { after: 700 });
       if (o.biz || o.org) O.store.update(function (s) { if (o.biz) s.session.businessId = o.biz; if (o.org) s.session.orgId = o.org; });
@@ -132,7 +145,7 @@
     },
     /* Demo menu → Time & data action */
     demo: async function (sel) {
-      if (!document.querySelector('.demo-drawer')) await P.click('.demo-fab', { after: 300 });
+      if (!document.querySelector('.demo-drawer')) await P.click(fab(), { after: 300 });
       var tab = find('[data-demo-tab="time"]'); if (tab && !tab.classList.contains('active')) await P.click(tab, { after: 250 });
       await P.click(sel, { after: 700 });
       if (O.demobar) O.demobar.close();
@@ -179,25 +192,46 @@
   var pauseResolve = null;
   async function held() { while (st && st.paused) await new Promise(function (r) { pauseResolve = r; setTimeout(r, 400); }); }
 
+  /* ---------- Player dock: the controls live inside the Demo pill (brief 2 §27–29) ----------
+     Minimised (default): Demo · Play/Pause · step x/n · expand chevron.
+     Expanded: journey, step x of n, progress, the list of done / current / pending steps, speed, Stop,
+     Replay — and Retry / Skip / Stop when a step fails (the dock opens itself then).
+     Minimising never interrupts playback; switching profile keeps the session. */
+  var lastExtra = '';
+  function expanded() { return !!ss(KEY + '-open'); }
   function caption(extra) {
     if (!st) return;
-    var j = JOURNEYS[st.id], s = j.steps[st.i] || {};
+    if (extra !== undefined) lastExtra = extra || '';
+    var j = JOURNEYS[st.id], n = j.steps.length, i = Math.min(st.i, n - 1), cur = j.steps[i] || {};
     ensureBar();
-    bar.querySelector('[data-pl-title]').textContent = 'Journey ' + j.id + ': ' + j.title;
-    bar.querySelector('[data-pl-step]').textContent = 'Step ' + Math.min(st.i + 1, j.steps.length) + ' of ' + j.steps.length + ' — ' + (extra || s.say || '');
-    bar.querySelector('[data-pl-pause]').innerHTML = O.icon(st.paused ? 'play' : 'pause', 'ic-sm') + (st.paused ? 'Resume' : 'Pause');
-    bar.querySelector('[data-pl-speed]').textContent = st.speed + '×';
-    bar.querySelector('.pl-prog span').style.width = Math.round(st.i / j.steps.length * 100) + '%';
+    bar.classList.toggle('open', expanded());
+    bar.classList.toggle('paused', !!st.paused);
+    var pct = Math.round(st.i / n * 100);
+    bar.querySelector('[data-pl-mini-step]').textContent = j.id + ' · ' + Math.min(st.i + 1, n) + '/' + n;
+    bar.querySelectorAll('[data-pl-pause]').forEach(function (b) { b.innerHTML = O.icon(st.paused ? 'play' : 'pause', 'ic-sm') + (b.classList.contains('pl-icon') ? '' : (st.paused ? 'Resume' : 'Pause')); b.title = st.paused ? 'Resume' : 'Pause'; });
+    bar.querySelector('[data-pl-toggle]').innerHTML = O.icon(expanded() ? 'chevron-down' : 'chevron-up', 'ic-sm');
+    bar.querySelector('[data-pl-toggle]').title = expanded() ? 'Minimise' : 'Show journey details';
+    bar.querySelectorAll('.pl-prog span').forEach(function (x) { x.style.width = pct + '%'; });
+    var panel = bar.querySelector('.pl-panel');
+    panel.querySelector('[data-pl-title]').textContent = 'Journey ' + j.id + ': ' + j.title;
+    panel.querySelector('[data-pl-step]').textContent = 'Step ' + Math.min(st.i + 1, n) + ' of ' + n + (st.paused ? ' · paused' : '') + ' — ' + (lastExtra || cur.say || '');
+    panel.querySelector('[data-pl-speed]').textContent = st.speed + '×';
+    var ol = panel.querySelector('.pl-steps');
+    ol.innerHTML = j.steps.map(function (x, k) { return '<li class="' + (k < st.i ? 'done' : k === st.i ? 'cur' : '') + '">' + O.icon(k < st.i ? 'circle-check' : k === st.i ? 'circle-play' : 'circle', 'ic-sm') + '<span>' + O.esc(x.say || 'Step ' + (k + 1)) + '</span></li>'; }).join('');
+    if (expanded()) { var c = ol.querySelector('li.cur'); if (c) ol.scrollTop = Math.max(0, c.offsetTop - ol.clientHeight / 2); }
   }
   function ensureBar() {
     if (bar && bar.isConnected) return bar;
-    bar = document.createElement('div'); bar.className = 'player-bar';
-    bar.innerHTML = '<div class="pl-main"><span class="pl-live">' + O.icon('circle-play', 'ic-sm') + '</span><div class="grow"><b data-pl-title></b><div data-pl-step class="text-sm"></div></div>' +
-      '<button class="pl-btn" data-pl-pause></button><button class="pl-btn" data-pl-speed title="Speed"></button><button class="pl-btn" data-pl-stop>' + O.icon('square', 'ic-sm') + 'Stop</button></div><div class="pl-prog"><span></span></div><div data-pl-msg></div>';
+    document.body.classList.add('demo-playing');
+    bar = document.createElement('div'); bar.className = 'player-dock';
+    bar.innerHTML = '<div class="pl-panel"><div class="pl-head"><span class="pl-live">' + O.icon('circle-play', 'ic-sm') + '</span><div class="grow"><b data-pl-title></b><div data-pl-step class="text-xs"></div></div></div>' +
+        '<div class="pl-prog"><span></span></div><ol class="pl-steps"></ol><div data-pl-msg></div>' +
+        '<div class="pl-ctrl"><button class="pl-btn" data-pl-pause></button><button class="pl-btn" data-pl-speed title="Playback speed"></button><button class="pl-btn" data-pl-replay-now title="Start the journey again">' + O.icon('rotate-ccw', 'ic-sm') + 'Replay</button><span class="grow"></span><button class="pl-btn pl-stop" data-pl-stop>' + O.icon('square', 'ic-sm') + 'Stop</button></div></div>' +
+      '<div class="pl-pill"><button class="pl-demo" data-open-demobar title="Demo menu"><span class="dot"></span>Demo</button><button class="pl-icon" data-pl-pause></button><span class="pl-mini" data-pl-mini-step></span><button class="pl-icon" data-pl-toggle></button><div class="pl-prog"><span></span></div></div>';
     document.body.appendChild(bar);
     return bar;
   }
-  function removeUi() { if (bar) bar.remove(); bar = null; if (cursor) cursor.remove(); cursor = null; }
+  function removeUi() { if (bar) bar.remove(); bar = null; if (cursor) cursor.remove(); cursor = null; document.body.classList.remove('demo-playing'); }
 
   async function run() {
     var j = JOURNEYS[st.id];
@@ -219,10 +253,11 @@
   }
   function problem(msg) {
     return new Promise(function (resolve) {
-      ensureBar();
+      ss(KEY + '-open', true); caption();
+      bar.classList.add('error');
       var box = bar.querySelector('[data-pl-msg]');
-      box.innerHTML = '<div class="pl-err">' + O.icon('triangle-alert', 'ic-sm') + '<span class="grow"><b>Step ' + (st.i + 1) + ' could not finish.</b> ' + O.esc(msg) + '</span><button class="pl-btn" data-pl-r="retry">Retry</button><button class="pl-btn" data-pl-r="skip">Skip step</button><button class="pl-btn" data-pl-r="stop">Stop</button></div>';
-      O.on(box, 'click', '[data-pl-r]', function (e, b) { box.innerHTML = ''; resolve(b.getAttribute('data-pl-r')); });
+      box.innerHTML = '<div class="pl-err">' + O.icon('triangle-alert', 'ic-sm') + '<span class="grow"><b>Step ' + (st.i + 1) + ' could not finish.</b> ' + O.esc(msg) + '</span><div class="row gap-1"><button class="pl-btn" data-pl-r="retry">Retry</button><button class="pl-btn" data-pl-r="skip">Skip step</button><button class="pl-btn" data-pl-r="stop">Stop</button></div></div>';
+      O.on(box, 'click', '[data-pl-r]', function (e, b) { box.innerHTML = ''; bar.classList.remove('error'); resolve(b.getAttribute('data-pl-r')); });
     });
   }
   function finish(how) {
@@ -255,6 +290,7 @@
       if (O.demobar) O.demobar.close();
       O.store.reset();
       st = { id: id, i: 0, speed: (ss(KEY + '-speed') || 1), paused: false };
+      ss(KEY + '-open', null);
       save();
       var url = j.start === 'mobile' ? 'mobile.html#/app' : j.start === 'tablet' ? 'tablet.html#/app' : 'index.html#/home';
       if (page() !== (j.start || 'web')) { location.href = url; return; }
@@ -264,15 +300,18 @@
     if (o.replay) return go();
     var m = O.ui.modal({ title: 'Play journey ' + id + ': ' + j.title, body: '<p class="text-sm">' + O.esc(j.summary || '') + '</p>' +
       O.ui.alert('info', 'Starts from the demo\'s starting data', 'The demo data is reset to the starting point so the journey runs the same every time. Your current data is kept — you can restore it at the end.' + (shared ? ' A shared data file is connected: every connected browser follows the journey live.' : '')) +
-      '<p class="text-xs text-muted mt-2">' + j.steps.length + ' steps · Pause, change speed or stop at any time from the bar at the bottom.</p>',
+      '<p class="text-xs text-muted mt-2">' + j.steps.length + ' steps · The controls sit in the Demo pill at the bottom left: Play/Pause, and the arrow for the steps, speed, Replay and Stop.</p>',
       foot: '<button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" data-pl-go>' + O.icon('play') + 'Play</button>' });
     O.on(m.el, 'click', '[data-pl-go]', function () { m.close(); go(); });
   }
 
   document.addEventListener('click', function (e) {
     if (!st) return;
-    if (e.target.closest('[data-pl-pause]')) { st.paused = !st.paused; caption(st.paused ? 'Paused' : ''); if (!st.paused && pauseResolve) pauseResolve(); }
+    if (e.target.closest('.player-dock [data-open-demobar]') && expanded()) { ss(KEY + '-open', null); caption(); return; }
+    if (e.target.closest('[data-pl-pause]')) { st.paused = !st.paused; caption(''); if (!st.paused && pauseResolve) pauseResolve(); }
+    else if (e.target.closest('[data-pl-toggle]')) { ss(KEY + '-open', expanded() ? null : true); caption(); }
     else if (e.target.closest('[data-pl-speed]')) { st.speed = st.speed >= 4 ? 1 : st.speed * 2; ss(KEY + '-speed', st.speed); save(); caption(); }
+    else if (e.target.closest('[data-pl-replay-now]')) { var rid = st.id; st = null; save(); removeUi(); start(rid, { replay: true }); }
     else if (e.target.closest('[data-pl-stop]')) { if (confirm('Stop the journey here?')) finish('stopped'); }
   }, true);
 
@@ -283,7 +322,7 @@
     running: function () { return !!st; },
     P: P,
     /* test hook: run a journey without the confirmation and at a given speed */
-    _run: function (id, speed) { ss(SNAP, ss(SNAP) || O.store.get()); O.store.reset(); st = { id: id, i: 0, speed: speed || 4, paused: false }; save(); location.hash = '#/home'; return sleep(500).then(run); }
+    _run: function (id, speed) { ss(SNAP, ss(SNAP) || O.store.get()); ss(KEY + '-open', null); O.store.reset(); st = { id: id, i: 0, speed: speed || 4, paused: false }; save(); location.hash = '#/home'; return sleep(500).then(run); }
   };
 
   /* Continue a journey after moving to another page */

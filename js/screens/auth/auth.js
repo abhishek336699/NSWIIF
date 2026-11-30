@@ -41,7 +41,7 @@
         }).join('') + '</div></div>' +
         '<div class="grid grid-2"><div class="field"><label>Full name (as in ' + (type === 'citizen' ? 'citizenship' : 'passport') + ') <span class="req">*</span></label><input class="input" data-rn value="' + esc(u.name) + '"></div>' +
         '<div class="field"><label>Email <span class="req">*</span></label><input class="input" type="email" data-re value="' + esc(u.email) + '"></div>' +
-        '<div class="field"><label>Mobile number <span class="req">*</span></label><div class="input-group"><input class="input" data-rm value="' + esc(u.mobile) + '"><button class="btn btn-secondary" style="border-radius:0 8px 8px 0" data-otp>Send OTP</button></div><span class="help">We send a one-time password by SMS and email.</span></div>' +
+        '<div class="field"><label>Mobile number <span class="req">*</span></label><div class="input-group"><div class="np-mob"><span class="np-cc" title="Country calling code (Nepal) — fixed">+977</span><input class="input" data-rm inputmode="numeric" maxlength="10" placeholder="98XXXXXXXX" value="' + esc(O.npMobile.digits(u.mobile)) + '"></div><button class="btn btn-secondary" style="border-radius:0 8px 8px 0" data-otp>Send OTP</button></div><span class="help">We send a one-time password by SMS and email.</span></div>' +
         '<div class="field"><label>One-time password</label><div data-otp-box>' + otpBoxes('') + '</div><span class="help" data-otp-help>Not sent yet</span></div>' +
         '<div class="field"><label>Password <span class="req">*</span></label><input class="input" type="password" data-pw value="Pokhara#2026"></div>' +
         '<div class="field"><label>Password rules</label><div data-pw-checks>' + pwChecks('Pokhara#2026') + '</div></div></div>' +
@@ -63,7 +63,7 @@
       O.on(root, 'click', '[data-create]', function (e, el) {
         if (!otpSent) { O.ui.toast('Verify your mobile first', 'Click "Send OTP" to receive the one-time password.', 'warn'); return; }
         var E = O.engine, res, plan;
-        var d = { name: O.$('[data-rn]', root).value.trim(), email: O.$('[data-re]', root).value.trim(), mobile: O.$('[data-rm]', root).value.trim(), nationality: ctx.query.type === 'citizen' ? 'Nepali' : '' };
+        var d = { name: O.$('[data-rn]', root).value.trim(), email: O.$('[data-re]', root).value.trim(), mobile: O.npMobile.format(O.$('[data-rm]', root).value), nationality: ctx.query.type === 'citizen' ? 'Nepali' : '' };
         if (d.name.length < 3 || E.normMobile(d.mobile).length < 7) { O.ui.toast('Enter your name and mobile number', '', 'warn'); return; }
         O.store.update(function (s) { res = E.registerInvestor(s, d); E.login(s, res.user); plan = E.attachDraft(s, res.user); }, { action: 'Investor account created', target: d.mobile });
         if (res.existing) { O.ui.toast('Already registered', 'This mobile belongs to ' + res.user.name + ' — you are signed in; no duplicate profile was created.', 'info'); O.go(nextOf(ctx, '/M9-01')); return; }
@@ -183,7 +183,7 @@
     render: function (ctx) {
       var inv = O.store.get().users.filter(function (u) { return u.role === 'investor'; });
       return authCard('Log in', 'One login for every OSSC service and linked agency portals.',
-        '<div class="field"><label>Registered mobile number</label><input class="input" data-lm value="' + esc((inv[0] || {}).mobile || '') + '"><span class="help">Demo: ' + inv.map(function (u) { return esc(u.name) + ' ' + esc(u.mobile); }).join(' · ') + '</span></div>' +
+        '<div class="field"><label>Registered mobile number</label>' + O.ui.mobileField('data-lm', (inv[0] || {}).mobile || '', { help: false }) + '<span class="help">Demo: ' + inv.map(function (u) { return esc(u.name) + ' ' + esc(u.mobile); }).join(' · ') + '</span></div>' +
         '<div class="field"><label>Password</label><input class="input" type="password" value="demo-password"></div>' +
         '<button class="btn btn-primary btn-lg btn-block" data-login>' + icon('log-in') + 'Log in with OTP</button>' +
         '<div class="divider-label mt-4 mb-4">or</div>' +
@@ -198,7 +198,8 @@
         O.go(nextOf(ctx, '/M9-01'));
       }
       O.on(root, 'click', '[data-login]', function () {
-        var found = O.engine.findInvestorByMobile(O.store.get(), O.$('[data-lm]', root).value);
+        if (!O.npMobile.valid(O.$('[data-lm]', root).value)) { O.ui.toast('Check the mobile number', O.npMobile.error, 'warn'); return; }
+        var found = O.engine.findInvestorByMobile(O.store.get(), O.npMobile.format(O.$('[data-lm]', root).value));
         if (!found) { O.ui.toast('Mobile number not registered', 'Create an account instead — your Know Your Approvals plan will be kept.', 'warn'); return; }
         var uid = found.id;
         O.simulate({ system: 'otp', steps: ['Checking password…', 'Sending OTP to your mobile…', 'OTP confirmed'], result: 'Logged in' }).then(function () { done(uid); });
@@ -218,7 +219,7 @@
         '<div class="field"><label>Official user ID</label><input class="input" value="doi.desk.anjana"></div>' +
         '<div class="field"><label>Password</label><input class="input" type="password" value="demo-password"></div>' +
         '<div class="field"><label>Authenticator code (MFA) <span class="req">*</span></label>' + otpBoxes('731052') + '</div>' +
-        '<div class="field"><label>Log in as (role)</label><select class="select" data-role>' + off.map(function (u) { return '<option value="' + u.id + '">' + esc(O.data.ROLE_LABELS[u.role] + ' — ' + u.name + ' (' + (u.agency === 'OIBN' ? 'OIBN' : O.agency(u.agency).short) + ')') + '</option>'; }).join('') + '</select>' +
+        '<div class="field"><label>Log in as (role)</label><select class="select" data-role>' + off.map(function (u) { return '<option value="' + u.id + '">' + esc(O.data.ROLE_LABELS[u.role] + ' — ' + u.name + ' (' + (u.agency === 'OIBN' ? 'OIBN' : u.agency ? O.agency(u.agency).short : 'organisation chosen at log-in') + ')') + '</option>'; }).join('') + '</select>' +
         '<span class="help">Officials who hold more than one role choose one per session.</span></div>' +
         '<button class="btn btn-primary btn-lg btn-block" data-login>' + icon('shield-check') + 'Log in securely</button>' +
         '<p class="text-xs text-muted mt-4 mb-0">' + icon('scroll-text', 'ic-sm') + ' All official actions are recorded in a tamper-evident audit log.</p>');

@@ -99,7 +99,7 @@
             sel('agency', 'Agency', uniq(all.map(function (a) { return a.agency; })).map(function (k) { return [k, O.agency(k).short]; })) +
             (u.businesses.length > 1 ? sel('biz', 'Project', u.businesses.map(function (b) { return [b, bizName(s, b)]; })) : '') + '</div>' +
           '<div class="card">' + ui.table([
-            { key: 'id', label: 'Reference no.', render: function (a) { return '<b>' + a.id + '</b>'; } },
+            { key: 'id', label: 'Reference no.', render: function (a) { return O.ui.rippleFor(a.id) + '<b>' + a.id + '</b>'; } },
             { key: 'svc', label: 'Approval', render: function (a) { return esc(svcName(a)) + (u.businesses.length > 1 ? '<div class="text-xs text-muted">' + esc(bizName(s, a.businessId)) + '</div>' : ''); } },
             { key: 'ag', label: 'Agency', render: function (a) { return esc(O.agency(a.agency).short); } },
             { key: 'stg', label: 'Stage', render: function (a) { return esc(stageLabel(a.serviceId)); } },

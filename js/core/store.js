@@ -108,6 +108,12 @@
     var u = s.users.find(function (x) { return x.id === s.session.personaId; }) || null;
     /* The single Agency profile acts for the organisation chosen in the switcher (spec §19.3) */
     if (u && u.role === 'agency') u = Object.assign({}, u, { agency: s.session.orgId || 'DOI', title: 'Agency officer — ' + ((O.agency && O.agency(s.session.orgId || 'DOI')) || { name: '' }).name });
+    /* Case Manager (brief 2 §10): works on ONE active case at a time, only among the cases assigned to them.
+       Investor-facing screens therefore see only that case's business. */
+    if (u && u.role === 'casemanager') {
+      var ac = (s.cases || []).find(function (c) { return c.id === s.session.activeCase && c.caseManagerId === u.id; });
+      u = Object.assign({}, u, { businesses: ac ? [ac.businessId] : [], activeCase: ac ? ac.id : null });
+    }
     return u;
   };
   O.org = function () { return O.store.get().session.orgId || 'DOI'; };
