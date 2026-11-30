@@ -16,6 +16,24 @@
   function biz(s) { return O.business(); }
   /* Existing (open or approved) application for the same project and approval — prevents duplicates (spec §7.5) */
   function existing(s, bizId, svc) { return s.applications.filter(function (a) { return a.businessId === bizId && a.serviceId === svc && ['rejected', 'withdrawn'].indexOf(a.status) === -1; }).pop(); }
+  /* M7-01: the documents a service needs, one below another, and whether each is already in the Entity Locker */
+  function svcDocs(s, bizId, svc) {
+    var need = O.caf.build([svc]).docs, mine = O.engine.docsFor(s, bizId), today = s.meta.today;
+    if (!need.length) return '<p class="text-xs text-muted mb-0">No documents are required for this service.</p>';
+    var have = 0;
+    var rows = need.map(function (dc) {
+      var ok = (O.data.CAF_DOC_LOCKER[dc.type] || []).concat([dc.type]);
+      var cand = mine.filter(function (x) { return ok.indexOf(x.type) > -1; });
+      var valid = cand.filter(function (x) { return !x.expiry || x.expiry >= today; }).pop(), old = cand.pop();
+      var st = valid ? '<span class="sd-st ok">' + icon('circle-check', 'ic-sm') + 'In Entity Locker · ' + esc(valid.title) + (valid.number ? ' · ' + esc(valid.number) : '') + '</span>'
+        : old ? '<span class="sd-st warn">' + icon('triangle-alert', 'ic-sm') + 'In Entity Locker but expired on ' + O.fmt.date(old.expiry) + ' — upload a valid copy</span>'
+        : '<span class="sd-st no">' + icon('file-up', 'ic-sm') + 'Not in Entity Locker — upload in the form</span>';
+      if (valid) have++;
+      return '<li class="sd-row' + (valid ? ' ok' : '') + '"><div class="grow"><b>' + esc(dc.label) + '</b> ' + (dc.required === false ? '<span class="tag">Optional</span>' : '<span class="tag">Mandatory</span>') +
+        (dc.condition ? '<div class="text-xs text-muted">Only if: ' + esc(dc.condition) + '</div>' : '') + '</div>' + st + '</li>';
+    }).join('');
+    return '<div class="sd-head text-xs">' + icon('folder-open', 'ic-sm') + ' <b>Documents required (' + need.length + ')</b> · ' + have + ' of ' + need.length + ' already in your Entity Locker</div><ol class="sd-list">' + rows + '</ol>';
+  }
   function stateChip(a) { return !a ? '' : a.status === 'approved' ? ui.chip('Approved', 'ok', 'circle-check') : ui.chip('Applied · ' + O.workflow.status(a.status).label, 'info', 'send'); }
 
   /* ---------------- M7-01 Apply for Services (linked to KYA) ---------------- */
@@ -29,9 +47,11 @@
       var pre = (ctx.query.services || ctx.query.add || '').split(',').filter(Boolean);
       var row = function (svc, extra) {
         var x = O.service(svc), ex = existing(s, b.id, svc), deps = (O.data.KYA_DEPENDS[svc] || []).filter(function (dep) { var a = existing(s, b.id, dep); return !(a && a.status === 'approved'); });
-        return '<label class="svc-pick' + (ex ? ' taken' : '') + '"><input type="checkbox" data-pick="' + svc + '"' + (ex ? ' disabled' : pre.indexOf(svc) > -1 ? ' checked' : '') + '><span class="grow"><b>' + esc(x.name) + '</b><span class="text-xs text-muted"> · ' + esc(O.agency(x.agency).name) + ' · ' + esc(x.slaText) + (x.fee ? ' · NPR ' + O.fmt.num(E().feeNpr(x)) : '') + '</span>' +
+        var on = !ex && pre.indexOf(svc) > -1;
+        return '<div class="svc-item' + (on ? ' open' : '') + '"><label class="svc-pick' + (ex ? ' taken' : '') + '"><input type="checkbox" data-pick="' + svc + '"' + (ex ? ' disabled' : on ? ' checked' : '') + '><span class="grow"><b>' + esc(x.name) + '</b><span class="text-xs text-muted"> · ' + esc(O.agency(x.agency).name) + ' · ' + esc(x.slaText) + (x.fee ? ' · NPR ' + O.fmt.num(E().feeNpr(x)) : '') + '</span>' +
           (extra ? '<div class="text-xs text-muted">' + esc(extra) + '</div>' : '') + (!ex && deps.length ? '<div class="text-xs dep-note">' + icon('git-branch', 'ic-sm') + ' Usually after: ' + deps.map(function (dd) { return O.service(dd).name; }).join(', ') + '</div>' : '') + '</span>' + stateChip(ex) +
-          (ex ? '<a class="text-xs" href="#/M9-03/' + ex.id + '">' + ex.id + '</a>' : '') + '</label>';
+          (ex ? '<a class="text-xs" href="#/M9-03/' + ex.id + '">' + ex.id + '</a>' : '') + '</label>' +
+          (ex ? '' : '<div class="svc-docs" data-docs="' + svc + '"><div class="svc-docs-in">' + svcDocs(s, b.id, svc) + '</div></div>') + '</div>';
       };
       var rec = plan ? E().ROADMAP.map(function (rm) {
         var items = plan.items.filter(function (i) { return i.road === rm.key; }); if (!items.length) return '';
@@ -59,7 +79,8 @@
           (model ? '<dt>Form</dt><dd>' + Object.keys(model.sections).reduce(function (n, k) { return n + model.sections[k].fields.length; }, 0) + ' fields (' + model.totalRequested + ' before merging) · ' + model.docs.length + ' documents</dd>' : '') + '</dl>';
         O.$('[data-start]', root).disabled = !l.length;
       }
-      O.on(root, 'change', '[data-pick]', sum); sum();
+      function docs() { O.$$('[data-pick]', root).forEach(function (c) { var it = c.closest('.svc-item'); if (it) it.classList.toggle('open', c.checked); }); }
+      O.on(root, 'change', '[data-pick]', function () { docs(); sum(); }); docs(); sum();
       var bs = O.$('[data-biz]', root); if (bs) bs.addEventListener('change', function () { O.store.update(function (st) { st.session.businessId = bs.value; }); O.go('/M7-01'); });
       O.on(root, 'click', '[data-start]', function () {
         var d, l = sel();

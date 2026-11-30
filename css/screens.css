@@ -504,6 +504,18 @@ mark.hl-warn { background: #fff0cc; color: #7a4800; font-weight: 700; }
 .svc-pick.taken { background: var(--surface-2); cursor: default; }
 .svc-pick input { margin-top: 4px; }
 .dep-note { color: var(--warn); margin-top: 2px; }
+/* M7-01: required documents expand under a ticked service */
+.svc-item { margin-bottom: 6px; } .svc-item .svc-pick { margin-bottom: 0; }
+.svc-item.open .svc-pick { border-color: var(--shade-3, var(--primary)); border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.svc-docs { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .25s ease; }
+.svc-docs-in { overflow: hidden; min-height: 0; }
+.svc-item.open .svc-docs { grid-template-rows: 1fr; }
+.svc-item.open .svc-docs-in { border: 1px solid var(--shade-3, var(--primary)); border-top: 0; border-radius: 0 0 var(--r-md) var(--r-md); padding: 8px 12px 10px 36px; background: var(--surface-2); }
+.sd-head { color: var(--shade-1); margin-bottom: 6px; }
+.sd-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.sd-row { display: flex; flex-direction: column; gap: 2px; padding: 6px 10px; background: #fff; border: 1px solid var(--border); border-radius: var(--r-sm, 6px); font-size: 13px; }
+.sd-st { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; }
+.sd-st.ok { color: var(--ok); } .sd-st.warn { color: var(--warn); } .sd-st.no { color: var(--text-muted, #667); }
 .caf-form .field { max-width: 640px; }
 .field.has-err .input, .field.has-err .select, .field.has-err .textarea { border-color: var(--bad); }
 .review-sec { border: 1px solid var(--border); border-radius: var(--r-md); padding: 10px 12px; margin-bottom: 8px; }
