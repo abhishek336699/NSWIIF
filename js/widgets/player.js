@@ -19,7 +19,8 @@
 
   function ss(k, v) { try { if (v === undefined) return JSON.parse(sessionStorage.getItem(k) || 'null'); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-  function dur(ms) { return Math.round(ms / ((st && st.speed) || 1)); }
+  var PACE = 0.85; /* overall playback pace: 0.85 = 15% slower than the original timing, at every speed setting */
+  function dur(ms) { return Math.round(ms / (((st && st.speed) || 1) * PACE)); }
   function visible(el) { if (!el || !el.isConnected) return false; var r = el.getBoundingClientRect(); var cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'; }
   function page() { return /mobile\.html/.test(location.pathname) ? 'mobile' : /tablet\.html/.test(location.pathname) ? 'tablet' : 'web'; }
 
