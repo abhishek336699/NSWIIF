@@ -1,5 +1,5 @@
 /* =====================================================================
-   OSSC demo — namespace and small helpers (classic script, no modules,
+   NSWIIF demo — namespace and small helpers (classic script, no modules,
    so the demo opens from file:// with a double-click).
    ===================================================================== */
 window.OSSC = window.OSSC || {};
@@ -18,7 +18,7 @@ window.OSSC = window.OSSC || {};
   /* Vector icon (Lucide paths bundled in vendor/lucide/icons.js) */
   O.icon = function (name, cls) {
     var p = (window.OSSC_ICON_PATHS || {})[name];
-    if (!p) { console.warn('[OSSC] missing icon', name); return ''; }
+    if (!p) { console.warn('[NSWIIF] missing icon', name); return ''; }
     return '<svg class="ic ' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true">' + p + '</svg>';
   };
 

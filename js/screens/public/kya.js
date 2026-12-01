@@ -1,5 +1,5 @@
 /* =====================================================================
-   M2 — Know Your Approvals as an OSSC AI conversation (spec §3, §4)
+   M2 — Know Your Approvals as an NSWIIF AI conversation (spec §3, §4)
    M2-01 chat (guided questions or free description; Explain/FAQs in chat;
          Save → in-chat registration with simulated OTP)
    M2-02 / M2-03 open the same conversation
@@ -193,7 +193,7 @@
       var by = {}; E().ROADMAP.forEach(function (rm) { by[rm.key] = r.items.filter(function (i) { return E().roadmapStage(i.stage) === rm.key; }).length; });
       var ags = r.items.map(function (i) { return i.agency.id; }).filter(function (v, i, x) { return x.indexOf(v) === i; }).length;
       var txt = 'Thank you. Based on your answers, your project needs **' + r.count + ' approvals** from **' + ags + ' agencies**:\n• Pre-registration: ' + by.prereg + '\n• Pre-establishment: ' + by.preest + '\n• Post-establishment: ' + by.postest +
-        '\nIndicative time: about **' + E().roadmapDays(r.items) + ' working days**; government fees about **' + O.fmt.nprShort(r.totalFee) + '**. ' + (r.route === 'OIBN' ? 'Your project will be handled by the **OIBN One Stop Service Centre**.' : 'Your project will be handled by the **Department of Industry OSS**.') +
+        '\nIndicative time: about **' + E().roadmapDays(r.items) + ' working days**; government fees about **' + O.fmt.nprShort(r.totalFee) + '**. ' + (r.route === 'OIBN' ? 'Your project will be handled by the **NSWIIF at Invest Nepal**.' : 'Your project will be handled by the **Department of Industry OSS**.') +
         (r.belowMinFdi ? '\n⚠ Foreign investment must be at least NPR 20 million per project.' : '');
       return bot(txt, { actions: [{ value: 'results', label: 'View my approval roadmap', icon: 'route', primary: true }, { value: 'save', label: 'Save my plan', icon: 'bookmark' }, { value: 'restart', label: 'Start again', icon: 'rotate-ccw' }] });
     }
@@ -280,7 +280,7 @@
     }
     function welcome() {
       setMode('welcome', null);
-      return bot('Namaste! I am **OSSC AI**, your digital assistant from the Office of the Investment Board Nepal. I will help you identify the approvals, registrations, licences and permits required for establishing your business in Nepal.\nHow would you like to start?',
+      return bot('Namaste! I am **NSWIIF AI**, your digital assistant from Invest Nepal. I will help you identify the approvals, registrations, licences and permits required for establishing your business in Nepal.\nHow would you like to start?',
         { actions: [{ value: 'guided', label: 'Answer guided questions', icon: 'list-checks', primary: true }, { value: 'free', label: 'Describe my project in my own words', icon: 'message-square-text' }] });
     }
     function restart() { saveDraft(function (d) { var keep = d.planId; Object.assign(d, blank()); d.prevPlan = keep; }); ctl.clear(); refreshSide(); return welcome(); }
@@ -336,9 +336,9 @@
   /* ---------------- M2-01 / M2-02 / M2-03 Conversation ---------------- */
   ['M2-01', 'M2-02', 'M2-03'].forEach(function (id) {
     O.screen({
-      id: id, route: '/' + id, aliases: id === 'M2-01' ? ['/kya'] : [], area: 'public', title: 'Know Your Approvals — OSSC AI', keep: true,
+      id: id, route: '/' + id, aliases: id === 'M2-01' ? ['/kya'] : [], area: 'public', title: 'Know Your Approvals — NSWIIF AI', keep: true,
       render: function () {
-        return O.shell.pageHead('Know Your Approvals', 'Chat with OSSC AI to find the approvals, registrations, licences and permits your project needs — in what order, how long they take and what they cost.', [{ label: 'Home', href: '#/home' }, { label: 'Know Your Approvals' }]) +
+        return O.shell.pageHead('Know Your Approvals', 'Chat with NSWIIF AI to find the approvals, registrations, licences and permits your project needs — in what order, how long they take and what they cost.', [{ label: 'Home', href: '#/home' }, { label: 'Know Your Approvals' }]) +
           '<div class="container kya-chat-wrap"><div data-kya-chat></div><aside class="card card-pad kya-side" data-kya-side></aside></div>';
       },
       mount: function (ctx, root) {
@@ -401,7 +401,7 @@
     id: 'M2-04', route: '/M2-04', area: 'public', title: 'Your approval roadmap',
     render: function (ctx) {
       var src = source(ctx), a = src.answers, s = ctx.state;
-      if (!a || !a.sector) return O.shell.pageHead('Your approval roadmap', null, [{ label: 'Home', href: '#/home' }, { label: 'Know Your Approvals', href: '#/M2-01' }, { label: 'Roadmap' }]) + '<div class="container"><div class="card">' + ui.empty({ icon: 'list-checks', title: 'Chat with OSSC AI first', action: '<a class="btn btn-primary" href="#/M2-01">' + icon('sparkles') + 'Start Know Your Approvals</a>' }) + '</div></div>';
+      if (!a || !a.sector) return O.shell.pageHead('Your approval roadmap', null, [{ label: 'Home', href: '#/home' }, { label: 'Know Your Approvals', href: '#/M2-01' }, { label: 'Roadmap' }]) + '<div class="container"><div class="card">' + ui.empty({ icon: 'list-checks', title: 'Chat with NSWIIF AI first', action: '<a class="btn btn-primary" href="#/M2-01">' + icon('sparkles') + 'Start Know Your Approvals</a>' }) + '</div></div>';
       var r = E().kya(a), items = src.plan ? r.items.filter(function (i) { return src.plan.approvals.indexOf(i.svc) > -1; }) : r.items;
       /* every number below is computed from `items` (spec §4.1) */
       var ags = items.map(function (i) { return i.agency.id; }).filter(function (v, i, x) { return x.indexOf(v) === i; });
@@ -409,7 +409,7 @@
       var fees = items.reduce(function (n, i) { return n + i.fee; }, 0);
       var st = function (i) { return src.plan ? E().planItemStatus(s, src.plan, i) : { state: 'new' }; };
       var stateChip = function (x) { return x.state === 'done' ? ui.chip('Approved', 'ok', 'circle-check') : x.state === 'active' ? ui.chip('Applied', 'info', 'send') : ''; };
-      var route = r.route === 'OIBN' ? ui.alert('ok', 'Handled by the OIBN One Stop Service Centre', ((a.investment || 0) > 6e9 ? 'Investment of ' + O.fmt.nprShort(a.investment) + ' is above NPR 6 billion.' : 'Energy projects above 200 MW are handled by OIBN.') + ' A case manager coordinates all agencies for you.', 'building-2')
+      var route = r.route === 'OIBN' ? ui.alert('ok', 'Handled by the NSWIIF at Invest Nepal', ((a.investment || 0) > 6e9 ? 'Investment of ' + O.fmt.nprShort(a.investment) + ' is above NPR 6 billion.' : 'Energy projects above 200 MW are handled by Invest Nepal.') + ' A case manager coordinates all agencies for you.', 'building-2')
         : ui.alert('info', 'Handled by the Department of Industry One Stop Service', 'Projects up to NPR 6 billion are facilitated by the DoI OSS through the same single window.', 'building');
       if (r.belowMinFdi) route += ui.alert('warn', 'Below the minimum foreign investment', 'Foreign investment must be at least NPR 20 million per project (Department of Industry).');
       var cols = E().ROADMAP.map(function (rm) {
@@ -430,7 +430,7 @@
             '<div class="row row-wrap gap-2"><button class="btn btn-primary" data-apply="all">' + icon('square-pen') + 'Apply — choose approvals</button>' + (src.plan ? '' : '<button class="btn btn-secondary" data-save>' + icon('bookmark') + 'Save as my plan</button>') +
             '<button class="btn btn-secondary" data-print>' + icon('download') + 'Download PDF</button><a class="btn btn-ghost" href="#/M2-01">' + icon('message-square-text') + 'Back to the conversation</a><a class="btn btn-ghost" href="#/M2-06">' + icon('git-compare') + 'Compare scenarios</a></div></section>' +
           '<section class="card"><div class="card-head"><h3>' + icon('chart-gantt') + ' Indicative timeline</h3><span class="text-sm text-muted">Approvals within a stage run in parallel</span></div><div id="kya-gantt" style="height:' + (80 + items.length * 26) + 'px"></div></section>' +
-          '<p class="text-xs text-muted">' + icon('info', 'ic-sm') + ' Indicative. The agency confirms the final list. Results come from the published rules; OSSC AI only helps you describe your project.</p></div>';
+          '<p class="text-xs text-muted">' + icon('info', 'ic-sm') + ' Indicative. The agency confirms the final list. Results come from the published rules; NSWIIF AI only helps you describe your project.</p></div>';
     },
     mount: function (ctx, root) {
       var src = source(ctx), a = src.answers; if (!a || !a.sector) return;

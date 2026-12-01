@@ -16,7 +16,7 @@
 
   /* ---------------- M12-01 Inspection register (brief 2 §14, §18) ----------------
      One row per inspection across all cases: single and joint, requesting and participating agencies,
-     proposed and confirmed dates, status and who must act next. The OSSC Manager approves requests and
+     proposed and confirmed dates, status and who must act next. The NSWIIF Manager approves requests and
      monitors; agencies acknowledge, schedule and record findings. No calendar as the primary view. */
   function chip2(j) { return ui.chip(E().insp2.label(j), E().insp2.kind(j)); }
   function caseOf(s, j) { var c = E().caseOf(s, j.businessId); return c ? c.id : '—'; }
@@ -98,7 +98,7 @@
     }
   };
 
-  /* Raise an inspection request from a case (brief 2 §14.2): single or joint, internal authorisation, then OSSC Manager approval */
+  /* Raise an inspection request from a case (brief 2 §14.2): single or joint, internal authorisation, then NSWIIF Manager approval */
   O.raiseInspection = function (appId) {
     var s = O.store.get(), a = E().app(s, appId), p = O.persona(), org = a.agency;
     var others = O.orgs().filter(function (o) { return o.id !== org; });
@@ -110,7 +110,7 @@
       '<div class="field"><label>Purpose of the inspection <span class="req">*</span></label><textarea class="textarea" rows="3" data-ipur placeholder="What the visit must check"></textarea></div>' +
       '<div class="field"><label>Inspect by</label><input class="input" type="date" data-iby value="' + O.clock.addWorkingDays(s.meta.today, 10) + '"></div>' +
       '<label class="check"><input type="checkbox" data-iauth><span>Internally authorised by the approving authority of ' + esc(O.agency(org).short) + '</span></label>' +
-      ui.alert('info', 'What happens next', 'The OSSC Manager approves the request. ' + 'For a joint inspection the other agencies confirm their participation, then ' + esc(O.agency(org).short) + ' schedules and coordinates the visit.') + '<div data-ierr></div>',
+      ui.alert('info', 'What happens next', 'The NSWIIF Manager approves the request. ' + 'For a joint inspection the other agencies confirm their participation, then ' + esc(O.agency(org).short) + ' schedules and coordinates the visit.') + '<div data-ierr></div>',
       foot: '<button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" data-isend>' + icon('send') + 'Submit request</button>' });
     O.on(m.el, 'change', '[data-itype]', function () {
       var joint = O.$('[data-itype]:checked', m.el).value === 'joint';
@@ -125,7 +125,7 @@
       if (err.length) { O.$('[data-ierr]', m.el).innerHTML = ui.alert('bad', err.join(' ')); return; }
       var j;
       O.store.update(function (st) { j = E().insp2.raise(st, E().app(st, appId), { kind: kind, agencies: ags, purpose: pur, by: O.$('[data-iby]', m.el).value }); }, { action: 'Inspection requested', target: appId });
-      m.close(); ui.toast('Inspection request ' + j.id + ' sent', 'The OSSC Manager approves it next.', 'ok'); O.router.refresh();
+      m.close(); ui.toast('Inspection request ' + j.id + ' sent', 'The NSWIIF Manager approves it next.', 'ok'); O.router.refresh();
     });
   };
 
@@ -145,7 +145,7 @@
         '<div class="card card-pad"><h4>What will be checked</h4>' + j.agencies.map(function (a) { return '<details class="acc"><summary>' + esc(O.agency(a).short) + ' checklist' + icon('chevron-down') + '</summary><div class="acc-body"><ol class="text-sm" style="padding-left:18px;margin:0">' + (E().CHECKLISTS[a] || []).map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('') + '</ol></div></details>'; }).join('') + '</div></div>';
     },
     mount: function (ctx, root) {
-      function act(resched) { O.store.update(function (s) { E().confirmInspection(s, E().insp(s, ctx.params.id), ctx.persona.id, resched); }, { action: resched ? 'Inspection rescheduled' : 'Inspection confirmed', target: ctx.params.id }); ui.toast(resched ? 'New slot confirmed' : 'Inspection confirmed', resched ? 'The OSSC moved the visit by two working days.' : 'The inspectors have been notified.', 'ok'); }
+      function act(resched) { O.store.update(function (s) { E().confirmInspection(s, E().insp(s, ctx.params.id), ctx.persona.id, resched); }, { action: resched ? 'Inspection rescheduled' : 'Inspection confirmed', target: ctx.params.id }); ui.toast(resched ? 'New slot confirmed' : 'Inspection confirmed', resched ? 'The NSWIIF moved the visit by two working days.' : 'The inspectors have been notified.', 'ok'); }
       O.on(root, 'click', '[data-confirm]', function () { act(false); });
       O.on(root, 'click', '[data-resched]', function () { act(true); });
     }

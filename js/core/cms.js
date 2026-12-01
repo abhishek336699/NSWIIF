@@ -1,7 +1,7 @@
 /* =====================================================================
    Content managed by the administrator (M18-08, brief §6.2).
    Kinds: pages (page texts by key), faqs, notices, chatbot (approved
-   answers of OSSC AI). The built-in content is the starting point; edits
+   answers of NSWIIF AI). The built-in content is the starting point; edits
    are saved in s.admin.cms and every consuming screen reads them here:
      O.cms.list(kind)            all items (edited or built-in)
      O.cms.published(kind)       only items with status 'Published'

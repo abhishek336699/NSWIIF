@@ -64,7 +64,7 @@
         (u.kyc !== 'verified' ? ui.alert('warn', 'Identity verification pending', 'You can prepare the form, but you can submit only after your identity is verified. <a href="#/M4-02">Verify now</a>') : '') +
         '<div class="apply-wrap mt-4"><div class="col gap-4">' +
           '<section class="card card-pad"><div class="row row-between mb-2"><h3 class="mb-0">' + icon('sparkles') + ' Recommended for this project</h3>' + (plan ? '<a class="text-sm" href="#/M9-04?plan=' + plan.id + '">Plan ' + plan.id + '</a>' : '') + '</div>' +
-            (plan ? rec : ui.alert('info', 'No approval plan for this project yet', 'Make a plan with OSSC AI to see the approvals this project needs. You can still pick services from the catalogue below. <a href="#/M2-01?new=1"><b>Make a plan</b></a>')) + '</section>' +
+            (plan ? rec : ui.alert('info', 'No approval plan for this project yet', 'Make a plan with NSWIIF AI to see the approvals this project needs. You can still pick services from the catalogue below. <a href="#/M2-01?new=1"><b>Make a plan</b></a>')) + '</section>' +
           '<details class="card card-pad"' + (plan ? '' : ' open') + '><summary><b>' + icon('library') + ' Other services from the catalogue</b> <span class="text-xs text-muted">(' + others.length + ')</span></summary><div class="mt-2">' + others.map(function (x) { return row(x.id); }).join('') + '</div></details></div>' +
           '<aside class="card card-pad apply-sum"><h4>' + icon('package') + ' Your selection</h4><div data-sum></div><button class="btn btn-primary btn-block btn-lg mt-4" data-start disabled>' + icon('square-pen') + 'Continue to the application form</button>' +
             '<p class="text-xs text-muted mt-2 mb-0">' + icon('info', 'ic-sm') + ' Applied and approved services are greyed out so the same approval is not applied for twice.</p></aside></div>';
@@ -135,14 +135,14 @@
     if (step === 'declaration' && cmActing) {
       /* Case Manager: the investor authorises the submission; the Case Manager never signs as the investor (brief 2 §10.6) */
       var f2 = E().fees(d.services);
-      body = '<div class="declaration"><p>Declaration of <b>' + esc(O.caf.value(d, pf, 'investor.name')) + '</b> (applicant): the information in this application and the attached documents is true and complete, and the OSSC may share it with the agencies that process the applications.</p></div>' +
+      body = '<div class="declaration"><p>Declaration of <b>' + esc(O.caf.value(d, pf, 'investor.name')) + '</b> (applicant): the information in this application and the attached documents is true and complete, and the NSWIIF may share it with the agencies that process the applications.</p></div>' +
         O.authz.authHtml(s, d.businessId, d.services, d.authState) +
         (probs.length ? '<div class="mt-4">' + ui.alert('warn', 'Complete the form first', probs.length + ' item(s) are missing — see Review.') + '</div>' : '') +
         '<div class="card card-pad mt-4" style="box-shadow:none"><div class="row row-between"><b>Total to pay</b><b class="text-lg">' + (f2.total ? 'NPR ' + O.fmt.num(f2.total) : 'No fee') + '</b></div><p class="text-xs text-muted mb-0">Submitted by you on behalf of the investor; the investor is the applicant.</p></div>';
     }
     if (step === 'declaration' && !cmActing) {
       var u = O.persona(), f = E().fees(d.services);
-      body = '<div class="declaration"><p>I, <b>' + esc(O.caf.value(d, pf, 'investor.name')) + '</b>, declare that the information in this application and the attached documents is true and complete. I understand that false information may lead to rejection or cancellation under the prevailing law, and I consent to the OSSC sharing this information with the agencies that process my applications.</p></div>' +
+      body = '<div class="declaration"><p>I, <b>' + esc(O.caf.value(d, pf, 'investor.name')) + '</b>, declare that the information in this application and the attached documents is true and complete. I understand that false information may lead to rejection or cancellation under the prevailing law, and I consent to the NSWIIF sharing this information with the agencies that process my applications.</p></div>' +
         '<label class="check mt-4"><input type="checkbox" data-agree' + (d.signed ? ' checked' : '') + '><span>I agree to the declaration above.</span></label>' +
         '<div class="col gap-2 mt-4"><button class="btn btn-secondary" data-sign="otp"' + (d.signed ? ' disabled' : '') + '>' + icon('smartphone') + 'Sign with OTP</button><button class="btn btn-secondary" data-sign="esign"' + (d.signed ? ' disabled' : '') + '>' + icon('signature') + 'Sign with digital signature</button></div>' +
         (d.signed ? '<div class="mt-4">' + ui.alert('ok', 'Signed', 'Signed by ' + esc(u.name) + ' on ' + O.fmt.dateTime(d.signed) + '.') + '</div>' : '') +
@@ -159,7 +159,7 @@
       (step === 'declaration' ? '<button class="btn btn-primary" data-topay' + (d.signed && !probs.length && kycUser.kyc === 'verified' ? '' : ' disabled') + '>' + icon('credit-card') + (E().fees(d.services).total ? 'Continue to payment' : 'Submit') + '</button>' : '<a class="btn btn-primary" href="#/M7-02/' + d.id + '?step=' + next.key + '">Save and continue' + icon('arrow-right') + '</a>') + '</div></section>' +
       '<aside class="col gap-4 caf-help"><div class="help-panel"><h5>' + icon('lightbulb') + ' Guidance</h5><p class="text-sm mb-0">' + esc(help) + '</p></div>' +
       '<div class="card card-pad text-sm"><b>' + icon('scale', 'ic-sm') + ' Legal basis</b><p class="mb-0 mt-2">' + d.services.map(function (x) { return esc(O.service(x).legal || O.agency(O.service(x).agency).name + ' procedures'); }).join('<br>') + '</p></div>' +
-      '<div class="card card-pad text-sm"><button class="btn btn-secondary btn-block btn-sm" data-ask>' + icon('sparkles', 'ic-sm') + 'Ask OSSC AI</button><button class="btn btn-ghost btn-block btn-sm mt-2" data-talk>' + icon('headset', 'ic-sm') + 'Talk to an officer</button></div></aside></div>';
+      '<div class="card card-pad text-sm"><button class="btn btn-secondary btn-block btn-sm" data-ask>' + icon('sparkles', 'ic-sm') + 'Ask NSWIIF AI</button><button class="btn btn-ghost btn-block btn-sm mt-2" data-talk>' + icon('headset', 'ic-sm') + 'Talk to an officer</button></div></aside></div>';
   }
 
   function wizardMount(ctx, root) {
@@ -200,7 +200,7 @@
       O.store.update(function (st) { E().submitDraft(st, E().draft(st, id), 'No fee payable'); }, { action: 'CAF submitted (no fee)', target: id }); O.go('/M7-08/' + id);
     });
     O.on(root, 'click', '[data-ask]', function () { if (O.chatbot && O.chatbot.open) O.chatbot.open(); });
-    O.on(root, 'click', '[data-talk]', function () { O.ui.toast('Request sent', 'Your OSSC case manager will call you within one working day.', 'ok'); });
+    O.on(root, 'click', '[data-talk]', function () { O.ui.toast('Request sent', 'Your NSWIIF case manager will call you within one working day.', 'ok'); });
   }
 
   O.screen({ id: 'M7-02', route: '/M7-02/:id', area: 'investor', roles: INV, title: 'Application form', keep: true, render: function (c) { return wizard(c); }, mount: wizardMount });
@@ -229,7 +229,7 @@
         '<div class="grid" style="grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);align-items:start"><div class="card">' +
         '<table class="table"><thead><tr><th>Service</th><th>Agency</th><th class="num">Fee (NPR)</th></tr></thead><tbody>' + f.lines.map(function (l) {
           return '<tr><td><b>' + esc(l.svc.name) + '</b>' + (l.todo ? ' <span class="text-xs text-muted">(illustrative)</span>' : '') + '</td><td>' + esc(l.agency.name) + '</td><td class="num">' + O.fmt.num(l.amount) + '</td></tr>';
-        }).join('') + (f.charge ? '<tr><td>OSSC e-service charge</td><td>OIBN</td><td class="num">' + O.fmt.num(f.charge) + '</td></tr><tr><td>VAT on service charge (13%)</td><td>IRD</td><td class="num">' + O.fmt.num(f.tax) + '</td></tr>' : '') +
+        }).join('') + (f.charge ? '<tr><td>NSWIIF e-service charge</td><td>Invest Nepal</td><td class="num">' + O.fmt.num(f.charge) + '</td></tr><tr><td>VAT on service charge (13%)</td><td>IRD</td><td class="num">' + O.fmt.num(f.tax) + '</td></tr>' : '') +
         '<tr class="total-row"><td colspan="2"><b>Total</b></td><td class="num"><b>' + O.fmt.num(f.total) + '</b></td></tr></tbody></table></div>' +
         '<div class="card card-pad"><div class="k-label text-sm text-2">Amount to pay</div><div style="font-size:2rem;font-weight:700;color:var(--blue-800)">NPR ' + O.fmt.num(f.total) + '</div>' +
         '<a class="btn btn-primary btn-block btn-lg mt-4" href="#/M8-02/' + d.id + '">' + icon('credit-card') + 'Choose payment method</a><p class="text-xs text-muted mt-2 mb-0">' + icon('info', 'ic-sm') + ' If a fee changes after you saved the draft, you will see the new amount here.</p></div></div>';
@@ -262,7 +262,7 @@
         O.simulate(cfg).then(function () {
           var r;
           O.store.update(function (s) { var dr = E().draft(s, d.id); r = E().submitDraft(s, dr, { connectips: 'connectIPS', bank: 'Bank transfer (NPR)', voucher: 'Bank voucher' }[m]); }, { action: 'Payment and submission', detail: d.id });
-          O.simulate({ system: 'agency', title: 'OSSC integration layer', subtitle: 'Routing to agencies', steps: ['Sending applications to agency systems…', 'Receiving acknowledgements…'], result: r.apps.length + ' applications acknowledged' })
+          O.simulate({ system: 'agency', title: 'NSWIIF integration layer', subtitle: 'Routing to agencies', steps: ['Sending applications to agency systems…', 'Receiving acknowledgements…'], result: r.apps.length + ' applications acknowledged' })
             .then(function () { O.go('/M8-03/' + r.payment.id); });
         });
       });
@@ -288,7 +288,7 @@
       var p = payment(ctx); if (!p) return ui.empty({ icon: 'receipt', title: 'No receipt' });
       var b = ctx.state.businesses.find(function (x) { return x.id === p.businessId; });
       return O.shell.wsHead('E-receipt', null, '<button class="btn btn-secondary" onclick="window.print()">' + icon('download') + 'Download</button><button class="btn btn-secondary" data-share>' + icon('share-2') + 'Share</button>', [{ label: 'Payments', href: '#/M8-05' }, { label: p.id }]) +
-        '<div class="card receipt"><div class="row row-between"><div class="row gap-2"><img src="assets/emblem.png" alt="" style="width:52px"><div><b>Office of the Investment Board Nepal</b><div class="text-sm text-muted">One Stop Service Centre · e-receipt</div></div></div><div class="cert-qr">' + O.qrSvg('http://localhost:8090/index.html#/verify?no=' + encodeURIComponent(p.id)) + '<span>Verify</span></div></div><hr>' +
+        '<div class="card receipt"><div class="row row-between"><div class="row gap-2"><img src="assets/emblem.png" alt="" style="width:52px"><div><b>Invest Nepal</b><div class="text-sm text-muted">National Single Window for Industry and Investment Facilitation · e-receipt</div></div></div><div class="cert-qr">' + O.qrSvg('http://localhost:8090/index.html#/verify?no=' + encodeURIComponent(p.id)) + '<span>Verify</span></div></div><hr>' +
         '<dl class="kv"><dt>Receipt no.</dt><dd>' + esc(p.id) + '</dd><dt>Paid by</dt><dd>' + esc(b ? b.name : '') + '</dd><dt>Date</dt><dd>' + O.fmt.dateTime(p.at) + '</dd><dt>Method</dt><dd>' + esc(p.method) + ' · ' + esc(p.ref) + '</dd></dl>' +
         '<table class="table mt-4"><thead><tr><th>Service</th><th>Credited to</th><th class="num">NPR</th></tr></thead><tbody>' + (p.lines || []).map(function (l) { return '<tr><td>' + esc(O.service(l.svc).name) + '</td><td>' + esc(O.agency(l.agency).name) + '</td><td class="num">' + O.fmt.num(l.amount) + '</td></tr>'; }).join('') +
         '<tr class="total-row"><td colspan="2"><b>Total</b></td><td class="num"><b>' + O.fmt.num(p.amount) + '</b></td></tr></tbody></table></div>';
@@ -307,7 +307,7 @@
         '<table class="table mt-5"><thead><tr><th>Application number</th><th>Service</th><th>Agency</th><th>Expected decision by</th></tr></thead><tbody>' + apps.map(function (a) {
           return '<tr class="clickable" data-href="#/M9-03/' + a.id + '"><td><b>' + a.id + '</b></td><td>' + esc(O.service(a.serviceId).name) + '</td><td>' + esc(O.agency(a.agency).short) + '</td><td>' + O.fmt.date(O.clock.addWorkingDays(a.clock.start, a.clock.standard)) + '</td></tr>';
         }).join('') + '</tbody></table>' +
-        '<h4 class="mt-5">What happens next</h4><ol class="text-2"><li>The OSSC checks your application is complete (usually the same day).</li><li>Each agency reviews its part. If they need anything, you get <b>one</b> consolidated query and the time clock pauses until you reply.</li><li>Certificates arrive in your Entity Locker, and your plan moves to the next stage.</li></ol>' +
+        '<h4 class="mt-5">What happens next</h4><ol class="text-2"><li>The NSWIIF checks your application is complete (usually the same day).</li><li>Each agency reviews its part. If they need anything, you get <b>one</b> consolidated query and the time clock pauses until you reply.</li><li>Certificates arrive in your Entity Locker, and your plan moves to the next stage.</li></ol>' +
         '<div class="row gap-2 mt-4"><a class="btn btn-primary" href="#/M9-01">' + icon('layout-dashboard') + 'Go to my dashboard</a><a class="btn btn-secondary" href="#/M8-04/' + d.paymentId + '">' + icon('receipt') + 'E-receipt</a></div></div>';
     }
   });

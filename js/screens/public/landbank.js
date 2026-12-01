@@ -83,10 +83,10 @@
     mount: function (ctx, root) {
       O.on(root, 'click', '[data-interest]', function (e, el) {
         var id = el.getAttribute('data-interest');
-        var m = ui.modal({ title: t('lb.interest', 'Express interest') + ' · ' + id, body: '<div class="field"><label>Name / company</label><input class="input" value="Nordic Hospitality AS"></div><div class="field"><label>Email</label><input class="input" value="invest@example.com"></div><div class="field"><label>Planned use</label><textarea class="textarea" rows="3">Hotel and wellness resort; about NPR 7 billion.</textarea></div><p class="text-xs text-muted">The OIBN land facilitation desk replies within 5 working days (illustrative).</p>', foot: '<button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" data-send>Send</button>' });
+        var m = ui.modal({ title: t('lb.interest', 'Express interest') + ' · ' + id, body: '<div class="field"><label>Name / company</label><input class="input" value="Nordic Hospitality AS"></div><div class="field"><label>Email</label><input class="input" value="invest@example.com"></div><div class="field"><label>Planned use</label><textarea class="textarea" rows="3">Hotel and wellness resort; about NPR 7 billion.</textarea></div><p class="text-xs text-muted">The Invest Nepal land facilitation desk replies within 5 working days (illustrative).</p>', foot: '<button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" data-send>Send</button>' });
         O.on(m.el, 'click', '[data-send]', function () { m.close(); ui.toast(t('lb.sent', 'Interest registered'), 'Reference EOI-' + id + '-' + Math.floor(100 + Math.random() * 800) + '. The land facilitation desk will contact you.', 'ok'); });
       });
-      O.on(root, 'click', '[data-visit]', function (e, el) { ui.toast(t('lb.visitok', 'Site visit requested'), el.getAttribute('data-visit') + ' — the OSSC will propose dates by email.', 'ok'); });
+      O.on(root, 'click', '[data-visit]', function (e, el) { ui.toast(t('lb.visitok', 'Site visit requested'), el.getAttribute('data-visit') + ' — the NSWIIF will propose dates by email.', 'ok'); });
       O.on(root, 'click', '[data-pick]', function (e, el) { var p = PARCELS.find(function (x) { return x.id === el.getAttribute('data-pick'); }); var side = O.$('[data-lbcard]', root); if (side) { side.innerHTML = parcelCard(p); side.scrollIntoView({ block: 'nearest' }); } });
       var el = O.$('#lb-map', root); if (!el) return;
       var C = O.charts, chart;

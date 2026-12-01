@@ -58,7 +58,7 @@
     var nextWho = a.status === 'query' ? 'Investor — answer the query' : closed ? '—' : org.short + ' — ' + (a.status === 'replied' ? 'review the reply' : a.status === 'submitted' ? 'start scrutiny' : a.recommendation ? 'decide (recommended for approval)' : 'scrutiny and decision');
     return '<div class="card card-pad mgr-proc"><h4>' + icon('eye') + ' Agency processing</h4><p class="text-xs text-muted">' + esc(org.name) + ' processes and decides this application. You monitor and coordinate.</p>' +
       '<dl class="kv"><dt>Status</dt><dd>' + ui.statusChip(a.status) + '</dd><dt>Pending action</dt><dd>' + esc(nextWho) + '</dd>' + (clk ? '<dt>SLA</dt><dd>' + ui.timeClock(a.clock, { compact: true }) + '</dd>' : '') +
-        '<dt>Scrutiny</dt><dd>' + (r ? 'OSSC AI run ' + r.run + ' — ' + (r.findings ? r.findings + ' finding(s)' : 'no findings') + ' · ' + O.fmt.dateTime(r.at) : 'Not run by the agency yet') + '</dd>' +
+        '<dt>Scrutiny</dt><dd>' + (r ? 'NSWIIF AI run ' + r.run + ' — ' + (r.findings ? r.findings + ' finding(s)' : 'no findings') + ' · ' + O.fmt.dateTime(r.at) : 'Not run by the agency yet') + '</dd>' +
         '<dt>Queries</dt><dd>' + (qs.length ? qs.map(function (q) { return esc(O.fmt.date(String(q.at).slice(0, 10))) + ': ' + (q.reply ? 'answered' : 'waiting for the investor'); }).join('<br>') : 'None') + '</dd>' +
         '<dt>Consultations</dt><dd>' + (cons.length ? cons.map(function (x) { return '<a href="#/M11-07?open=' + x.id + '">' + esc(x.id) + '</a> → ' + esc(O.agency(x.to).short) + ' (' + esc(E().consult.status(x)) + ')'; }).join('<br>') : 'None') + '</dd>' +
         '<dt>Recommendation</dt><dd>' + (a.recommendation ? 'Recommended for approval · ' + O.fmt.dateTime(a.recommendation.at) : '—') + '</dd>' +
@@ -83,12 +83,12 @@
   }
   function aiState(a) { var r = a.aiReport; return !r ? ui.chip('Not run', 'idle') : r.findings ? ui.chip(r.findings + ' finding' + (r.findings > 1 ? 's' : ''), 'warn', 'sparkles') : ui.chip('No findings', 'ok', 'sparkles'); }
   function orgCard(org) {
-    if (!org.links) return '<div class="card card-pad"><b>' + esc(org.name) + '</b><p class="text-sm mb-0">OSSC Manager view — all ' + O.orgs().length + ' participating organisations. <a href="#/manager">Open the single window overview</a>.</p></div>';
+    if (!org.links) return '<div class="card card-pad"><b>' + esc(org.name) + '</b><p class="text-sm mb-0">NSWIIF Manager view — all ' + O.orgs().length + ' participating organisations. <a href="#/manager">Open the single window overview</a>.</p></div>';
     var svcs = O.orgServices(org.id);
     return '<div class="card card-pad org-card"><div class="row gap-2 mb-2"><span class="org-badge">' + esc(org.short) + '</span><div class="grow"><b>' + esc(org.name) + '</b><div class="text-xs text-muted">' + esc(org.type) + ' · ' +
       ({ digital: 'Fully digitised', semi: 'Semi-digitised', paper: 'Paper-based' }[org.tier] || '') + ' · ' + esc(org.system) + '</div></div></div>' +
       '<p class="text-sm mb-2">' + esc(org.description) + '</p>' +
-      '<div class="text-xs"><b>Services through the OSSC (' + svcs.length + '):</b> ' + svcs.map(function (x) { return esc(x.name); }).join(' · ') + '</div>' +
+      '<div class="text-xs"><b>Services through the NSWIIF (' + svcs.length + '):</b> ' + svcs.map(function (x) { return esc(x.name); }).join(' · ') + '</div>' +
       (org.links.length ? '<div class="text-xs mt-2"><b>Coordinates with:</b> ' + org.links.map(function (l) { return esc(O.agency(l).short); }).join(', ') + '</div>' : '') +
       (org.concern ? '<div class="text-xs mt-2 text-muted"><b>Key concern (study):</b> ' + esc(org.concern) + '</div>' : '') + '</div>';
   }
@@ -112,7 +112,7 @@
           var href = t[0] === 'query' ? '#/M11-02?status=query' : t[0] === 'approved' ? '#/M11-02?status=approved' : '#/M11-02?bucket=' + t[0];
           return '<a class="card card-link kpi" href="' + href + '"><span class="k-label">' + icon(t[2], 'ic-sm') + t[1] + '</span><span class="k-value" style="color:var(--' + (t[3] === 'bad' ? 'bad' : t[3] === 'warn' ? 'warn' : t[3] === 'ok' ? 'ok' : 'blue-800') + ')">' + t[4] + '</span></a>';
         }).join('') + '</div>' + actionPanel(s, p, q) +
-        (noAi.length ? '<div class="due-banner mt-4">' + icon('sparkles') + '<div class="grow"><b>' + noAi.length + ' open case' + (noAi.length > 1 ? 's have' : ' has') + ' not been checked by OSSC AI yet.</b> Start AI Scrutiny from the case to get a structured check and suggested queries.</div><a class="btn btn-accent" href="#/M11-03/' + noAi[0].id + '">Open ' + noAi[0].id + '</a></div>' : '') +
+        (noAi.length ? '<div class="due-banner mt-4">' + icon('sparkles') + '<div class="grow"><b>' + noAi.length + ' open case' + (noAi.length > 1 ? 's have' : ' has') + ' not been checked by NSWIIF AI yet.</b> Start AI Scrutiny from the case to get a structured check and suggested queries.</div><a class="btn btn-accent" href="#/M11-03/' + noAi[0].id + '">Open ' + noAi[0].id + '</a></div>' : '') +
         '<div class="grid mt-4" style="grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);align-items:start">' +
           '<div class="col gap-4"><div class="card"><div class="card-head"><h3>Open cases</h3><span class="text-sm text-muted">' + q.length + ' open · sorted by time left</span></div>' + ui.table([
             { key: 'id', label: 'Case', render: function (a) { return O.ui.rippleFor(a.id) + '<b>' + a.id + '</b>' + (a.priority === 'high' ? ' ' + icon('flag', 'ic-sm') : ''); } },
@@ -120,7 +120,7 @@
             { key: 'sec', label: 'Sector', render: sectorCell(s) },
             { key: 'st', label: 'Status', render: function (a) { return ui.statusChip(a.status); } },
             { key: 'cl', label: 'Time clock', sort: false, render: function (a) { return ui.timeClock(a.clock, { compact: true }); } }], mine, { rowLink: function (a) { return '#/M11-03/' + a.id; }, emptyTitle: 'No open cases', empty: 'This organisation has no open applications.' }) + '</div>' +
-          O.charts.card('svcmix', 'Applications by service', 'All applications received by ' + esc(org.short) + ' through the OSSC', O.charts.simpleTable(['Service', 'Open', 'Decided'], O.orgServices(p.agency).map(function (x) { var l = all.filter(function (a) { return a.serviceId === x.id; }); return [x.name, l.filter(function (a) { return O.workflow.isOpen(a.status); }).length, l.length - l.filter(function (a) { return O.workflow.isOpen(a.status); }).length]; }).filter(function (r) { return r[1] + r[2]; })), { h: 220 }) + '</div>' +
+          O.charts.card('svcmix', 'Applications by service', 'All applications received by ' + esc(org.short) + ' through the NSWIIF', O.charts.simpleTable(['Service', 'Open', 'Decided'], O.orgServices(p.agency).map(function (x) { var l = all.filter(function (a) { return a.serviceId === x.id; }); return [x.name, l.filter(function (a) { return O.workflow.isOpen(a.status); }).length, l.length - l.filter(function (a) { return O.workflow.isOpen(a.status); }).length]; }).filter(function (r) { return r[1] + r[2]; })), { h: 220 }) + '</div>' +
           '<div class="col gap-4">' + orgCard(org) +
             O.charts.card('clockmix', 'Open cases by time clock', 'Count of open cases', O.charts.simpleTable(['Time clock', 'Cases'], clockCounts(q).map(function (r) { return [r[0], r[1]]; })), { h: 170 }) +
             '<div class="card"><div class="card-head"><h4>' + icon('messages-square') + ' Consultations</h4><a class="text-sm" href="#/M11-07">Open</a></div><div class="card-body">' + (cons.length ? cons.slice(0, 4).map(function (c) {
@@ -147,7 +147,7 @@
     return [['Paused (query)', cnt.paused, S.neutral], ['Breached', cnt.red, S.critical], ['At risk (≥75%)', cnt.amber, S.warning], ['On track', cnt.green, S.good]];
   }
 
-  /* ---------------- M11-02 Work queue (organisation; all organisations for the OSSC Manager) ---------------- */
+  /* ---------------- M11-02 Work queue (organisation; all organisations for the NSWIIF Manager) ---------------- */
   O.screen({
     id: 'M11-02', route: '/M11-02', aliases: ['/queue'], area: 'agency', roles: OFF, title: 'Work queue',
     render: function (ctx) {
@@ -226,7 +226,7 @@
       if (tab === 'notes') centre = '<div class="field"><label>Internal note (visible to officers only)</label><textarea class="textarea" data-note rows="3"></textarea></div><button class="btn btn-secondary btn-sm" data-addnote>Add note</button>' +
         '<div class="mt-4">' + (a.notes || []).map(function (n) { return '<div class="msg off"><b>' + esc(who(s, n.by)) + '</b> · ' + O.fmt.dateTime(n.at) + '<p class="mb-0">' + esc(n.text) + '</p></div>'; }).join('') + '</div>';
 
-      /* OSSC AI scrutiny panel (M11-04) — runs only when the officer starts it */
+      /* NSWIIF AI scrutiny panel (M11-04) — runs only when the officer starts it */
       var mgrView = p.role === 'manager';
       var ai = mgrView ? '' : aiPanel(s, a, closed);
 
@@ -244,8 +244,8 @@
           (isApprover ? '<button class="btn btn-success" data-act="approve"' + (a.status === 'query' ? ' disabled' : '') + '>' + icon('signature') + 'Approve and e-sign' + (p.role === 'agency' ? ' (delegated)' : '') + '</button>'
             : '<button class="btn btn-primary" data-act="recommend"' + (a.status === 'query' || a.recommendation ? ' disabled' : '') + '>' + icon('send') + 'Recommend approval</button>') +
           '<button class="btn btn-danger" data-act="reject"' + (a.status === 'query' ? ' disabled' : '') + '>' + icon('circle-x') + 'Reject</button></div>' +
-        (a.aiReport && a.aiReport.findings && a.status !== 'query' ? '<p class="text-xs mt-2" style="color:var(--warn)">' + icon('triangle-alert', 'ic-sm') + ' OSSC AI reported ' + a.aiReport.findings + ' finding(s). Raise a query or record why they do not apply.</p>' : '') + '</div>';
-      /* Brief 2 §15: the OSSC Manager monitors; the agency processes and decides. No scrutiny, query, referral,
+        (a.aiReport && a.aiReport.findings && a.status !== 'query' ? '<p class="text-xs mt-2" style="color:var(--warn)">' + icon('triangle-alert', 'ic-sm') + ' NSWIIF AI reported ' + a.aiReport.findings + ' finding(s). Raise a query or record why they do not apply.</p>' : '') + '</div>';
+      /* Brief 2 §15: the NSWIIF Manager monitors; the agency processes and decides. No scrutiny, query, referral,
          inspection, approval or rejection buttons — only what the agency did, plus a non-binding recommendation. */
       if (mgrView) acts = agencyProcessing(s, a, closed);
 
@@ -254,7 +254,7 @@
         (c.state === 'red' && !closed ? ui.alert('bad', 'Time standard breached by ' + (c.used - c.standard) + ' working days', 'A reason is needed before any action. The case has been flagged to your supervisor.') : '') +
         '<div class="case">' +
           '<aside class="col gap-4"><div class="card card-pad"><h4>Application</h4>' + ui.timeClock(a.clock) + '<dl class="kv mt-4"><dt>Organisation</dt><dd>' + esc(O.agency(a.agency).name) + '</dd><dt>Service</dt><dd>' + esc(svc.name) + '</dd>' + (a.cafId ? '<dt>CAF</dt><dd>' + esc(a.cafId) + '</dd>' : '') + (a.planId ? '<dt>Plan</dt><dd>' + esc(a.planId) + '</dd>' : '') + '<dt>Time standard</dt><dd>' + svc.standard + ' days</dd><dt>Assigned</dt><dd>' + esc(who(s, a.assignedTo)) + '</dd><dt>Priority</dt><dd>' + (a.priority === 'high' ? ui.chip('High', 'bad', 'flag') : 'Normal') + '</dd><dt>Payment</dt><dd>' + ui.chip('Fee paid', 'ok', 'circle-check') + '</dd></dl></div>' +
-            '<div class="card card-pad"><h4>Business ' + ui.sourceTag('OSSC profile') + '</h4><dl class="kv"><dt>Name</dt><dd>' + esc(b.name) + '</dd><dt>Company no.</dt><dd>' + esc(b.companyNo || '—') + '</dd><dt>PAN</dt><dd>' + esc(b.pan || '—') + '</dd><dt>Investment</dt><dd>' + O.fmt.nprShort(b.investment) + '</dd><dt>Foreign share</dt><dd>' + b.foreignShare + '%</dd><dt>Applicant</dt><dd>' + esc(applicant.name || '—') + '</dd></dl></div></aside>' +
+            '<div class="card card-pad"><h4>Business ' + ui.sourceTag('NSWIIF profile') + '</h4><dl class="kv"><dt>Name</dt><dd>' + esc(b.name) + '</dd><dt>Company no.</dt><dd>' + esc(b.companyNo || '—') + '</dd><dt>PAN</dt><dd>' + esc(b.pan || '—') + '</dd><dt>Investment</dt><dd>' + O.fmt.nprShort(b.investment) + '</dd><dt>Foreign share</dt><dd>' + b.foreignShare + '%</dd><dt>Applicant</dt><dd>' + esc(applicant.name || '—') + '</dd></dl></div></aside>' +
           '<section class="card"><div class="tabs">' + [['form', 'Form data'], ['documents', 'Documents (' + docs.length + ')'], ['history', 'History'], ['notes', 'Notes']].map(function (t) { return '<a href="#/M11-03/' + a.id + '?tab=' + t[0] + '" class="' + (tab === t[0] ? 'active' : '') + '">' + t[1] + '</a>'; }).join('') + '</div><div class="card-body">' + centre + '</div></section>' +
           '<aside class="col gap-4">' + ai + acts + inspPanel(s, a) + '</aside>' +
         '</div>';
@@ -282,7 +282,7 @@
           var t = O.$('[data-q]', m.el).value.trim(), due = +O.$('[data-due]', m.el).value;
           if (!t) return;
           m.close();
-          O.simulate({ system: 'agency', title: 'Sending query', subtitle: 'To the investor through the OSSC', steps: ['Saving query to the case…', 'Notifying investor (app, SMS, email)…'], result: 'Query sent — clock paused' }).then(function () {
+          O.simulate({ system: 'agency', title: 'Sending query', subtitle: 'To the investor through the NSWIIF', steps: ['Saving query to the case…', 'Notifying investor (app, SMS, email)…'], result: 'Query sent — clock paused' }).then(function () {
             O.store.update(function (st) { E().raiseQuery(st, E().app(st, a.id), t, due, p.id); }, { action: 'Query raised', target: a.id });
           });
         });
@@ -301,7 +301,7 @@
         if (act === 'recommend') {
           var rep0 = E().app(O.store.get(), a.id).aiReport, flags = rep0 ? new Array(rep0.findings) : [];
           return needReason(function (reason) {
-            var m = ui.modal({ title: 'Recommend approval', body: (flags.length ? ui.alert('warn', 'OSSC AI reported ' + flags.length + ' finding(s)', 'You can still recommend; your reason is recorded.') : rep0 ? ui.alert('ok', 'OSSC AI found no issues', '') : ui.alert('info', 'OSSC AI scrutiny not run', 'Optional — your own review is what counts.')) +
+            var m = ui.modal({ title: 'Recommend approval', body: (flags.length ? ui.alert('warn', 'NSWIIF AI reported ' + flags.length + ' finding(s)', 'You can still recommend; your reason is recorded.') : rep0 ? ui.alert('ok', 'NSWIIF AI found no issues', '') : ui.alert('info', 'NSWIIF AI scrutiny not run', 'Optional — your own review is what counts.')) +
               '<div class="field mt-4"><label>Note to the approving authority</label><textarea class="textarea" data-n>Scrutiny complete; documents and checklist verified. Recommended for approval.</textarea></div>',
               foot: '<button class="btn btn-secondary" data-close>Cancel</button><button class="btn btn-primary" data-ok>' + icon('send') + 'Send to approving authority</button>' });
             O.$('[data-ok]', m.el).addEventListener('click', function () {
@@ -332,7 +332,7 @@
   }
   O.agencyApproveFlow = approveFlow;
 
-  /* =================== OSSC AI scrutiny (spec §12) =================== */
+  /* =================== NSWIIF AI scrutiny (spec §12) =================== */
   var justRan = null;
   function canQuery(a) { return O.workflow.isOpen(a.status) && a.status !== 'query'; }
   var RES = { ok: ['Confirmed', 'ok', 'circle-check'], fail: ['Not met', 'bad', 'circle-x'], verify: ['Needs verification', 'warn', 'eye'] };
@@ -361,7 +361,7 @@
       out += '<div class="ai-q-thread"><h5>' + icon('message-circle-question', 'ic-sm') + ' Query round ' + lastQ.round + (r.queryRaised && r.queryRaised.round === lastQ.round ? ' · raised from the AI report' : '') + '</h5><div class="msg off"><p class="mb-0" style="white-space:pre-line">' + esc(lastQ.text) + '</p><div class="text-xs text-muted mt-2">Sent ' + O.fmt.dateTime(lastQ.at) + ' · reply due ' + O.fmt.date(lastQ.due) + '</div></div>' +
         (lastQ.reply ? '<div class="msg me"><b>Investor reply</b> · ' + O.fmt.dateTime(lastQ.reply.at) + '<p class="mb-0">' + esc(lastQ.reply.text) + '</p>' + ((lastQ.reply.docs || []).length ? '<div class="text-xs mt-2">' + icon('paperclip', 'ic-sm') + ' ' + lastQ.reply.docs.length + ' document(s) attached — see Documents</div>' : '') + '</div>' : '<p class="text-xs text-muted">Waiting for the investor. The time clock is paused.</p>') + '</div>';
     }
-    if (r.queryRaised) return out + (canQuery(a) ? '<p class="text-xs text-muted mt-2">' + icon('refresh-cw', 'ic-sm') + ' Run OSSC AI again to check the investor\'s reply and the new documents.</p>' : '');
+    if (r.queryRaised) return out + (canQuery(a) ? '<p class="text-xs text-muted mt-2">' + icon('refresh-cw', 'ic-sm') + ' Run NSWIIF AI again to check the investor\'s reply and the new documents.</p>' : '');
     if (!canQuery(a) || !r.queries.length) return out;
     return out + '<div class="ai-sq"><h5>' + icon('wand-sparkles', 'ic-sm') + ' Suggested queries (' + r.queries.length + ')</h5><p class="text-xs text-muted">Tick the points to send, edit the wording, or discard. Nothing is sent until you raise the query.</p>' +
       r.queries.map(function (q) { return '<div class="sq" data-sq-row="' + esc(q.id) + '"><div class="row gap-2"><label class="check grow"><input type="checkbox" data-sq="' + esc(q.id) + '" checked><span class="text-xs"><b>' + esc(q.kind) + '</b></span></label><button class="btn-link text-xs" data-sq-del="' + esc(q.id) + '">Discard</button></div><textarea class="textarea" rows="3" data-sq-text="' + esc(q.id) + '">' + esc(q.text) + '</textarea></div>'; }).join('') +
@@ -370,7 +370,7 @@
 
   function aiPanel(s, a, closed) {
     var r = a.aiReport, org = O.agency(a.agency), svc = O.service(a.serviceId);
-    var h = '<div class="ai-panel card" data-ai-panel><div class="card-head"><h4>' + icon('sparkles') + ' OSSC AI scrutiny</h4><span class="tag tag-sim">' + icon('flask-conical', 'ic-sm') + 'Simulated AI</span></div><div class="card-body">';
+    var h = '<div class="ai-panel card" data-ai-panel><div class="card-head"><h4>' + icon('sparkles') + ' NSWIIF AI scrutiny</h4><span class="tag tag-sim">' + icon('flask-conical', 'ic-sm') + 'Simulated AI</span></div><div class="card-body">';
     if (!r) return h + '<p class="text-sm">Checks this application against the <b>' + esc(org.short) + '</b> checklist and the <b>' + esc(svc.name) + '</b> metadata: mandatory fields, documents, validity dates, consistency and the project report.</p>' +
       '<p class="text-xs text-muted">Nothing runs until you start it. The result is a recommendation — you decide.</p><div data-ai-run></div>' +
       (closed ? '' : '<button class="btn btn-primary btn-block" data-ai-start>' + icon('sparkles') + 'Start AI Scrutiny</button>') + '</div></div>';
@@ -384,7 +384,7 @@
   function runScrutiny(root, appId, p) {
     var host = O.$('[data-ai-run]', root); if (!host) return;
     O.$$('[data-ai-start]', root).forEach(function (b) { b.disabled = true; });
-    host.innerHTML = '<div class="ai-run-box"><div class="text-xs text-muted mb-2">' + icon('sparkles', 'ic-sm') + ' OSSC AI is working…</div><div data-steps></div></div>';
+    host.innerHTML = '<div class="ai-run-box"><div class="text-xs text-muted mb-2">' + icon('sparkles', 'ic-sm') + ' NSWIIF AI is working…</div><div data-steps></div></div>';
     host.scrollIntoView({ block: 'nearest' });
     O.ai.agentSteps(O.$('[data-steps]', host), E().AI_STEPS(E().app(O.store.get(), appId))).then(function () {
       if (!host.isConnected) return;
@@ -402,7 +402,7 @@
       var a = E().app(O.store.get(), appId);
       var items = O.$$('[data-sq]', root).filter(function (c) { return c.checked; }).map(function (c) { var ta = O.$('[data-sq-text="' + c.getAttribute('data-sq') + '"]', root); return ta ? ta.value.trim() : ''; }).filter(Boolean);
       if (!items.length) { ui.toast('Nothing selected', 'Tick at least one suggested query, or write your own with "Raise a query".', 'warn'); return; }
-      var text = E().aiQueryText(a, items, p.name + ', ' + (p.role === 'manager' ? 'OSSC Manager' : 'desk officer'));
+      var text = E().aiQueryText(a, items, p.name + ', ' + (p.role === 'manager' ? 'NSWIIF Manager' : 'desk officer'));
       var m = ui.modal({ title: 'Raise query to the investor', size: 'lg', body: ui.alert('info', items.length + ' point' + (items.length > 1 ? 's' : '') + ' in one consolidated query', 'The investor sees it in the Investor Workspace as "Action required", with an app, SMS and email alert. The time clock pauses.') +
         '<div class="field mt-4"><label>Final wording ' + ui.sourceTag('AI draft — edited by you') + '</label><textarea class="textarea" data-q rows="12">' + esc(text) + '</textarea></div>' +
         '<div class="field"><label>Reply due in</label><select class="select" data-due style="max-width:200px"><option value="7">7 working days</option><option value="5">5 working days</option><option value="10">10 working days</option></select></div>',
@@ -410,7 +410,7 @@
       O.$('[data-send]', m.el).addEventListener('click', function () {
         var t = O.$('[data-q]', m.el).value.trim(), due = +O.$('[data-due]', m.el).value; if (!t) return;
         m.close();
-        O.simulate({ system: 'agency', title: 'Raising query', subtitle: 'To the investor through the OSSC', steps: ['Saving the query to the case…', 'Notifying the investor (app, SMS, email)…'], result: 'Query raised — clock paused' }).then(function () {
+        O.simulate({ system: 'agency', title: 'Raising query', subtitle: 'To the investor through the NSWIIF', steps: ['Saving the query to the case…', 'Notifying the investor (app, SMS, email)…'], result: 'Query raised — clock paused' }).then(function () {
           O.store.update(function (st) { var x = E().app(st, appId); E().raiseQuery(st, x, t, due, p.id); if (x.aiReport) x.aiReport.queryRaised = { at: O.store.now(), round: x.queries.length, points: items.length }; }, { action: 'Query raised from AI report', target: appId });
           ui.toast('Query raised', 'The investor now sees "Action required" for ' + appId + '.', 'ok');
         });
@@ -429,14 +429,14 @@
         if (!a) return ui.empty({ icon: 'search-x', title: 'Application not found', action: '<a class="btn btn-primary" href="#/M11-04">Process application</a>' });
         var r = a.aiReport, closed = !O.workflow.isOpen(a.status);
         return O.shell.wsHead('AI scrutiny report · ' + a.id, esc(O.service(a.serviceId).name) + ' · ' + esc(biz(s, a.businessId).name), '<a class="btn btn-secondary" href="#/M11-03/' + a.id + '">' + icon('folder-open') + 'Open case</a>', [{ label: 'Process application', href: '#/M11-04' }, { label: a.id }]) +
-          ui.alert('info', 'AI recommendation — not a decision', 'OSSC AI is simulated in this demonstration (rule-based, offline). The officer reviews every finding and decides.') +
+          ui.alert('info', 'AI recommendation — not a decision', 'NSWIIF AI is simulated in this demonstration (rule-based, offline). The officer reviews every finding and decides.') +
           (r ? '<div class="rep-grid mt-4"><div class="rep-main">' + reportSections(r, true) + '</div><aside class="col gap-4"><div class="ai-panel card"><div class="card-head"><h4>' + icon('sparkles') + ' Summary</h4></div><div class="card-body"><div class="ai-sum ' + (r.findings ? 'bad' : 'ok') + '">' + (r.findings ? r.findings + ' findings' : 'No findings') + '</div><p class="text-sm">' + O.ai.md(r.summary) + '</p><p class="text-xs text-muted">Run ' + r.run + ' · ' + O.fmt.dateTime(r.at) + ' · ' + esc(who(s, r.by)) + '</p>' + queryEditor(a, r) + (closed ? '' : '<button class="btn btn-secondary btn-block mt-2" data-ai-start>' + icon('refresh-cw') + 'Run again</button>') + '<div data-ai-run></div></div></div></aside></div>'
             : '<div class="card card-pad mt-4" style="max-width:640px">' + aiPanel(s, a, closed) + '</div>');
       }
       var q = queue(s, p), run = q.filter(function (a) { return a.aiReport; });
       var f = ctx.query, ql = q.filter(function (a) { return !f.sec || E().sectorOf(s, a).id === f.sec; });
       return O.shell.wsHead('Process application', esc(O.agency(p.agency).name) + ' · ' + q.length + ' open cases. Open a case to check the form and documents, start AI scrutiny, raise a query or decide.', null, [{ label: 'Agency dashboard', href: '#/M11-01' }, { label: 'Process application' }]) +
-        '<div class="kpi-row">' + ui.kpi({ icon: 'sparkles', label: 'Checked by OSSC AI', value: String(run.length) }) + ui.kpi({ icon: 'octagon-alert', label: 'With findings', value: String(run.filter(function (a) { return a.aiReport.findings; }).length) }) +
+        '<div class="kpi-row">' + ui.kpi({ icon: 'sparkles', label: 'Checked by NSWIIF AI', value: String(run.length) }) + ui.kpi({ icon: 'octagon-alert', label: 'With findings', value: String(run.filter(function (a) { return a.aiReport.findings; }).length) }) +
           ui.kpi({ icon: 'send', label: 'Queries raised from reports', value: String(run.filter(function (a) { return a.aiReport.queryRaised; }).length) }) + ui.kpi({ icon: 'circle-dashed', label: 'Not yet checked', value: String(q.length - run.length) }) + '</div>' +
         '<div class="row row-wrap gap-2 mt-4">' + sectorFilter(f, q, s) + '</div>' +
         '<div class="card mt-2">' + ui.table([

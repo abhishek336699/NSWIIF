@@ -1,6 +1,6 @@
 /* =====================================================================
-   Service catalogue (representative subset of the 126 OSSC services).
-   Time standards: OSSC SoP Chapter 5 (working days; upper value used as
+   Service catalogue (representative subset of the 126 NSWIIF services).
+   Time standards: NSWIIF SoP Chapter 5 (working days; upper value used as
    the clock standard). Where documents conflict, Ch. 5 wins (see
    docs/content-register.md). Fees: mostly not in the documents →
    placeholder values flagged TODO_CONTENT.
@@ -18,7 +18,7 @@
       standard: +d[d.length - 1],
       output: output, stage: stage, mode: 'online',
       fee: null, feeTodo: true,          // TODO_CONTENT:fees
-      docs: [], steps: ['OSSC intake and completeness check', 'Agency desk review', 'Decision and issuance'],
+      docs: [], steps: ['NSWIIF intake and completeness check', 'Agency desk review', 'Decision and issuance'],
       sectors: ['all'], investor: ['foreign', 'domestic', 'jv'],
       legal: ''
     }, extra || {});
@@ -97,12 +97,12 @@
     S('LAND-LEASE', 'MOLMCPA', 'Land lease registration and facilitation', '60-270', 'Lease certificate', 'preconstruction', { mode: 'assisted', fee: 5000, feeTodo: false }),
 
     /* ---- Ministry of Physical Infrastructure and Transport (Key Findings deck, slide 18) ---- */
-    S('MOPIT-REVIEW', 'MOPIT', 'Technical and value-for-money review (PPP)', '20', 'Recommendation letter', 'preconstruction', { sectors: ['transport', 'urban'], mode: 'assisted', assumed: 'Time standard assumed; the deck notes the ministry\'s service scope is still to be finalised with OIBN.' }),
+    S('MOPIT-REVIEW', 'MOPIT', 'Technical and value-for-money review (PPP)', '20', 'Recommendation letter', 'preconstruction', { sectors: ['transport', 'urban'], mode: 'assisted', assumed: 'Time standard assumed; the deck notes the ministry\'s service scope is still to be finalised with Invest Nepal.' }),
 
     /* ---- Department of Mines and Geology (Annex 9) ---- */
     S('DOMG-MINE', 'DOMG', 'Mining permit (grant)', '5', 'Mining permit', 'preconstruction', { sectors: ['mining'], mode: 'assisted' }),
 
-    /* ---- Department of Tourism — outside the OSSC agencies; facilitated (decision 29 Nov 2026) ---- */
+    /* ---- Department of Tourism — outside the NSWIIF agencies; facilitated (decision 29 Nov 2026) ---- */
     S('DOT-HOTEL', 'DOT', 'Tourism (hotel) licence', '15', 'Hotel operating licence', 'operation', { sectors: ['tourism'], mode: 'assisted', standardTodo: true, agencyTodo: true })
   ];
 
@@ -140,19 +140,19 @@
     'NEA-PPA': ['DPR', 'Grid interconnection study', 'Financial model', 'Tariff proposal', 'Environmental compliance documents'],
     'NTA-LIC': ['IBN project approval', 'Company registration', 'Technical proposal', 'Spectrum requirements', 'Environmental clearance (if applicable)'],
     'NTA-SPEC': ['Frequency application form', 'Technical design', 'Equipment details', 'IBN recommendation'],
-    'MOFE-IEE': ['Application form (OSSC format)', 'Project concept note and PIA/PDA excerpts', 'Location map and land documents', 'TOR', 'IEE report', 'Public consultation records', 'Mitigation and EMP plan'],
-    'MOFE-EIA': ['Application form (OSSC format)', 'Project concept note and PIA/PDA excerpts', 'Scoping document and TOR', 'EIA report', 'Public hearing records', 'Environmental management plan'],
-    'MOFE-FOREST': ['Application via OIBN (Forest Rules 88-1, 88-2)', 'Site map of the forest area', 'Commitment on compensatory plantation or land'],
+    'MOFE-IEE': ['Application form (NSWIIF format)', 'Project concept note and PIA/PDA excerpts', 'Location map and land documents', 'TOR', 'IEE report', 'Public consultation records', 'Mitigation and EMP plan'],
+    'MOFE-EIA': ['Application form (NSWIIF format)', 'Project concept note and PIA/PDA excerpts', 'Scoping document and TOR', 'EIA report', 'Public hearing records', 'Environmental management plan'],
+    'MOFE-FOREST': ['Application via Invest Nepal (Forest Rules 88-1, 88-2)', 'Site map of the forest area', 'Commitment on compensatory plantation or land'],
     'LAND-LEASE': ['Application with the required documents', 'Recommendation of the local government', 'Recommendation of the District Disaster Management Committee']
   };
-  /* Agency's own statutory maximum (Annex 9) where it differs from the OSSC time standard (SoP §5.3) */
+  /* Agency's own statutory maximum (Annex 9) where it differs from the NSWIIF time standard (SoP §5.3) */
   var ANNEX_MAX = {
     'OCR-NAME': '1–7 days', 'OCR-REG': '1–7 days', 'IRD-PAN': 'same day', 'IRD-VAT': 'same day', 'DOI-IND': 'within 7 working days', 'DOI-FDI': 'same day for the automatic route (up to NPR 250 million)',
     'DOED-GEN': '120 days', 'DOLOS-WP': 'up to 30 days by law; 3–7 days if documents are complete', 'NRB-REPAT': '15 days (foreign exchange approval)', 'NRB-FDI': '15 days'
   };
   var ASSUMED = {
     'MOFE-FOREST': 'No time standard is given in the SoP (Annex 9 shows "--- days") and none was found published. 60 working days is assumed for the demonstration. Process: DFO field visit → Department of Forest and Soil Conservation → MoFE → conditional approval by OPMCM; compensatory plantation (Annex 5 §5.4).',
-    'DOT-HOTEL': 'The Department of Tourism is not one of the agencies at the OSSC. The OSSC facilitates the hotel licence; time standard assumed.'
+    'DOT-HOTEL': 'The Department of Tourism is not one of the agencies at the NSWIIF. The NSWIIF facilitates the hotel licence; time standard assumed.'
   };
   O.data.services.forEach(function (s) {
     if (SOP_DOCS[s.id]) s.docs = SOP_DOCS[s.id];

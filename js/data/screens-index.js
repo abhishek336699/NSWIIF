@@ -41,7 +41,7 @@
     'M10-03|Notification preferences|MVP|investor|web|3', 'M10-04|WhatsApp alerts|Later|investor|mobile|4',
     'M11-01|Officer home|MVP|agency|web|1', 'M11-02|Work queue|MVP|agency|web|1', 'M11-03|Case view (core screen)|MVP|agency|web|1',
     'M11-04|AI scrutiny panel|MVP|agency|web|1', 'M11-05|Suggested queries|Later|agency|web|1', 'M11-06|Actions|MVP|agency|web+tablet|1',
-    'M11-07|Inter-agency consultation|MVP|agency|web|3', 'M11-08|Assisted mode (OSSC desk)|MVP|agency|web|3',
+    'M11-07|Inter-agency consultation|MVP|agency|web|3', 'M11-08|Assisted mode (NSWIIF desk)|MVP|agency|web|3',
     'M12-01|Inspection calendar (web)|Later|agency|web|2', "M12-02|Today's inspections (app)|Later|agency|mobile|2",
     'M12-03|Inspection detail (app)|Later|agency|mobile|2', 'M12-04|Checklist (app)|Later|agency|mobile|2',
     'M12-05|Sign-off (app)|Later|agency|mobile|2', 'M12-06|Inspection report|Later|agency|web|2',

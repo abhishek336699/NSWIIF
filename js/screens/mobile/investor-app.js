@@ -13,7 +13,7 @@
     return O.m.tabbar(O.m.INVESTOR_TABS.map(function (t) { return t.key === 'msg' ? Object.assign({ badge: unread }, t) : t; }), active);
   }
   function guard(ctx) {
-    if (!ctx.state.session.loggedIn || !ctx.persona || ctx.persona.role !== 'investor') return O.m.nav('OSSC', '#/app') + O.m.body('<div class="m-card">' + ui.empty({ icon: 'log-in', title: 'Log in as an investor', action: '<button class="btn btn-primary" data-open-demobar>Choose persona</button>' }) + '</div>');
+    if (!ctx.state.session.loggedIn || !ctx.persona || ctx.persona.role !== 'investor') return O.m.nav('NSWIIF', '#/app') + O.m.body('<div class="m-card">' + ui.empty({ icon: 'log-in', title: 'Log in as an investor', action: '<button class="btn btn-primary" data-open-demobar>Choose persona</button>' }) + '</div>');
     return null;
   }
 
@@ -146,7 +146,7 @@
       O.on(root, 'click', '[data-mlang]', function () { O.store.update(function (s) { var ch = O.chat.get(s); ch.lang = ch.lang === 'ne' ? 'en' : 'ne'; }); O.router.refresh(); });
       O.on(root, 'click', '[data-chat-act]', function (e, el) {
         var v = el.getAttribute('data-chat-act');
-        if (v === 'mode:reg') { O.ui.toast('Log in on the app', 'Choose the investor profile in the Demo bar; OSSC AI then knows who you are.', 'info'); return; }
+        if (v === 'mode:reg') { O.ui.toast('Log in on the app', 'Choose the investor profile in the Demo bar; NSWIIF AI then knows who you are.', 'info'); return; }
         O.store.update(function (s) { O.chat.action(s, v); });
         if (v.indexOf('griev:') === 0) location.href = 'index.html#/M13-01?from=chat'; else O.router.refresh();
       });

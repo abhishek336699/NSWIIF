@@ -1,6 +1,6 @@
 /* =====================================================================
    Consolidated case overview — ONE reusable component (brief 2 §16)
-   used by the OSSC Manager (#/case/:id, case search), the Case Manager
+   used by the NSWIIF Manager (#/case/:id, case search), the Case Manager
    (#/cm/case) and the iPad. Every section links to its detailed record;
    the links depend on who is looking (manager / cm / tablet).
    O.caseView.html(s, caseId, { viewer }) · O.caseView.pending(s, c)
@@ -39,7 +39,7 @@
     });
     d.cons.forEach(function (x) { if (x.status !== 'closed') out.push({ what: x.reply ? 'Review the consultation response ' + x.id : 'Answer consultation ' + x.id, who: O.agency(x.reply ? x.from : x.to).short + ' (agency)', due: x.due, ref: x.id, kind: 'consult' }); });
     d.insp.forEach(function (j) {
-      if (j.status === 'requested' || j.status === 'pending_approval') out.push({ what: 'Approve inspection request ' + j.id, who: 'OSSC Manager', due: j.by, ref: j.id, kind: 'insp' });
+      if (j.status === 'requested' || j.status === 'pending_approval') out.push({ what: 'Approve inspection request ' + j.id, who: 'NSWIIF Manager', due: j.by, ref: j.id, kind: 'insp' });
       else if (j.status === 'proposed') out.push({ what: 'Confirm the inspection slot ' + j.id, who: inv + ' (investor)', due: j.date, ref: j.id, kind: 'insp' });
       else if (j.status === 'awaiting_confirmation') out.push({ what: 'Acknowledge participation in ' + j.id, who: (j.agencies || []).filter(function (a) { return !(j.acks || {})[a]; }).map(function (a) { return O.agency(a).short; }).join(', ') + ' (agencies)', due: j.date, ref: j.id, kind: 'insp' });
       else if (['approved', 'accepted'].indexOf(j.status) > -1) out.push({ what: 'Schedule inspection ' + j.id, who: O.agency(j.requestedBy || (j.agencies || [])[0]).short + ' (requesting agency)', due: j.by, ref: j.id, kind: 'insp' });
@@ -47,7 +47,7 @@
     });
     d.griev.forEach(function (g) { if (['resolved', 'closed'].indexOf(g.status) === -1) out.push({ what: 'Resolve grievance ' + g.id, who: 'Grievance Redressal Cell (L' + g.level + ')', due: g.deadline, ref: g.id, kind: 'griev' }); else if (g.status === 'resolved' && !g.rating) out.push({ what: 'Confirm the resolution of ' + g.id, who: inv + ' (investor)', due: null, ref: g.id, kind: 'griev' }); });
     d.ac.forEach(function (t) {
-      if (t.status === 'received') out.push({ what: 'Assign aftercare request ' + t.id, who: 'OSSC Manager', due: t.at, ref: t.id, kind: 'ac' });
+      if (t.status === 'received') out.push({ what: 'Assign aftercare request ' + t.id, who: 'NSWIIF Manager', due: t.at, ref: t.id, kind: 'ac' });
       else if (t.status === 'assigned' || t.status === 'in progress') out.push({ what: 'Work on aftercare request ' + t.id, who: cmName, due: O.clock.addWorkingDays(t.at, ({ A: 30, B: 15, C: 10 })[t.cls] || 15), ref: t.id, kind: 'ac' });
       else if (t.status === 'waiting for investor') out.push({ what: 'Send the information asked for ' + t.id, who: inv + ' (investor)', due: null, ref: t.id, kind: 'ac' });
     });

@@ -30,7 +30,7 @@
         '<div class="container">' +
         sec('Colours and type', '<div class="grid" style="grid-template-columns:repeat(10,minmax(0,1fr))">' + sw.map(function (s) {
           return '<div class="swatch"><i style="background:var(' + s[0] + ')"></i><b>' + s[1] + '</b><span class="text-muted">' + s[0] + '</span></div>';
-        }).join('') + '</div><p class="mt-4"><span style="font-size:2rem;font-weight:700;color:var(--blue-800)">Mukta 700 — एकल विन्दु सेवा केन्द्र</span><br>Body text in Mukta 400. नेपाली पाठ पनि यही फन्टमा देखिन्छ।</p>') +
+        }).join('') + '</div><p class="mt-4"><span style="font-size:2rem;font-weight:700;color:var(--blue-800)">Mukta 700 — उद्योग तथा लगानी सहजीकरणका लागि राष्ट्रिय एकल विन्डो</span><br>Body text in Mukta 400. नेपाली पाठ पनि यही फन्टमा देखिन्छ।</p>') +
 
         sec('Buttons', '<div class="row row-wrap"><button class="btn btn-primary">' + icon('send') + 'Primary</button><button class="btn btn-secondary">Secondary</button><button class="btn btn-accent">Accent</button><button class="btn btn-ghost">Ghost</button><button class="btn btn-danger">Reject</button><button class="btn btn-success">' + icon('badge-check') + 'Approve</button><button class="btn btn-primary btn-sm">Small</button><button class="btn btn-primary btn-lg">Large</button><button class="btn btn-primary" disabled>Disabled</button></div>') +
 
@@ -70,7 +70,7 @@
           '<div class="card">' + ui.empty({ icon: 'route', title: 'No applications yet', text: 'Start with Know Your Approvals to see what you need.', action: '<a class="btn btn-primary" href="#/M2-01">Start Know Your Approvals</a>' }) + '</div></div>' +
           '<div class="grid grid-2 mt-4"><div class="card card-pad">' + ui.loading(4) + '</div><div class="card">' + ui.empty({ error: true, icon: 'wifi-off', title: 'You are offline', text: 'Your answers are saved on this device and will be sent when you reconnect.' }) + '</div></div>') +
 
-        sec('Timeline and progress', '<div class="grid grid-2"><div class="card card-pad"><ul class="timeline"><li class="done"><span class="tl-dot"></span><div class="tl-title">Submitted</div><div class="tl-meta">20 Nov 2026 · OSSC intake</div></li><li class="done"><span class="tl-dot"></span><div class="tl-title">Under scrutiny</div><div class="tl-meta">21 Nov 2026 · Desk officer, DoI</div></li><li class="current"><span class="tl-dot"></span><div class="tl-title">Query raised</div><div class="tl-meta">27 Nov 2026 · reply due 6 Dec 2026</div></li><li><span class="tl-dot"></span><div class="tl-title">Decision</div><div class="tl-meta">Expected by 10 Dec 2026</div></li></ul></div>' +
+        sec('Timeline and progress', '<div class="grid grid-2"><div class="card card-pad"><ul class="timeline"><li class="done"><span class="tl-dot"></span><div class="tl-title">Submitted</div><div class="tl-meta">20 Nov 2026 · NSWIIF intake</div></li><li class="done"><span class="tl-dot"></span><div class="tl-title">Under scrutiny</div><div class="tl-meta">21 Nov 2026 · Desk officer, DoI</div></li><li class="current"><span class="tl-dot"></span><div class="tl-title">Query raised</div><div class="tl-meta">27 Nov 2026 · reply due 6 Dec 2026</div></li><li><span class="tl-dot"></span><div class="tl-title">Decision</div><div class="tl-meta">Expected by 10 Dec 2026</div></li></ul></div>' +
           '<div class="card card-pad row gap-5"><span class="ring" style="--p:58" data-label="7/12"></span><div class="grow"><b>KYA plan progress</b><p class="text-sm text-2">7 of 12 approvals done</p><div class="progress"><span style="width:58%"></span></div></div></div></div>') +
 
         sec('Overlays and simulated integrations (each ≤ 3 seconds)', '<div class="row row-wrap">' +
@@ -103,7 +103,7 @@
       O.on(root, 'click', '[data-demo-modal]', function () {
         ui.modal({ title: 'Raise a query', body: '<div class="field"><label>Query to the investor</label><textarea class="textarea">Please upload a valid land lease deed (the one provided expired on 14 Nov 2026).</textarea></div><div class="field"><label>Reply due</label><input class="input" value="7 working days"></div>', foot: '<button class="btn btn-secondary" data-close>Cancel</button><button class="btn btn-primary" data-close>Send query</button>' });
       });
-      O.on(root, 'click', '[data-demo-toast]', function () { ui.toast('Application submitted', 'OSSC-2026-004990 sent to the Department of Industry', 'ok'); });
+      O.on(root, 'click', '[data-demo-toast]', function () { ui.toast('Application submitted', 'NSWIIF-2026-004990 sent to the Department of Industry', 'ok'); });
 
       O.charts.make('#g-gauge', { series: [{ type: 'gauge', startAngle: 200, endAngle: -20, min: 0, max: 100, progress: { show: true, width: 18, itemStyle: { color: '#1e8e3e' } }, axisLine: { lineStyle: { width: 18, color: [[0.75, '#fdecea'], [0.9, '#fff3e0'], [1, '#e6f4ea']] } }, axisTick: { show: false }, splitLine: { length: 10, lineStyle: { color: '#fff', width: 2 } }, axisLabel: { distance: 22, color: '#8a919e' }, pointer: { show: false }, anchor: { show: false }, title: { offsetCenter: [0, '30%'], color: '#646464', fontSize: 13 }, detail: { valueAnimation: true, offsetCenter: [0, '-5%'], fontSize: 34, fontWeight: 700, color: '#004289', formatter: '{value}%' }, data: [{ value: 91, name: 'Target ≥ 90%' }] }] });
 
@@ -113,8 +113,8 @@
           data: [{ name: 'Koshi', value: 38 }, { name: 'Madhesh', value: 21 }, { name: 'Bagmati', value: 132 }, { name: 'Gandaki', value: 96 }, { name: 'Lumbini', value: 74 }, { name: 'Karnali', value: 18 }, { name: 'Sudurpashchim', value: 33 }] }] });
 
       O.charts.make('#g-sankey', { tooltip: { trigger: 'item' }, series: [{ type: 'sankey', left: 10, right: 90, nodeGap: 10, lineStyle: { color: 'gradient', opacity: .35 }, label: { color: '#1d2433', fontSize: 11 },
-        data: ['OSSC intake', 'OCR', 'DoI', 'IRD', 'NRB', 'DoLOS', 'Approved', 'Query raised', 'Rejected', 'Pending'].map(function (n) { return { name: n }; }),
-        links: [{ source: 'OSSC intake', target: 'OCR', value: 320 }, { source: 'OSSC intake', target: 'DoI', value: 280 }, { source: 'OSSC intake', target: 'IRD', value: 300 }, { source: 'OSSC intake', target: 'NRB', value: 140 }, { source: 'OSSC intake', target: 'DoLOS', value: 210 },
+        data: ['NSWIIF intake', 'OCR', 'DoI', 'IRD', 'NRB', 'DoLOS', 'Approved', 'Query raised', 'Rejected', 'Pending'].map(function (n) { return { name: n }; }),
+        links: [{ source: 'NSWIIF intake', target: 'OCR', value: 320 }, { source: 'NSWIIF intake', target: 'DoI', value: 280 }, { source: 'NSWIIF intake', target: 'IRD', value: 300 }, { source: 'NSWIIF intake', target: 'NRB', value: 140 }, { source: 'NSWIIF intake', target: 'DoLOS', value: 210 },
           { source: 'OCR', target: 'Approved', value: 290 }, { source: 'OCR', target: 'Query raised', value: 30 }, { source: 'DoI', target: 'Approved', value: 190 }, { source: 'DoI', target: 'Query raised', value: 60 }, { source: 'DoI', target: 'Pending', value: 30 },
           { source: 'IRD', target: 'Approved', value: 285 }, { source: 'IRD', target: 'Pending', value: 15 }, { source: 'NRB', target: 'Approved', value: 92 }, { source: 'NRB', target: 'Pending', value: 38 }, { source: 'NRB', target: 'Rejected', value: 10 },
           { source: 'DoLOS', target: 'Approved', value: 160 }, { source: 'DoLOS', target: 'Query raised', value: 40 }, { source: 'DoLOS', target: 'Rejected', value: 10 }] }] });

@@ -56,7 +56,7 @@
 
   /* Funnel and flows */
   var total = received.reduce(function (a, b) { return a + b; }, 0);
-  var funnel = [['Submitted', total], ['Passed OSSC completeness check', Math.round(total * 0.96)], ['Agency scrutiny', Math.round(total * 0.93)], ['Decided', Math.round(total * 0.86)], ['Approved', Math.round(total * 0.8)]];
+  var funnel = [['Submitted', total], ['Passed NSWIIF completeness check', Math.round(total * 0.96)], ['Agency scrutiny', Math.round(total * 0.93)], ['Decided', Math.round(total * 0.86)], ['Approved', Math.round(total * 0.8)]];
 
   /* Quality */
   var queryReasons = [['Missing documents', 214], ['Inconsistent data across documents', 131], ['Expired document', 88], ['Unclear project details', 61], ['Fee mismatch', 33], ['Signature or seal missing', 27], ['Other', 22]];

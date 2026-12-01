@@ -24,7 +24,7 @@
         var s = JSON.parse(raw);
         if (s && s.meta && s.meta.seedVersion === O.SEED_VERSION) { state = s; return state; }
       }
-    } catch (e) { console.warn('[OSSC] could not read saved demo state', e); }
+    } catch (e) { console.warn('[NSWIIF] could not read saved demo state', e); }
     state = freshSeed();
     save();
     return state;
@@ -32,7 +32,7 @@
 
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); }
-    catch (e) { console.warn('[OSSC] could not save demo state', e); }
+    catch (e) { console.warn('[NSWIIF] could not save demo state', e); }
   }
 
   function emit(source) { subs.slice().forEach(function (fn) { try { fn(state, source); } catch (e) { console.error(e); } }); }
@@ -99,7 +99,7 @@
       var s = e.newValue && JSON.parse(e.newValue);
       /* Ignore a cleared or older-version value: this tab keeps its data */
       if (s && s.meta && s.meta.seedVersion === O.SEED_VERSION) { state = s; emit('remote'); }
-    } catch (err) { console.warn('[OSSC] could not read data from another tab', err); }
+    } catch (err) { console.warn('[NSWIIF] could not read data from another tab', err); }
   });
 
   /* Current persona helpers */

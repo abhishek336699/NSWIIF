@@ -1,4 +1,4 @@
-/* ===== OSSC AI components (spec §2.3) ===== */
+/* ===== NSWIIF AI components (spec §2.3) ===== */
 .ai-chat { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--sh-1); overflow: hidden; height: min(72vh, 760px); }
 .ai-chat.compact { height: 100%; border-radius: 0; border: 0; box-shadow: none; }
 .ai-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); background: linear-gradient(180deg, #f7f9fc, #fff); }
@@ -36,7 +36,7 @@
 .ai-steps li.done .ai-st-ic { color: var(--ok); }
 .ai-st-ic { width: 16px; display: inline-flex; justify-content: center; }
 
-/* Phase 5: OSSC AI chat window (web widget) */
+/* Phase 5: NSWIIF AI chat window (web widget) */
 .chat-window.ai-window { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
 .chat-window.ai-window > .ai-chat { flex: 1; min-height: 0; }
 .ai-window .ai-head { padding: 10px 12px; gap: 8px; }

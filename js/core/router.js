@@ -84,7 +84,7 @@
     var body = guard || def.render(ctx);
     root.innerHTML = O.shell.wrap(def, ctx, body);
     host.replaceChildren(root);
-    document.title = (def.title ? def.title + ' · ' : '') + 'OSSC Single Window — Office of the Investment Board Nepal';
+    document.title = (def.title ? def.title + ' · ' : '') + 'NSWIIF — Invest Nepal';
     if (!guard && def.mount) def.mount(ctx, root);
     O.shell.mount(def, ctx, root);
     if (!render.keepScroll) window.scrollTo(0, 0);

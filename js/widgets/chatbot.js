@@ -1,6 +1,6 @@
 /* =====================================================================
-   OSSC AI chat window (M3-01 … M3-07) on web pages — built on the shared
-   OSSC AI components (js/core/ai.js): streamed answers, typing indicator,
+   NSWIIF AI chat window (M3-01 … M3-07) on web pages — built on the shared
+   NSWIIF AI components (js/core/ai.js): streamed answers, typing indicator,
    buttons inside messages, chips and an input box (spec §2.3, §5).
    Conversation logic is in js/core/chat.js and is stored in the demo
    state, so it survives page changes and refresh and continues on the
@@ -42,7 +42,7 @@
   }
   function subtitle(ch) {
     var ne = ch.lang === 'ne';
-    return ch.ticketId ? (ne ? 'कर्मचारीसँग जोडिएको' : 'Connected to the helpdesk · ' + ch.ticketId) : ch.mode === 'registered' ? (ne ? 'दर्ता भएको लगानीकर्ता' : 'Registered investor mode') : ch.mode === 'guest' ? (ne ? 'अतिथि' : 'Guest mode') : (ne ? 'एकल बिन्दु सेवा केन्द्रको डिजिटल सहायक' : 'Digital assistant of the One Stop Service Centre');
+    return ch.ticketId ? (ne ? 'कर्मचारीसँग जोडिएको' : 'Connected to the helpdesk · ' + ch.ticketId) : ch.mode === 'registered' ? (ne ? 'दर्ता भएको लगानीकर्ता' : 'Registered investor mode') : ch.mode === 'guest' ? (ne ? 'अतिथि' : 'Guest mode') : (ne ? 'उद्योग तथा लगानी सहजीकरणका लागि राष्ट्रिय एकल विन्डोको डिजिटल सहायक' : 'Digital assistant of the National Single Window for Industry and Investment Facilitation');
   }
 
   function build() {
@@ -50,8 +50,8 @@
     if (!w) { w = document.createElement('div'); w.className = 'chat-window ai-window'; document.body.appendChild(w); }
     ctl = O.ai.chat(w, {
       compact: true, subtitle: subtitle(ch),
-      placeholder: ne ? 'प्रश्न लेख्नुहोस्… (रोमन नेपाली पनि चल्छ)' : 'Ask OSSC AI… (English or Nepali)',
-      note: ne ? 'पासवर्ड वा ओटीपी कहिल्यै नलेख्नुहोस्। OSSC AI ले गल्ती गर्न सक्छ।' : 'Never share passwords or OTPs here. OSSC AI can make mistakes — check the source.',
+      placeholder: ne ? 'प्रश्न लेख्नुहोस्… (रोमन नेपाली पनि चल्छ)' : 'Ask NSWIIF AI… (English or Nepali)',
+      note: ne ? 'पासवर्ड वा ओटीपी कहिल्यै नलेख्नुहोस्। NSWIIF AI ले गल्ती गर्न सक्छ।' : 'Never share passwords or OTPs here. NSWIIF AI can make mistakes — check the source.',
       headActions: '<span class="lang-switch sm"><button data-chat-lang="en" class="' + (ne ? '' : 'active') + '">EN</button><button data-chat-lang="ne" class="' + (ne ? 'active' : '') + '">ने</button></span>' +
         '<button class="cw-x" data-chat-mic title="Speak your question">' + icon('mic', 'ic-sm') + '</button><button class="cw-x" data-chat-end title="End chat and rate">' + icon('log-out', 'ic-sm') + '</button><button class="cw-x" data-chat-close title="Minimise">' + icon('minus') + '</button>',
       onSend: send, onAction: action
@@ -111,12 +111,12 @@
       if (!show(def)) { if (fab) fab.remove(); close(); return; }
       if (!fab) {
         fab = document.createElement('button');
-        fab.className = 'chat-fab'; fab.title = 'Ask OSSC AI';
+        fab.className = 'chat-fab'; fab.title = 'Ask NSWIIF AI';
         fab.innerHTML = '<span class="cf-av">' + icon('sparkles') + '</span><span class="cf-l"></span>';
         fab.addEventListener('click', function () { if (ctl) { O.store.update(function (s) { O.chat.get(s).open = false; }); close(); } else open(); });
         document.body.appendChild(fab);
       }
-      O.$('.cf-l', fab).textContent = 'Ask OSSC AI';
+      O.$('.cf-l', fab).textContent = 'Ask NSWIIF AI';
       if (chat().open && !ctl) build();
       if (!chat().open && ctl) close();
     }
@@ -130,7 +130,7 @@
     if (e.target.closest('[data-chat-mic]')) { voice(); return; }
     if ((el = e.target.closest('[data-fb]'))) { var id = el.getAttribute('data-mid'), v = el.getAttribute('data-fb'); O.store.update(function (s) { var m = O.chat.get(s).messages.find(function (x) { return x.id === id; }); if (m) m.fb = v; }); O.$$('[data-mid="' + id + '"]', w).forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-fb') === v); }); return; }
     if (e.target.closest('[data-chat-end]')) {
-      var m = O.ui.modal({ title: 'How was this chat?', body: '<p class="text-sm">Your rating helps us improve OSSC AI.</p><div class="stars">' + [1, 2, 3, 4, 5].map(function (n) { return '<button data-star="' + n + '">' + icon('star') + '</button>'; }).join('') + '</div>', foot: '<button class="btn btn-secondary" data-close>Skip</button>' });
+      var m = O.ui.modal({ title: 'How was this chat?', body: '<p class="text-sm">Your rating helps us improve NSWIIF AI.</p><div class="stars">' + [1, 2, 3, 4, 5].map(function (n) { return '<button data-star="' + n + '">' + icon('star') + '</button>'; }).join('') + '</div>', foot: '<button class="btn btn-secondary" data-close>Skip</button>' });
       O.on(m.el, 'click', '[data-star]', function (ev, b) { var n = +b.getAttribute('data-star'); O.store.update(function (s) { O.chat.get(s).rated = n; }, { action: 'Chat rated', detail: n + '/5' }); m.close(); if (ctl) ctl.system(icon('star', 'ic-sm') + ' Thank you! You rated this chat ' + n + '/5'); O.ui.toast('Thank you', 'Your feedback was recorded.', 'ok'); });
     }
   });

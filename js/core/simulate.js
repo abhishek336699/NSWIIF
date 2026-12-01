@@ -27,7 +27,7 @@
     nnsw:       { mark: 'NSW', name: 'Nepal National Single Window', sub: 'Customs (Department of Customs)',    color: '#5a3d8a' },
     otp:        { mark: 'OTP', name: 'One-time password',            sub: 'SMS and email',                       color: '#264f8b' },
     esign:      { mark: 'DSC', name: 'Digital signature',            sub: 'Signing certificate',                color: '#264f8b' },
-    agency:     { mark: 'API', name: 'Agency system',                sub: 'OSSC integration layer',             color: '#264f8b' }
+    agency:     { mark: 'API', name: 'Agency system',                sub: 'NSWIIF integration layer',             color: '#264f8b' }
   };
 
   function qrSvg(text) {
@@ -55,7 +55,7 @@
         '<div class="sim-head"><span class="sim-mark" style="color:' + sys.color + '">' + O.esc(sys.mark) + '</span>' +
         '<div><b>' + O.esc(opts.title || sys.name) + '</b><span>' + O.esc(opts.subtitle || sys.sub) + '</span></div></div>' +
         '<div class="sim-body">' +
-          (opts.qr ? '<div class="sim-qr"><div class="qr">' + qrSvg('OSSC-DEMO-' + Date.now()) + '</div><div class="text-sm">Scan with <b>' + O.esc(sys.name) + '</b> on your phone, or approve the request sent to your registered mobile.</div></div>' : '') +
+          (opts.qr ? '<div class="sim-qr"><div class="qr">' + qrSvg('NSWIIF-DEMO-' + Date.now()) + '</div><div class="text-sm">Scan with <b>' + O.esc(sys.name) + '</b> on your phone, or approve the request sent to your registered mobile.</div></div>' : '') +
           '<ul class="sim-steps">' + steps.map(function (m) {
             return '<li><span class="s-ic">' + O.icon('circle', 'ic-sm') + '</span><span>' + O.esc(m) + '</span></li>';
           }).join('') + '</ul>' +

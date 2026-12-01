@@ -1,10 +1,10 @@
 /* =====================================================================
-   Assisted mode — the OSSC desk files an application for a walk-in
+   Assisted mode — the NSWIIF desk files an application for a walk-in
    investor (brief §5.1). Shared by the web screen M11-08 and the iPad
    screen TAB-ASSIST, so both behave the same.
    - Only services delivered by the selected organisation are offered
      (O.orgServices(orgId), from the service catalogue). The Agency profile
-     uses the organisation chosen in its header; the OSSC Manager picks one.
+     uses the organisation chosen in its header; the NSWIIF Manager picks one.
    - The form fields come from the service metadata (same as the online CAF),
      prefilled from the investor's business profile.
    - Submit creates one application per chosen service through the normal
@@ -83,7 +83,7 @@
       var docs = model(w).docs;
       body = '<p class="text-sm text-2">Scan the documents the investor brought. Documents already in the investor\'s Entity Locker are used directly.</p><div class="col gap-2 mt-2">' + docs.map(function (dc) {
         var got = w.scans[dc.type];
-        return '<div class="doc-card">' + icon(got ? 'file-check' : 'file') + '<span class="grow"><b>' + esc(dc.label) + '</b><br><span class="text-xs text-muted">' + (got ? (got.from === 'locker' ? 'From the Entity Locker' : 'Scanned at the OSSC desk · OCR read') : 'Needed by ' + dc.usedBy.map(function (id) { return O.agency(O.service(id).agency).short; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(', ')) + '</span></span>' +
+        return '<div class="doc-card">' + icon(got ? 'file-check' : 'file') + '<span class="grow"><b>' + esc(dc.label) + '</b><br><span class="text-xs text-muted">' + (got ? (got.from === 'locker' ? 'From the Entity Locker' : 'Scanned at the NSWIIF desk · OCR read') : 'Needed by ' + dc.usedBy.map(function (id) { return O.agency(O.service(id).agency).short; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(', ')) + '</span></span>' +
           (got ? O.ui.chip('Ready', 'ok') : '<button class="btn btn-secondary btn-sm" data-as-scan="' + dc.type + '">' + icon('scan-line', 'ic-sm') + 'Scan</button>') + '</div>';
       }).join('') + '</div>';
     }
@@ -91,7 +91,7 @@
       var bz = s.businesses.find(function (y) { return y.id === w.biz; }), own = owners(s, w.biz)[0] || { name: 'the investor' }, fees = E().fees ? E().fees(w.svcs) : null;
       body = '<div class="as-sum"><div><span class="text-xs text-muted">Investor</span><b>' + esc(own.name) + ' · ' + esc(bz.name) + '</b></div><div><span class="text-xs text-muted">Organisation</span><b>' + esc(org.name) + '</b></div>' +
         '<div><span class="text-xs text-muted">Services (' + w.svcs.length + ')</span><b>' + w.svcs.map(function (id) { return esc(O.service(id).name); }).join('<br>') + '</b></div><div><span class="text-xs text-muted">Documents</span><b>' + Object.keys(w.scans).length + ' ready</b></div>' +
-        (fees ? '<div><span class="text-xs text-muted">Fees</span><b>' + (fees.total ? O.fmt.npr(fees.total) + ' — cash at the OSSC counter' : 'No fee') + '</b></div>' : '') + '</div>' +
+        (fees ? '<div><span class="text-xs text-muted">Fees</span><b>' + (fees.total ? O.fmt.npr(fees.total) + ' — cash at the NSWIIF counter' : 'No fee') + '</b></div>' : '') + '</div>' +
         (w.identity && w.identity.result ? '<div class="mt-4">' + O.authz.resultCard(w.identity.result) + '</div>' : '') +
         '<div class="mt-4">' + O.authz.authHtml(s, w.biz, w.svcs, w.auth, { wide: tab }) + '</div>';
     }
@@ -124,9 +124,9 @@
       O.simulate({ system: 'agency', title: 'Desk scanner', steps: ['Scanning…', 'Reading text (OCR)…'], result: 'Saved to the investor\'s Entity Locker' }).then(function () {
         O.store.update(function (s) {
           var w = walk(s, O.persona()), id = O.uid('d');
-          s.documents.unshift({ id: id, businessId: w.biz, type: t, title: O.data.CAF_DOCS[t] || t, issuer: 'Scanned at the OSSC desk', number: t.toUpperCase().replace(/-/g, '').slice(0, 4) + '-' + Math.floor(Math.random() * 9000 + 1000), issued: s.meta.today, verified: false });
+          s.documents.unshift({ id: id, businessId: w.biz, type: t, title: O.data.CAF_DOCS[t] || t, issuer: 'Scanned at the NSWIIF desk', number: t.toUpperCase().replace(/-/g, '').slice(0, 4) + '-' + Math.floor(Math.random() * 9000 + 1000), issued: s.meta.today, verified: false });
           w.scans[t] = { id: id, from: 'desk' }; s.session.walkin = w;
-        }, { action: 'Document scanned at the OSSC desk', detail: O.data.CAF_DOCS[t] || t });
+        }, { action: 'Document scanned at the NSWIIF desk', detail: O.data.CAF_DOCS[t] || t });
         O.router.refresh();
       });
     });
@@ -145,12 +145,12 @@
         var w = walk(s, O.persona()), d = E().newDraft(s, w.biz, w.svcs, 'assisted');
         d.data = O.clone(w.data || {}); Object.keys(w.scans).forEach(function (t) { d.docs['type:' + t] = w.scans[t].id; });
         d.signed = w.auth.record.at; d.signMethod = w.auth.record.label; d.assistedBy = (O.persona() || {}).id; d.authorization = w.auth.record;
-        r = E().submitDraft(s, d, 'Cash at OSSC counter');
+        r = E().submitDraft(s, d, 'Cash at NSWIIF counter');
         var cs = E().caseOf(s, w.biz);
         O.authz.record(s, w.auth.record, r.apps.map(function (a) { return a.id; }), cs && cs.id);
-        r.apps.forEach(function (a) { a.identityCheck = w.identity && w.identity.result; a.submittedBy = { id: (O.persona() || {}).id, role: (O.persona() || {}).role, onBehalfOf: w.auth.record.investorId, mode: 'Assisted — OSSC desk' }; });
-        r.apps.forEach(function (a) { a.assisted = true; var last = a.timeline[a.timeline.length - 1]; if (last) last.note = (last.note || '') + ' — submitted at the OSSC desk (assisted mode' + (opts.device === 'tablet' ? ', iPad' : '') + ')'; });
-        owners(s, w.biz).forEach(function (u) { O.notify.add(s, { to: u.id, type: 'submitted', title: 'Submitted for you at the OSSC desk', body: r.apps.map(function (a) { return a.id + ' — ' + O.service(a.serviceId).name; }).join('; '), link: '#/M9-02', channels: ['app', 'sms'] }); });
+        r.apps.forEach(function (a) { a.identityCheck = w.identity && w.identity.result; a.submittedBy = { id: (O.persona() || {}).id, role: (O.persona() || {}).role, onBehalfOf: w.auth.record.investorId, mode: 'Assisted — NSWIIF desk' }; });
+        r.apps.forEach(function (a) { a.assisted = true; var last = a.timeline[a.timeline.length - 1]; if (last) last.note = (last.note || '') + ' — submitted at the NSWIIF desk (assisted mode' + (opts.device === 'tablet' ? ', iPad' : '') + ')'; });
+        owners(s, w.biz).forEach(function (u) { O.notify.add(s, { to: u.id, type: 'submitted', title: 'Submitted for you at the NSWIIF desk', body: r.apps.map(function (a) { return a.id + ' — ' + O.service(a.serviceId).name; }).join('; '), link: '#/M9-02', channels: ['app', 'sms'] }); });
         s.session.walkin = { org: w.org, done: { ids: r.apps.map(function (a) { return a.id; }), org: w.org } };
       }, { action: 'Assisted-mode application submitted', detail: w0.svcs.join(', ') });
       if (!r.apps.length) O.ui.toast('Nothing was submitted', 'These services are already applied for by this business.', 'warn');

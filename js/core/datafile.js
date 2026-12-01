@@ -3,7 +3,7 @@
    (brief §2). Chrome and Edge can read and write a file the presenter
    picks (File System Access API), so two browsers on the same computer
    connected to the same file share one set of demo data:
-   a message sent as OSSC Manager in Chrome appears for the Investor in Edge.
+   a message sent as NSWIIF Manager in Chrome appears for the Investor in Edge.
 
    File: { format:'ossc-demo', seedVersion, rev, savedAt, savedBy, state }
    - Every change made here (O.store.update) is written to the file.
@@ -20,7 +20,7 @@
   var supported = !!(window.showOpenFilePicker && window.showSaveFilePicker && window.indexedDB);
   var IDB = 'ossc-demo', ST = 'handles', KEY = 'datafile', LOCK = 'ossc-datafile';
   var POLL_MS = 1000;
-  var TYPES = [{ description: 'OSSC demo data', accept: { 'application/json': ['.json'] } }];
+  var TYPES = [{ description: 'NSWIIF demo data', accept: { 'application/json': ['.json'] } }];
 
   var handle = null, status = supported ? 'off' : 'unsupported', message = '';
   var lastJson = '', rev = 0, lastMod = 0, lastSync = 0, lastBy = '', pending = [], timer = null, poller = null, busy = false;
@@ -54,7 +54,7 @@
     lastMod = f.lastModified;
     if (!txt.trim()) return null;
     var d; try { d = JSON.parse(txt); } catch (e) { throw new Error('The file is not valid JSON.'); }
-    if (!d || d.format !== 'ossc-demo' || !d.state) throw new Error('This is not an OSSC demo data file.');
+    if (!d || d.format !== 'ossc-demo' || !d.state) throw new Error('This is not an NSWIIF demo data file.');
     return d;
   }
   async function writeFile(data, newRev) {
@@ -90,7 +90,7 @@
           /* The other browser saved first: re-apply our changes on top of its data */
           var batch = pending.slice(), base = JSON.parse(JSON.stringify(d.state));
           base.session = JSON.parse(JSON.stringify(O.store.get().session));
-          batch.forEach(function (p) { try { O.store.apply(base, p.fn, p.audit); } catch (e) { console.warn('[OSSC] a change could not be re-applied to the shared data', e); } });
+          batch.forEach(function (p) { try { O.store.apply(base, p.fn, p.audit); } catch (e) { console.warn('[NSWIIF] a change could not be re-applied to the shared data', e); } });
           delete base.session;
           await writeFile(base, (d.rev || 0) + 1);
           pending.splice(0, batch.length);
@@ -137,7 +137,7 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
 
   function fail(e) {
-    console.warn('[OSSC] shared data file:', e);
+    console.warn('[NSWIIF] shared data file:', e);
     if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) setStatus('permission', 'The browser needs your permission again to use the shared data file.');
     else if (e && e.name === 'NotFoundError') setStatus('error', 'The shared data file was moved or deleted. Connect it again.');
     else setStatus('error', (e && e.message) || 'The shared data file could not be read.');
@@ -180,7 +180,7 @@
     if (!supported) { alert('A shared data file needs Chrome or Edge on a computer.'); return; }
     try {
       var h = kind === 'create'
-        ? await window.showSaveFilePicker({ suggestedName: 'ossc-demo-data.json', types: TYPES })
+        ? await window.showSaveFilePicker({ suggestedName: 'nswiif-demo-data.json', types: TYPES })
         : (await window.showOpenFilePicker({ types: TYPES, multiple: false }))[0];
       if ((await h.requestPermission({ mode: 'readwrite' })) !== 'granted') { setStatus('off', 'Permission to edit the file was not given.'); return; }
       await attach(h, kind);

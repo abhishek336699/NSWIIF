@@ -8,13 +8,13 @@
   var icon = O.icon, esc = O.esc, t = function (k, e) { return O.t(k, e); };
 
   /* Four demonstration profiles (spec §1) */
-  O.data.ROLE_LABELS = { investor: 'Investor', agency: 'Agency', manager: 'OSSC Manager', admin: 'Administrator', casemanager: 'Case Manager' };
-  O.data.AREA_LABELS = { investor: 'Investor workspace', agency: 'Agency workspace', manager: 'Single Window — OSSC Manager', admin: 'Administrator workspace', casemanager: 'Case Manager workspace' };
+  O.data.ROLE_LABELS = { investor: 'Investor', agency: 'Agency', manager: 'NSWIIF Manager', admin: 'Administrator', casemanager: 'Case Manager' };
+  O.data.AREA_LABELS = { investor: 'Investor workspace', agency: 'Agency workspace', manager: 'NSWIIF Manager workspace', admin: 'Administrator workspace', casemanager: 'Case Manager workspace' };
 
   /* ---------- Navigation definitions ---------- */
   var PUBLIC_NAV = [
-    { key: 'nav.about', label: 'About OSSC', children: [
-      { key: 'nav.about.ossc', label: 'About the OSSC', href: '#/about' },
+    { key: 'nav.about', label: 'About NSWIIF', children: [
+      { key: 'nav.about.ossc', label: 'About the NSWIIF', href: '#/about' },
       { key: 'nav.about.mandate', label: 'Mandate and legal basis', href: '#/about/mandate' },
       { key: 'nav.about.org', label: 'Organisation', href: '#/about/organisation' },
       { key: 'nav.about.agencies', label: 'Participating agencies', href: '#/about/agencies' },
@@ -132,7 +132,7 @@
       : '<a class="btn-login" href="#/M4-05">' + icon('log-in', 'ic-sm') + esc(t('u.login', 'Log in')) + '</a>';
     return '<div class="gov-utility"><div class="container">' +
       '<div class="u-left"><span class="hide-sm">' + icon('phone', 'ic-sm') + ' ' + esc(t('u.helpline', 'Investor helpline')) + ': <b>+977 00000-00000</b></span>' +
-      '<span class="u-sep hide-sm"></span><span class="hide-sm">' + icon('mail', 'ic-sm') + ' ossc@demo.ibn.gov.np</span></div>' +
+      '<span class="u-sep hide-sm"></span><span class="hide-sm">' + icon('mail', 'ic-sm') + ' nswiif@demo.ibn.gov.np</span></div>' +
       '<div class="u-right">' + O.fontsize.control() + (isPublic ? O.i18n.control() : '') + login + '</div>' +
       '</div></div>';
   }
@@ -143,8 +143,8 @@
     return '<div class="gov-masthead"><div class="container">' +
       '<a class="brand" href="#/home"><img src="assets/emblem.png" alt="Emblem of Nepal">' +
       '<span class="b-lines"><span class="b-gov">' + (ne ? 'नेपाल सरकार' : 'नेपाल सरकार · Government of Nepal') + '</span>' +
-      '<span class="b-office">' + esc(t('brand.office', 'Office of the Investment Board Nepal')) + '</span>' +
-      '<span class="b-unit">' + esc(t('brand.unit', 'One Stop Service Centre')) + '</span></span></a>' +
+      '<span class="b-office">' + esc(t('brand.office', 'Invest Nepal')) + '</span>' +
+      '<span class="b-unit">' + esc(t('brand.unit', 'National Single Window for Industry and Investment Facilitation')) + '</span></span></a>' +
       '<div class="mast-right"><span class="mast-tag">' + esc(t('brand.tag', 'Invest in Nepal')) + '</span>' +
       '<div class="mast-date"><div class="bs">' + esc(O.fmt.bs(today, ne ? 'ne' : 'en')) + (ne ? '' : ' BS') + '</div><div>' + O.fmt.date(today) + ' AD</div></div>' +
       '<img class="mast-flag" src="assets/flag.svg" alt="Flag of Nepal"></div>' +
@@ -171,9 +171,9 @@
     return '<footer class="gov-footer"><div class="container">' +
       '<div class="footer-grid">' +
         '<div><div class="footer-brand"><img src="assets/emblem.png" alt=""><div class="fb-lines"><div>' + esc(O.i18n.active() ? 'नेपाल सरकार' : 'Government of Nepal') + '</div>' +
-        '<div class="fb-office">' + esc(t('brand.office', 'Office of the Investment Board Nepal')) + '</div><div>' + esc(t('brand.unit', 'One Stop Service Centre')) + '</div></div></div>' +
+        '<div class="fb-office">' + esc(t('brand.office', 'Invest Nepal')) + '</div><div>' + esc(t('brand.unit', 'National Single Window for Industry and Investment Facilitation')) + '</div></div></div>' +
         '<p class="mt-4 text-sm">' + esc(t('f.address', 'Kathmandu, Nepal')) + '</p>' +
-        '<p class="text-sm">' + icon('phone', 'ic-sm') + ' +977 00000-00000 &nbsp; ' + icon('mail', 'ic-sm') + ' ossc@demo.ibn.gov.np</p></div>' +
+        '<p class="text-sm">' + icon('phone', 'ic-sm') + ' +977 00000-00000 &nbsp; ' + icon('mail', 'ic-sm') + ' nswiif@demo.ibn.gov.np</p></div>' +
         '<div><h4>' + esc(t('f.hours', 'Office hours')) + '</h4><dl class="footer-hours">' +
           '<dt>' + esc(t('f.winter', 'Winter (Kartik 16 – Magh 15)')) + '</dt><dd>' + esc(t('f.winter.t', 'Monday – Friday, 09:00 – 16:00')) + '</dd>' +
           '<dt>' + esc(t('f.summer', 'Summer (Magh 16 – Kartik 15)')) + '</dt><dd>' + esc(t('f.summer.t', 'Monday – Friday, 09:00 – 17:00')) + '</dd>' +
@@ -193,7 +193,7 @@
           '<li><a href="#/links">' + esc(t('f.l.nrb', 'Nepal Rastra Bank')) + '</a></li></ul></div>' +
       '</div>' +
       '<div class="footer-bottom"><div class="links"><a href="#/M1-08">' + esc(t('f.charter', 'Citizen charter')) + '</a><a href="#/privacy">' + esc(t('f.privacy', 'Privacy notice')) + '</a><a href="#/terms">' + esc(t('f.terms', 'Terms of use')) + '</a><a href="#/sitemap">' + esc(t('f.sitemap', 'Site map')) + '</a><a href="#/disclaimer">' + esc(t('f.disclaimer', 'Assumptions and sources')) + '</a></div>' +
-      '<div>' + esc(t('f.updated', 'Last updated')) + ': ' + O.fmt.date(today) + ' · © ' + O.parseDate(today).getFullYear() + ' ' + esc(t('brand.office', 'Office of the Investment Board Nepal')) + ' · <span class="demo-ribbon">' + icon('flask-conical', 'ic-sm') + 'Demonstration prototype</span></div></div>' +
+      '<div>' + esc(t('f.updated', 'Last updated')) + ': ' + O.fmt.date(today) + ' · © ' + O.parseDate(today).getFullYear() + ' ' + esc(t('brand.office', 'Invest Nepal')) + ' · <span class="demo-ribbon">' + icon('flask-conical', 'ic-sm') + 'Demonstration prototype</span></div></div>' +
       '</div></footer>';
   }
 
@@ -241,7 +241,7 @@
       '<div class="app-topstrip">' + utilityStrip(false) + '</div>' +
       '<header class="appbar">' +
         '<button class="ab-icon-btn ab-menu-btn" data-sidenav-toggle title="Menu">' + icon('menu') + '</button>' +
-        '<a class="ab-brand" href="#/home"><img src="assets/emblem.png" alt=""><span class="ab-title"><b>OSSC Single Window</b><span>Office of the Investment Board Nepal</span></span></a>' +
+        '<a class="ab-brand" href="#/home"><img src="assets/emblem.png" alt=""><span class="ab-title"><b>NSWIIF</b><span>Invest Nepal</span></span></a>' +
         '<span class="ab-area">' + esc(O.data.AREA_LABELS[area] || '') + '</span>' + (area === 'agency' ? orgSwitcher() : '') +
         '<div class="ab-search">' + icon('search') + '<input placeholder="Search applications, businesses, services…"></div>' +
         '<div class="ab-actions">' +

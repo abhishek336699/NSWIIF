@@ -48,7 +48,7 @@
       var body = tab === 'users' ? ui.table([
         { key: 'n', label: 'Name', render: function (u) { return '<div class="row gap-2">' + ui.avatar(u.name, u.color) + '<span><b>' + esc(u.name) + '</b><br><span class="text-xs text-muted">' + esc(u.title) + '</span></span></div>'; } },
         { key: 'r', label: 'Role', render: function (u) { return '<span class="tag">' + esc(O.data.ROLE_LABELS[u.role]) + '</span>'; } },
-        { key: 'a', label: 'Agency / desk', render: function (u) { return esc(u.agency === 'OIBN' ? 'OIBN — OSSC' : O.agency(u.agency).short); } },
+        { key: 'a', label: 'Agency / desk', render: function (u) { return esc(u.agency === 'OIBN' ? 'Invest Nepal — NSWIIF' : O.agency(u.agency).short); } },
         { key: 'm', label: 'MFA', render: function () { return ui.chip('On', 'ok', 'shield-check'); } },
         { key: 'd', label: 'Delegation', render: function (u) { return u.delegate ? ui.chip('To ' + u.delegate, 'info') : '<span class="text-muted">—</span>'; } },
         { key: 's', label: 'Status', render: function (u) { return u.inactive ? ui.chip('Deactivated', 'idle') : ui.chip('Active', 'ok'); } },
@@ -77,7 +77,7 @@
         + '<div class="grid grid-2">' + O.data.agencies.map(function (a) {
           var t = O.data.TIERS[a.tier];
           return '<details class="card org-card"><summary><span class="t-icon">' + icon('landmark') + '</span><span class="grow"><b>' + esc(a.name) + '</b> <span class="tag">' + a.short + '</span><br><span class="text-xs text-muted">' + esc(t.model) + '</span></span>' + ui.chip(t.label, t.chip) + icon('chevron-down') + '</summary><div class="card-body text-sm">' +
-            '<div class="tree"><div>' + icon('building') + ' Head office, Kathmandu</div><div class="tl1">' + icon('door-open') + ' OSSC desk (embedded focal officer)</div><div class="tl1">' + icon('users') + ' Section: approvals and licensing</div>' + (a.tier === 'paper' ? '<div class="tl1">' + icon('map-pinned') + ' 7 provincial / district offices</div>' : '') + '</div>' +
+            '<div class="tree"><div>' + icon('building') + ' Head office, Kathmandu</div><div class="tl1">' + icon('door-open') + ' NSWIIF desk (embedded focal officer)</div><div class="tl1">' + icon('users') + ' Section: approvals and licensing</div>' + (a.tier === 'paper' ? '<div class="tl1">' + icon('map-pinned') + ' 7 provincial / district offices</div>' : '') + '</div>' +
             '<dl class="kv mt-2"><dt>System</dt><dd>' + esc(a.system) + '</dd><dt>Covers</dt><dd>All of Nepal</dd><dt>Services</dt><dd>' + O.data.services.filter(function (x) { return x.agency === a.id; }).length + '</dd></dl></div></details>';
         }).join('') + '</div>';
     },
@@ -96,7 +96,7 @@
           '<div class="field"><label>Agency</label><select class="select">' + O.data.agencies.map(function (x) { return '<option' + (x.id === s.agency ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></div>' +
           '<div class="field"><label>Time standard (working days)</label><input class="input" type="number" data-e="standard" value="' + s.standard + '"></div>' +
           '<div class="field"><label>Fee (NPR)</label><input class="input" type="number" data-e="fee" value="' + (s.fee == null ? '' : s.fee) + '"></div>' +
-          '<div class="field"><label>How to apply</label><select class="select" data-e="mode"><option value="online"' + (s.mode === 'online' ? ' selected' : '') + '>Fully online</option><option value="assisted"' + (s.mode === 'assisted' ? ' selected' : '') + '>Online with OSSC desk support</option></select></div>' +
+          '<div class="field"><label>How to apply</label><select class="select" data-e="mode"><option value="online"' + (s.mode === 'online' ? ' selected' : '') + '>Fully online</option><option value="assisted"' + (s.mode === 'assisted' ? ' selected' : '') + '>Online with NSWIIF desk support</option></select></div>' +
           '<div class="field"><label>Output</label><input class="input" value="' + esc(s.output) + '"></div><div class="field"><label>Legal basis</label><input class="input" value="' + esc(s.legal || '') + '"></div></div>' +
           '<div class="field"><label>Required documents</label><textarea class="textarea" rows="4">' + esc((s.docs || []).join('\n')) + '</textarea></div>' +
           '<button class="btn btn-primary" data-submit>' + icon('send') + 'Submit for approval</button></div></div></div>' +
@@ -115,14 +115,14 @@
   });
 
   /* ---------------- M18-04 Workflow designer ---------------- */
-  var DEFAULT_WF = [{ t: 'OSSC intake and completeness', role: 'OSSC case manager', d: 1 }, { t: 'Desk scrutiny', role: 'Agency desk officer', d: 4 }, { t: 'Parallel review: NRB + MoICS', role: 'Other agencies', d: 3, par: true }, { t: 'Site inspection (if required)', role: 'Inspector', d: 3, opt: true }, { t: 'Decision and e-signature', role: 'Approving authority', d: 2 }, { t: 'Issue certificate to Entity Locker', role: 'System', d: 0 }];
+  var DEFAULT_WF = [{ t: 'NSWIIF intake and completeness', role: 'NSWIIF case manager', d: 1 }, { t: 'Desk scrutiny', role: 'Agency desk officer', d: 4 }, { t: 'Parallel review: NRB + MoICS', role: 'Other agencies', d: 3, par: true }, { t: 'Site inspection (if required)', role: 'Inspector', d: 3, opt: true }, { t: 'Decision and e-signature', role: 'Approving authority', d: 2 }, { t: 'Issue certificate to Entity Locker', role: 'System', d: 0 }];
   O.screen({
     id: 'M18-04', route: '/M18-04', area: 'admin', roles: R, title: 'Workflow designer', keep: true,
     render: function () {
       var wf = adm().draftWf || adm().workflow || DEFAULT_WF, total = wf.reduce(function (n, x) { return n + x.d; }, 0);
       return head('Workflow designer', 'Industry registration (DoI) · drag steps to reorder, add parallel steps, set time standards and escalation. Preview, then publish.', '<button class="btn btn-secondary" data-preview>' + icon('play') + 'Preview</button><button class="btn btn-primary" data-publish>' + icon('send') + 'Submit for approval</button>') + makerBanner('workflow') +
         '<div class="grid" style="grid-template-columns:220px minmax(0,1fr);align-items:start"><div class="card card-pad"><h4>Add a step</h4>' + [['Scrutiny', 'search-check'], ['Parallel review', 'split'], ['Inspection', 'clipboard-check'], ['Decision', 'gavel'], ['Notify investor', 'bell']].map(function (x) { return '<button class="palette-item" data-add-step="' + x[0] + '">' + icon(x[1]) + x[0] + '</button>'; }).join('') +
-        '<hr><div class="text-sm"><b>Total time standard</b><div style="font-size:1.6rem;font-weight:700;color:var(--shade-1)">' + total + ' days</div><span class="text-xs text-muted">Escalate to supervisor at 75%, to OSSC head when breached</span></div></div>' +
+        '<hr><div class="text-sm"><b>Total time standard</b><div style="font-size:1.6rem;font-weight:700;color:var(--shade-1)">' + total + ' days</div><span class="text-xs text-muted">Escalate to supervisor at 75%, to NSWIIF head when breached</span></div></div>' +
         '<div class="card card-pad wf-canvas" data-canvas>' + wf.map(function (x, i) {
           return '<div class="wf-step' + (x.par ? ' par' : '') + (x.opt ? ' opt' : '') + '" draggable="true" data-i="' + i + '"><span class="wf-grip">' + icon('grip-vertical') + '</span><span class="wf-num">' + (i + 1) + '</span><span class="grow"><b>' + esc(x.t) + '</b><br><span class="text-xs text-muted">' + esc(x.role) + (x.par ? ' · runs in parallel' : '') + (x.opt ? ' · conditional' : '') + '</span></span>' +
             '<label class="text-xs">Days <input class="input wf-days" type="number" min="0" value="' + x.d + '" data-days="' + i + '"></label><button class="btn-icon" data-del="' + i + '" title="Remove">' + icon('trash-2') + '</button></div>' + (i < wf.length - 1 ? '<div class="wf-arrow">' + icon('arrow-down') + '</div>' : '');
@@ -161,13 +161,13 @@
             var on = off.indexOf(rl.svc) === -1;
             return '<tr class="' + (on ? '' : 'rule-off') + '"><td><label class="switch"><input type="checkbox" data-rule="' + rl.svc + '"' + (on ? ' checked' : '') + '><span></span></label></td><td><b>' + esc(O.service(rl.svc).name) + '</b><br><span class="text-xs text-muted">' + O.agency(O.service(rl.svc).agency).short + '</span></td><td class="text-sm"><code>' + esc(RULE_TEXT[rl.svc] || '—') + '</code></td><td>' + (rl.mandatory ? '<span class="tag">Mandatory</span>' : '<span class="tag tag-sim">Conditional</span>') + '</td></tr>';
           }).join('') + '</tbody></table>' +
-          '<div class="card-foot text-sm"><b>Other rule sets:</b> form show/hide rules (14) · document rules (38) · fee formulas (9) · limits and thresholds (NPR 6 bn OIBN threshold; NPR 250 m DoI automatic route) ' + ui.todoTag('kya-rules') + '</div></div>' +
+          '<div class="card-foot text-sm"><b>Other rule sets:</b> form show/hide rules (14) · document rules (38) · fee formulas (9) · limits and thresholds (NPR 6 bn Invest Nepal threshold; NPR 250 m DoI automatic route) ' + ui.todoTag('kya-rules') + '</div></div>' +
         '<div class="card card-pad rule-test"><h4>' + icon('flask-conical') + ' Test a rule with sample inputs</h4>' +
           '<div class="grid grid-2"><div class="field"><label>Investor type</label><select class="select" data-t="it">' + [['jv', 'Joint venture'], ['foreign', 'Foreign'], ['domestic', 'Nepali']].map(function (o) { return '<option value="' + o[0] + '"' + (test.investorType === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
           '<div class="field"><label>Sector</label><select class="select" data-t="sec">' + [['tourism', 'Tourism'], ['energy', 'Energy'], ['manufacturing', 'Manufacturing'], ['ict', 'ICT']].map(function (o) { return '<option value="' + o[0] + '"' + (test.sector === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
           '<div class="field"><label>Rooms / capacity</label><input class="input" type="number" data-t="cap" value="' + test.capacity + '"></div><div class="field"><label>Investment (NPR bn)</label><input class="input" type="number" step="0.1" data-t="inv" value="' + test.investment / 1e9 + '"></div>' +
           '<div class="field"><label>Land</label><select class="select" data-t="land">' + [['lease_private', 'Lease private'], ['lease_govt', 'Lease government'], ['own', 'Own']].map(function (o) { return '<option value="' + o[0] + '"' + (test.land === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div><div class="field"><label>Foreign staff</label><input class="input" type="number" data-t="fs" value="' + test.foreignStaff + '"></div></div>' +
-          '<div class="test-out"><b>' + r.count + ' approvals</b> · ' + r.totalDays + ' working days · routed to ' + (r.route === 'OIBN' ? 'OIBN OSSC' : 'DoI OSS') + '<ol class="text-sm mt-2 mb-0">' + r.items.map(function (i) { return '<li>' + esc(i.service.name) + ' <span class="text-muted">(' + i.agency.short + ')</span></li>'; }).join('') + '</ol></div></div></div>';
+          '<div class="test-out"><b>' + r.count + ' approvals</b> · ' + r.totalDays + ' working days · routed to ' + (r.route === 'OIBN' ? 'Invest Nepal NSWIIF' : 'DoI OSS') + '<ol class="text-sm mt-2 mb-0">' + r.items.map(function (i) { return '<li>' + esc(i.service.name) + ' <span class="text-muted">(' + i.agency.short + ')</span></li>'; }).join('') + '</ol></div></div></div>';
     },
     mount: function (ctx, root) {
       O.$$('[data-rule]', root).forEach(function (el) { el.addEventListener('change', function () { var id = el.getAttribute('data-rule'); O.store.update(function (s) { var a = A(s); a.ruleOff = el.checked ? a.ruleOff.filter(function (x) { return x !== id; }) : a.ruleOff.concat([id]); }, { action: 'KYA rule ' + (el.checked ? 'enabled' : 'disabled'), target: id }); O.router.refresh(); }); });
@@ -439,15 +439,15 @@
   /* ---------------- M18-07 Templates ---------------- */
   var TPL = [
     ['cert', 'Certificate — industry registration', 'certificate', null],
-    ['sms-query', 'SMS — query raised', 'sms', ['OSSC: {agency} needs more information on {app}. Reply by {due} at ossc.ibn.gov.np. The clock is paused until you reply.', 'OSSC: {agency}ले {app} मा थप जानकारी मागेको छ। {due} सम्म जवाफ दिनुहोस्। जवाफ नआउन्जेल समय रोकिन्छ।']],
-    ['email-approved', 'Email — application approved', 'email', ['Dear {name},\n\nYour application {app} for {service} has been approved. The certificate {number} is now in your Entity Locker.\n\nOne Stop Service Centre, OIBN', 'आदरणीय {name},\n\nतपाईंको निवेदन {app} ({service}) स्वीकृत भएको छ। प्रमाणपत्र {number} तपाईंको इन्टिटी लकरमा राखिएको छ।\n\nएकल बिन्दु सेवा केन्द्र, लगानी बोर्डको कार्यालय']],
-    ['wa-expiry', 'WhatsApp — licence expiring', 'whatsapp', ['Reminder: your {doc} expires on {date}. Renew in one click: ossc.ibn.gov.np/renew', 'सम्झना: तपाईंको {doc} {date} मा समाप्त हुन्छ। एक क्लिकमा नवीकरण: ossc.ibn.gov.np/renew']],
+    ['sms-query', 'SMS — query raised', 'sms', ['NSWIIF: {agency} needs more information on {app}. Reply by {due} at nswiif.ibn.gov.np. The clock is paused until you reply.', 'NSWIIF: {agency}ले {app} मा थप जानकारी मागेको छ। {due} सम्म जवाफ दिनुहोस्। जवाफ नआउन्जेल समय रोकिन्छ।']],
+    ['email-approved', 'Email — application approved', 'email', ['Dear {name},\n\nYour application {app} for {service} has been approved. The certificate {number} is now in your Entity Locker.\n\nNational Single Window for Industry and Investment Facilitation, Invest Nepal', 'आदरणीय {name},\n\nतपाईंको निवेदन {app} ({service}) स्वीकृत भएको छ। प्रमाणपत्र {number} तपाईंको इन्टिटी लकरमा राखिएको छ।\n\nउद्योग तथा लगानी सहजीकरणका लागि राष्ट्रिय एकल विन्डो, इन्भेस्ट नेपाल']],
+    ['wa-expiry', 'WhatsApp — licence expiring', 'whatsapp', ['Reminder: your {doc} expires on {date}. Renew in one click: nswiif.ibn.gov.np/renew', 'सम्झना: तपाईंको {doc} {date} मा समाप्त हुन्छ। एक क्लिकमा नवीकरण: nswiif.ibn.gov.np/renew']],
     ['letter-query', 'Letter — consolidated query', 'letter', ['Ref: {app}\n\nWhile examining your application we found the following. Please address all points together in one reply:\n{points}\n\nDesk Officer, {agency}', 'चलानी: {app}\n\nतपाईंको निवेदन जाँच गर्दा निम्न कुरा देखिए। सबै बुँदाको एकै पटक जवाफ दिनुहोस्:\n{points}\n\nडेस्क अधिकृत, {agency}']]];
   O.screen({
     id: 'M18-07', route: '/M18-07', area: 'admin', roles: R, title: 'Templates', keep: true,
     render: function (ctx) {
       var id = ctx.query.t || 'sms-query', lang = ctx.query.l || 'en', t = TPL.find(function (x) { return x[0] === id; });
-      var vars = { agency: 'Department of Industry', app: 'OSSC-2026-004812', due: '9 Dec 2026', name: 'Sabina Shrestha', service: 'Industry registration', number: 'IND-2083-2028', doc: 'industry registration certificate', date: '27 Jan 2027', points: '1. Upload a valid lease deed.\n2. Confirm the capital figure.' };
+      var vars = { agency: 'Department of Industry', app: 'NSWIIF-2026-004812', due: '9 Dec 2026', name: 'Sabina Shrestha', service: 'Industry registration', number: 'IND-2083-2028', doc: 'industry registration certificate', date: '27 Jan 2027', points: '1. Upload a valid lease deed.\n2. Confirm the capital figure.' };
       var saved = (adm().templates || {})[id], txt = saved && saved[lang] != null ? saved[lang] : t[3] ? t[3][lang === 'ne' ? 1 : 0] : '';
       var prev = t[2] === 'certificate' ? O.ui.certificate({ title: 'Industry Registration Certificate', issuer: 'Department of Industry', number: '{number}', issued: O.store.today(), expiry: null }, { name: '{business name}', nameNe: '{व्यवसायको नाम}' })
         : '<div class="tpl-prev ' + t[2] + '">' + esc(txt.replace(/\{(\w+)\}/g, function (m, k) { return vars[k] || m; })) + '</div>';
@@ -471,8 +471,8 @@
 
   /* ---------------- M18-08 Content management (brief §6.2) ----------------
      Edit opens a populated English / Nepali form; saving updates the shared data and the screens
-     that use it: home page texts and notices, FAQs (citizen charter page), OSSC AI answers. */
-  var CMS_TABS = [{ key: 'pages', label: 'Page texts', where: 'Home page and citizen charter' }, { key: 'faqs', label: 'FAQs', where: 'Citizen charter, FAQs and contact (M1-08)' }, { key: 'notices', label: 'Notices', where: 'Home page and News and notices' }, { key: 'chatbot', label: 'Chatbot knowledge', where: 'OSSC AI answers (web and iPhone)' }];
+     that use it: home page texts and notices, FAQs (citizen charter page), NSWIIF AI answers. */
+  var CMS_TABS = [{ key: 'pages', label: 'Page texts', where: 'Home page and citizen charter' }, { key: 'faqs', label: 'FAQs', where: 'Citizen charter, FAQs and contact (M1-08)' }, { key: 'notices', label: 'Notices', where: 'Home page and News and notices' }, { key: 'chatbot', label: 'Chatbot knowledge', where: 'NSWIIF AI answers (web and iPhone)' }];
   var VIEW = { pages: '#/home', faqs: '#/M1-08', notices: '#/news', chatbot: '#/home' };
   O.screen({
     id: 'M18-08', route: '/M18-08', area: 'admin', roles: R, title: 'Content management',
@@ -496,9 +496,9 @@
         var body = '<div class="cms-cols"><div><div class="cms-lang">English</div>' + (tab === 'pages' ? '<p class="text-sm"><b>' + esc(item.title) + '</b></p>' : f('title', tl + ' <span class="req">*</span>', item.title)) +
             f('en', tab === 'pages' ? 'Text <span class="req">*</span>' : tab === 'faqs' ? 'Answer <span class="req">*</span>' : tab === 'notices' ? 'Summary' : 'Answer <span class="req">*</span>', item.en, tab === 'notices' ? 3 : 5) + '</div>' +
           '<div><div class="cms-lang">नेपाली</div>' + (tab === 'pages' ? '<p class="text-sm text-muted">Shown when the visitor chooses नेपाली</p>' : f(tab === 'notices' ? 'titleNe' : 'titleNe', tl + ' (Nepali)', item.titleNe)) + f('ne', 'Nepali text', item.ne, tab === 'notices' ? 3 : 5) + '</div></div>' +
-          (tab === 'notices' ? '<div class="grid grid-3"><div class="field"><label>Date</label><input class="input" type="date" data-c="date" value="' + esc(item.date || O.store.today()) + '"></div><div class="field"><label>Type</label><select class="select" data-c="tag">' + ['Notice', 'News'].map(function (x) { return '<option' + (item.tag === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div><div class="field"><label>Source</label><input class="input" data-c="source" value="' + esc(item.source || 'OIBN One Stop Service Centre') + '"></div></div>' + f('href', 'Link (optional)', item.href, 0, 'https://…') : '') +
+          (tab === 'notices' ? '<div class="grid grid-3"><div class="field"><label>Date</label><input class="input" type="date" data-c="date" value="' + esc(item.date || O.store.today()) + '"></div><div class="field"><label>Type</label><select class="select" data-c="tag">' + ['Notice', 'News'].map(function (x) { return '<option' + (item.tag === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div><div class="field"><label>Source</label><input class="input" data-c="source" value="' + esc(item.source || 'NSWIIF at Invest Nepal') + '"></div></div>' + f('href', 'Link (optional)', item.href, 0, 'https://…') : '') +
           (tab === 'chatbot' && (isNew || item.keywords != null) ? f('keywords', 'Keywords that trigger this answer (comma-separated) <span class="req">*</span>', item.keywords, 0, 'e.g. dividend, repatriation, profit transfer') : '') +
-          '<div class="field"><label>Status</label><select class="select" data-c="status">' + ['Published', 'Draft'].map(function (x) { return '<option' + (item.status === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select><span class="help">Only published items appear on the site' + (tab === 'chatbot' ? ' and in OSSC AI' : '') + '.</span></div><div data-err></div>';
+          '<div class="field"><label>Status</label><select class="select" data-c="status">' + ['Published', 'Draft'].map(function (x) { return '<option' + (item.status === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select><span class="help">Only published items appear on the site' + (tab === 'chatbot' ? ' and in NSWIIF AI' : '') + '.</span></div><div data-err></div>';
         var m = ui.modal({ title: (isNew ? 'New ' : 'Edit — ') + (isNew ? tl.toLowerCase() : item.title), size: 'lg', body: body, foot: '<button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" data-cms-save>' + icon('save') + 'Save</button>' });
         O.on(m.el, 'click', '[data-cms-save]', function () {
           var v = {}; O.$$('[data-c]', m.el).forEach(function (el) { v[el.getAttribute('data-c')] = el.value.trim(); });
@@ -618,19 +618,19 @@
       var hm = function (i, back) { return O.fmt.date(today) + ' ' + String(Math.max(6, 9 - (back || 0) + i % 3)).padStart(2, '0') + ':' + String((i * 13 + 7) % 60).padStart(2, '0'); };
       var rows = O.data.agencies.filter(function (a) { return !a.extra; }).map(function (a, i) {
         var st = a.id === 'DOC' ? 'Degraded' : a.tier === 'paper' ? 'Workspace only' : a.id === 'IRD' && down ? 'Unavailable' : 'Available';
-        return { id: a.id, name: (a.system || a.short) + ' link', agency: a.name, short: a.short, type: a.tier === 'digital' ? 'REST API' : a.tier === 'semi' ? 'API + file exchange' : 'OSSC agency workspace', status: st,
+        return { id: a.id, name: (a.system || a.short) + ' link', agency: a.name, short: a.short, type: a.tier === 'digital' ? 'REST API' : a.tier === 'semi' ? 'API + file exchange' : 'NSWIIF agency workspace', status: st,
           last: st === 'Workspace only' ? '—' : st === 'Unavailable' ? O.fmt.date(today) + ' 09:41' : hm(i), sync: st === 'Workspace only' ? hm(i, 1) : st === 'Unavailable' ? O.fmt.date(today) + ' 09:41' : hm(i),
-          pending: st === 'Unavailable' ? 14 : st === 'Degraded' ? 3 : 0, failed: st === 'Unavailable' ? 12 : st === 'Degraded' ? 3 : 0, note: st === 'Degraded' ? 'High latency on NNSW (2.8 s), retries in the last hour' : st === 'Unavailable' ? 'Taxpayer portal not responding since 09:42 — messages queued' : st === 'Workspace only' ? 'Paper-based organisation: officers work in the OSSC agency workspace' : 'Healthy', i: i };
+          pending: st === 'Unavailable' ? 14 : st === 'Degraded' ? 3 : 0, failed: st === 'Unavailable' ? 12 : st === 'Degraded' ? 3 : 0, note: st === 'Degraded' ? 'High latency on NNSW (2.8 s), retries in the last hour' : st === 'Unavailable' ? 'Taxpayer portal not responding since 09:42 — messages queued' : st === 'Workspace only' ? 'Paper-based organisation: officers work in the NSWIIF agency workspace' : 'Healthy', i: i };
       }).concat([
-        { id: 'NID', name: 'National ID verification', agency: 'National ID and Civil Registration (Nagarik app)', short: 'NIDMC', type: 'REST API (consent-based)', status: 'Available', last: hm(2), sync: hm(2), pending: 0, failed: 0, note: 'Identity checks for investors and the OSSC desk', i: 20 },
+        { id: 'NID', name: 'National ID verification', agency: 'National ID and Civil Registration (Nagarik app)', short: 'NIDMC', type: 'REST API (consent-based)', status: 'Available', last: hm(2), sync: hm(2), pending: 0, failed: 0, note: 'Identity checks for investors and the NSWIIF desk', i: 20 },
         { id: 'CIPS', name: 'connectIPS payments', agency: 'Nepal Clearing House (NCHL)', short: 'NCHL', type: 'Payment gateway API', status: 'Available', last: hm(4), sync: hm(4), pending: 1, failed: 0, note: 'Fee collection and daily reconciliation file', i: 21 },
-        { id: 'SMS', name: 'SMS and email notifications', agency: 'Telecom SMS gateway / OSSC mail', short: 'SMS', type: 'Message queue', status: 'Available', last: hm(1), sync: hm(1), pending: 0, failed: 0, note: 'OTP and alerts', i: 22 },
+        { id: 'SMS', name: 'SMS and email notifications', agency: 'Telecom SMS gateway / NSWIIF mail', short: 'SMS', type: 'Message queue', status: 'Available', last: hm(1), sync: hm(1), pending: 0, failed: 0, note: 'OTP and alerts', i: 22 },
         { id: 'ESIGN', name: 'Digital signature', agency: 'Licensed certifying authority', short: 'CA', type: 'Signing API', status: 'Available', last: hm(3), sync: hm(3), pending: 0, failed: 0, note: 'Signatures on decisions and declarations', i: 23 }
       ]);
       var kind = { 'Available': 'ok', 'Degraded': 'warn', 'Unavailable': 'bad', 'Workspace only': 'idle' };
       var bad = rows.filter(function (r) { return r.status === 'Unavailable'; });
       return head('Integration monitor', 'Status of every connected system: last successful transaction, synchronisation, pending and failed messages.', '<a class="btn btn-secondary" href="#/M18-10' + (down ? '' : '?down=1') + '">' + icon('zap-off') + (down ? 'Restore IRD (demo)' : 'Simulate IRD outage') + '</a>') +
-        (bad.length ? ui.alert('bad', 'Connected system down: ' + bad.map(function (a) { return a.agency; }).join(', '), 'Applications are queued and will be sent automatically when the link recovers. Agency IT and the OSSC head have been alerted.') : '') +
+        (bad.length ? ui.alert('bad', 'Connected system down: ' + bad.map(function (a) { return a.agency; }).join(', '), 'Applications are queued and will be sent automatically when the link recovers. Agency IT and the NSWIIF head have been alerted.') : '') +
         '<div class="kpi-row mt-2">' + ['Available', 'Degraded', 'Unavailable', 'Workspace only'].map(function (k) { return ui.kpi({ label: k, value: String(rows.filter(function (r) { return r.status === k; }).length), icon: { Available: 'plug-zap', Degraded: 'triangle-alert', Unavailable: 'circle-x', 'Workspace only': 'monitor' }[k] }); }).join('') + '</div>' +
         '<div class="card mt-4"><div class="card-body md-bar"><input class="input" data-im-q placeholder="Search integration or agency…"><select class="select" data-im-st style="width:auto"><option value="">All statuses</option>' + Object.keys(kind).map(function (k) { return '<option>' + k + '</option>'; }).join('') + '</select><span class="grow"></span>' + ui.simTag() + '</div>' +
         ui.table([{ key: 'name', label: 'Integration', render: function (r) { return '<b>' + esc(r.name) + '</b><div class="text-xs text-muted">' + esc(r.note) + '</div>'; } },
@@ -647,9 +647,9 @@
       O.on(root, 'input', '[data-im-q]', flt); O.on(root, 'change', '[data-im-st]', flt);
       O.on(root, 'click', '[data-ping]', function (e, el) {
         var a = { system: el.getAttribute('data-pname'), short: el.getAttribute('data-pshort') }, sys = a.system || a.short, ms = 120 + Math.floor(Math.random() * 380);
-        O.simulate({ system: 'agency', title: 'Testing ' + sys, subtitle: 'api-gw.ossc.demo/' + a.short.toLowerCase() + '/v1', steps: ['Opening TLS connection to ' + sys + '…', 'Authenticating (OAuth 2.0 client credentials)…', 'GET /health → 200 OK (' + ms + ' ms)'], result: 'Connected' }).then(function () {
+        O.simulate({ system: 'agency', title: 'Testing ' + sys, subtitle: 'api-gw.nswiif.demo/' + a.short.toLowerCase() + '/v1', steps: ['Opening TLS connection to ' + sys + '…', 'Authenticating (OAuth 2.0 client credentials)…', 'GET /health → 200 OK (' + ms + ' ms)'], result: 'Connected' }).then(function () {
           var log = O.$('[data-apilog]', root), now = new Date().toISOString().slice(11, 19);
-          log.textContent = '[' + now + '] → GET https://api-gw.ossc.demo/' + a.short.toLowerCase() + '/v1/health\n    Authorization: Bearer ••••••\n[' + now + '] ← 200 OK  ' + ms + ' ms\n    { "system": "' + sys + '", "status": "up", "version": "1.4.2", "queue": 0 }\n\n' + log.textContent.replace(/^\/\/.*\n?/, '');
+          log.textContent = '[' + now + '] → GET https://api-gw.nswiif.demo/' + a.short.toLowerCase() + '/v1/health\n    Authorization: Bearer ••••••\n[' + now + '] ← 200 OK  ' + ms + ' ms\n    { "system": "' + sys + '", "status": "up", "version": "1.4.2", "queue": 0 }\n\n' + log.textContent.replace(/^\/\/.*\n?/, '');
         });
       });
       O.on(root, 'click', '[data-retry]', function (e, el) { O.simulate({ system: 'agency', title: 'Retrying', subtitle: el.getAttribute('data-retry'), steps: ['Re-sending queued messages…', 'Waiting for acknowledgements…'], result: 'Queue cleared' }); }); }
@@ -662,7 +662,7 @@
     render: function (ctx) {
       var s = ctx.state, q = (ctx.query.q || '').toLowerCase();
       /* Brief 2 §26: the view is hidden for this demonstration; every action is still recorded in s.audit */
-      if (!ctx.query.internal) return head('Audit logs', 'Not shown in this demonstration.') + '<div class="card card-pad">' + ui.empty({ icon: 'eye-off', title: 'Audit log view hidden for the demonstration', text: 'Audit recording continues: ' + s.audit.length + ' entries so far. The OSSC Manager sees the activity history of each case in the case overview.' }) + '</div>';
+      if (!ctx.query.internal) return head('Audit logs', 'Not shown in this demonstration.') + '<div class="card card-pad">' + ui.empty({ icon: 'eye-off', title: 'Audit log view hidden for the demonstration', text: 'Audit recording continues: ' + s.audit.length + ' entries so far. The NSWIIF Manager sees the activity history of each case in the case overview.' }) + '</div>';
       var base = [{ at: s.meta.today + 'T08:02', by: 'u-desk', action: 'Login (MFA)', target: '', detail: 'Kathmandu, Chrome' }, { at: s.meta.today + 'T08:05', by: 'u-case', action: 'Login (MFA)', target: '', detail: 'iPad' }, { at: s.meta.today + 'T07:58', by: 'u-admin', action: 'Login (MFA)', target: '', detail: 'Kathmandu, Edge' }];
       var rows = s.audit.concat(base).sort(function (a, b) { return a.at < b.at ? 1 : -1; });
       var prev = 'genesis'; rows.slice().reverse().forEach(function (r) { r.hash = hash(prev + r.at + r.by + r.action + (r.target || '')); r.prev = prev; prev = r.hash; });
@@ -674,7 +674,7 @@
     },
     mount: function (ctx, root) {
       var i = O.$('[data-q]', root); if (!i) return; i.addEventListener('change', function () { O.go('/M18-11?internal=1&q=' + encodeURIComponent(i.value)); });
-      O.on(root, 'click', '[data-csv]', function () { var s = O.store.get(); var csv = 'time,user,action,target\n' + s.audit.map(function (r) { return [r.at, r.by, '"' + r.action + '"', r.target || ''].join(','); }).join('\n'); var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'ossc-audit-log.csv'; document.body.appendChild(a); a.click(); a.remove(); ui.toast('Audit log exported', '', 'ok'); });
+      O.on(root, 'click', '[data-csv]', function () { var s = O.store.get(); var csv = 'time,user,action,target\n' + s.audit.map(function (r) { return [r.at, r.by, '"' + r.action + '"', r.target || ''].join(','); }).join('\n'); var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'nswiif-audit-log.csv'; document.body.appendChild(a); a.click(); a.remove(); ui.toast('Audit log exported', '', 'ok'); });
     }
   });
 })(window.OSSC);

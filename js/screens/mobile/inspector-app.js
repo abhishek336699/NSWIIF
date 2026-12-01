@@ -42,7 +42,7 @@
   function wireCommon(ctx, root) {
     O.on(root, 'click', '[data-net]', function () { O.store.update(function (s) { s.session.offline = !s.session.offline; }); });
     O.on(root, 'click', '[data-sync]', function () {
-      O.simulate({ system: 'agency', title: 'Syncing', subtitle: 'Inspection app → OSSC', steps: ['Uploading checklists and photos…', 'Generating the report…'], result: 'Synced — report shared with the investor' }).then(function () {
+      O.simulate({ system: 'agency', title: 'Syncing', subtitle: 'Inspection app → NSWIIF', steps: ['Uploading checklists and photos…', 'Generating the report…'], result: 'Synced — report shared with the investor' }).then(function () {
         O.store.update(function (s) { s.inspections.forEach(function (j) { if (j.status === 'pending_sync') E().syncInspection(s, j); }); }, { action: 'Inspection app synced' });
       });
     });
@@ -144,7 +144,7 @@
         var sig = {}; O.$$('[data-sig]', root).forEach(function (cv) { sig[cv.getAttribute('data-sig')] = cv.toDataURL('image/png'); });
         var off = offline();
         O.simulate(off ? { system: 'agency', title: 'Saving on the phone', subtitle: 'No network', steps: ['Encrypting checklist and photos…', 'Saved — will sync when online'], result: 'Saved offline' }
-          : { system: 'agency', title: 'Sending to the OSSC', steps: ['Uploading checklists, photos and signatures…', 'Generating the report…'], result: 'Report shared with the investor' }).then(function () {
+          : { system: 'agency', title: 'Sending to the NSWIIF', steps: ['Uploading checklists, photos and signatures…', 'Generating the report…'], result: 'Report shared with the investor' }).then(function () {
           O.store.update(function (s) { var j = E().insp(s, id); j.signatures = sig; E().submitInspection(s, j, off); }, { action: 'Inspection signed off', target: id });
           O.go('/M12-02');
         });

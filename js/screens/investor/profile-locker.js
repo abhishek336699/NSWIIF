@@ -27,7 +27,7 @@
     var reg = b.companyNo ? 'company register' : 'self-declared';
     var docs = O.engine.docsFor(s, b.id);
     var body = '';
-    if (tab === 'identity') body = '<div class="pf-grid">' + locked('Business name (English)', b.name, reg) + locked('Business name (Nepali)', b.nameNe, reg) + locked('Unique business ID', b.uid, 'OSSC') +
+    if (tab === 'identity') body = '<div class="pf-grid">' + locked('Business name (English)', b.name, reg) + locked('Business name (Nepali)', b.nameNe, reg) + locked('Unique business ID', b.uid, 'NSWIIF') +
       locked('Company registration number', b.companyNo, b.companyNo ? 'CAMIS (OCR)' : null) + locked('PAN', b.pan, b.pan ? 'IRD' : null) + locked('Legal form', p.legalForm, reg) +
       locked('Date of incorporation', p.incorporated ? O.fmt.date(p.incorporated) : null, p.incorporated ? 'company register' : null) +
       locked('Registered address', [b.location.municipality, 'Ward ' + b.location.ward, b.location.district, b.location.province].join(', '), reg) + '</div>';

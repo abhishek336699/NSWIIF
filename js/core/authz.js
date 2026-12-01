@@ -1,6 +1,6 @@
 /* =====================================================================
    Identity verification and investor authorisation — shared by assisted
-   mode (OSSC desk, web and iPad) and the Case Manager (brief 2 §8, §9).
+   mode (NSWIIF desk, web and iPad) and the Case Manager (brief 2 §8, §9).
    Identity: the identification type and number are shown (or asked) BEFORE
    verifying; the system contacted and its response are shown.
    Authorisation: digital signature, signed paper form (scanned into the
@@ -76,7 +76,7 @@
     if (st && st.record) return '<div class="az-auth">' + doneCard(st.record) + '<button class="link-btn text-sm" data-az-reauth>' + icon('rotate-ccw', 'ic-sm') + 'Use a different method</button></div>';
     var sel = st && st.method && ms.indexOf(st.method) > -1 ? st.method : ms[0];
     return '<div class="az-auth"><div class="az-head">' + icon('stamp') + '<b>Investor authorisation</b><span class="text-xs text-muted">Select the method to authorise this submission</span></div>' +
-      '<div class="consent"><p class="text-sm mb-1"><b>What is being authorised</b></p><p class="text-sm mb-0">I, <b>' + esc(inv.name) + '</b>, for <b>' + esc(b.name || '') + '</b>, authorise <b>' + esc(actor.name || 'the OSSC officer') + '</b> (' + esc((O.data.ROLE_LABELS || {})[actor.role] || 'OSSC') + ') to submit ' + (serviceIds.length === 1 ? 'the application for <b>' + esc(O.service(serviceIds[0]).name) + '</b>' : 'the applications for <b>' + serviceIds.map(function (x) { return esc(O.service(x).name); }).join('</b>, <b>') + '</b>') + ' on my behalf, and consent to sharing my data with the agencies concerned for processing it.</p></div>' +
+      '<div class="consent"><p class="text-sm mb-1"><b>What is being authorised</b></p><p class="text-sm mb-0">I, <b>' + esc(inv.name) + '</b>, for <b>' + esc(b.name || '') + '</b>, authorise <b>' + esc(actor.name || 'the NSWIIF officer') + '</b> (' + esc((O.data.ROLE_LABELS || {})[actor.role] || 'NSWIIF') + ') to submit ' + (serviceIds.length === 1 ? 'the application for <b>' + esc(O.service(serviceIds[0]).name) + '</b>' : 'the applications for <b>' + serviceIds.map(function (x) { return esc(O.service(x).name); }).join('</b>, <b>') + '</b>') + ' on my behalf, and consent to sharing my data with the agencies concerned for processing it.</p></div>' +
       '<div class="az-methods">' + ms.map(function (k) { var m = METHODS[k]; return '<label class="ap-card' + (k === sel ? ' on' : '') + '"><input type="radio" name="az-m" data-az-method="' + k + '"' + (k === sel ? ' checked' : '') + '><span class="ap-main"><b>' + icon(m[1], 'ic-sm') + ' ' + m[0] + '</b><span class="ap-why">' + esc(m[2]) + '</span></span></label>'; }).join('') + '</div>' +
       (ms.length < 3 ? '<p class="text-xs text-muted">Only the methods accepted for ' + (serviceIds.length === 1 ? 'this service' : 'all selected services') + ' are offered (set in the Form builder).</p>' : '') +
       '<div class="az-do">' + (sel === 'esign' ? '<canvas class="sigpad" width="' + (opts.wide ? 600 : 480) + '" height="110" data-az-sig></canvas><button class="btn btn-primary" data-az-do="esign">' + icon('signature', 'ic-sm') + 'Sign digitally</button>'

@@ -15,7 +15,7 @@
       (apps.length ? ui.table([{ key: 's', label: 'Approval', render: function (a) { return '<b>' + esc(O.service(a.serviceId).name) + '</b><div class="text-xs text-muted">' + a.id + '</div>'; } },
         { key: 'o', label: 'Agency', render: function (a) { return esc(O.agency(a.agency).short); } }, { key: 'd', label: 'Submitted', render: function (a) { return O.fmt.date(a.submittedAt); } },
         { key: 'st', label: 'Status', render: function (a) { return O.ui.statusChip(a.status); } }], apps, { rowLink: function (a) { return inv ? '#/M9-03/' + a.id : '#/M11-03/' + a.id; } })
-        : '<div class="card-body"><p class="text-sm text-muted mb-0">This project\'s approvals were issued before it was tracked in the OSSC system, so there are no linked cases. New applications by the company appear here automatically.</p></div>') + '</div>';
+        : '<div class="card-body"><p class="text-sm text-muted mb-0">This project\'s approvals were issued before it was tracked in the NSWIIF system, so there are no linked cases. New applications by the company appear here automatically.</p></div>') + '</div>';
   }
   function jobsCard(p) {
     var u = p.lastUpdate;

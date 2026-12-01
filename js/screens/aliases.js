@@ -17,12 +17,12 @@
     render: function (ctx) { return O.screenDef('M1-01').render(ctx); },
     mount: function (ctx, root) { O.screenDef('M1-01').mount(ctx, root); setTimeout(function () { if (O.chatbot) { O.chatbot.open(); setTimeout(O.chatbot.voice, 300); } }, 120); } });
   /* the journey B case has AI flags; fall back to the first case with an open scrutiny */
-  function pick(ctx) { if (ctx.params.id) return; var org = ctx.persona && ctx.persona.agency, mine = function (x) { return !org || org === 'OIBN' || x.agency === org; }; var a = ctx.state.applications.find(function (x) { return x.id === 'OSSC-2026-004812' && x.status === 'scrutiny' && mine(x); }) || ctx.state.applications.find(function (x) { return x.status === 'scrutiny' && mine(x); }); if (a) ctx.params.id = a.id; }
+  function pick(ctx) { if (ctx.params.id) return; var org = ctx.persona && ctx.persona.agency, mine = function (x) { return !org || org === 'OIBN' || x.agency === org; }; var a = ctx.state.applications.find(function (x) { return x.id === 'NSWIIF-2026-004812' && x.status === 'scrutiny' && mine(x); }) || ctx.state.applications.find(function (x) { return x.status === 'scrutiny' && mine(x); }); if (a) ctx.params.id = a.id; }
   O.screen({ id: 'M11-05', route: '/M11-05', area: 'agency', roles: ['agency', 'manager'], title: 'Suggested queries',
     render: function (ctx) { pick(ctx); return O.screenDef('M11-03').render(ctx); },
     mount: function (ctx, root) {
       pick(ctx); O.screenDef('M11-03').mount(ctx, root);
-      /* opened from the index: show the suggested queries (starts OSSC AI if no report yet) */
+      /* opened from the index: show the suggested queries (starts NSWIIF AI if no report yet) */
       var b = O.$('.ai-sq', root) || O.$('[data-ai-start]', root);
       if (b) { b.classList.add('spotlight'); b.scrollIntoView({ block: 'center' }); if (b.hasAttribute('data-ai-start')) setTimeout(function () { b.click(); }, 400); }
     } });

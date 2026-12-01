@@ -1,5 +1,5 @@
 /* =====================================================================
-   OSSC AI — reusable AI interaction components (spec §2.3)
+   NSWIIF AI — reusable AI interaction components (spec §2.3)
    O.ai.stream(el, text)        progressive (streamed) text, returns a Promise
    O.ai.chat(host, opts)        chat window: bot/user bubbles, typing dots,
                                 in-message action buttons, chips, input box
@@ -11,7 +11,7 @@
 (function (O) {
   'use strict';
   var esc = O.esc, icon = O.icon;
-  var NAME = 'OSSC AI';
+  var NAME = 'NSWIIF AI';
 
   function md(text) {
     return esc(text || '').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n• /g, '<br>• ').replace(/\n/g, '<br>');
@@ -46,11 +46,11 @@
   function chat(host, opts) {
     opts = opts || {};
     host.innerHTML = '<div class="ai-chat' + (opts.compact ? ' compact' : '') + '">' +
-      (opts.header === false ? '' : '<div class="ai-head">' + avatar() + '<div class="grow"><b>' + NAME + '</b><span>' + esc(opts.subtitle || 'Your digital assistant from the Office of the Investment Board Nepal') + '</span></div>' +
+      (opts.header === false ? '' : '<div class="ai-head">' + avatar() + '<div class="grow"><b>' + NAME + '</b><span>' + esc(opts.subtitle || 'Your digital assistant from Invest Nepal') + '</span></div>' +
         '<span class="tag tag-sim">' + icon('flask-conical', 'ic-sm') + 'Simulated AI</span>' + (opts.headActions || '') + '</div>') +
       '<div class="ai-log" data-ai-log></div><div class="ai-chips" data-ai-chips></div>' +
-      '<form class="ai-input" data-ai-form><input data-ai-input autocomplete="off" placeholder="' + esc(opts.placeholder || 'Message OSSC AI…') + '"><button type="submit" class="ai-send" title="Send">' + icon('arrow-up', 'ic-sm') + '</button></form>' +
-      '<div class="ai-note">' + icon('info', 'ic-sm') + ' ' + esc(opts.note || 'OSSC AI can make mistakes — an officer confirms every decision.') + '</div></div>';
+      '<form class="ai-input" data-ai-form><input data-ai-input autocomplete="off" placeholder="' + esc(opts.placeholder || 'Message NSWIIF AI…') + '"><button type="submit" class="ai-send" title="Send">' + icon('arrow-up', 'ic-sm') + '</button></form>' +
+      '<div class="ai-note">' + icon('info', 'ic-sm') + ' ' + esc(opts.note || 'NSWIIF AI can make mistakes — an officer confirms every decision.') + '</div></div>';
     var log = O.$('[data-ai-log]', host), chips = O.$('[data-ai-chips]', host), form = O.$('[data-ai-form]', host), input = O.$('[data-ai-input]', host);
     var busy = false;
     function scroll() { log.scrollTop = log.scrollHeight; }

@@ -13,7 +13,7 @@
     { key: 'foreign', icon: 'globe', title: 'Invest as a foreigner', text: 'FDI approval, recording, visas and repatriation', href: '#/M1-03?investor=foreign' },
     { key: 'renew', icon: 'refresh-cw', title: 'Renew or change', text: 'Renewals, amendments, expansion and exit', href: '#/M1-03?stage=operation' },
     { key: 'track', icon: 'search-check', title: 'Track an application', text: 'See status, time clock and next step', href: '#/track' },
-    { key: 'help', icon: 'life-buoy', title: 'Get help', text: 'Ask the assistant, call the helpline or visit the OSSC', href: '#/M1-08' }
+    { key: 'help', icon: 'life-buoy', title: 'Get help', text: 'Ask the assistant, call the helpline or visit the NSWIIF', href: '#/M1-08' }
   ];
 
   /* Notices of the Department of Industry (doind.gov.np, read 29 Nov 2026; dates approximate) — decision D6 */
@@ -82,7 +82,7 @@
           '<ul class="news-list">' + news + '</ul><div class="card-foot text-xs text-muted">Source: Department of Industry (doind.gov.np) · <a href="#/news">All notices</a></div></div>' +
         '<div class="card card-pad">' +
           '<h3>' + esc(t('home.agencies', '14 agencies, one window')) + '</h3>' +
-          '<p class="text-2">' + esc(t('home.agencies.t', 'The OSSC brings the services of these agencies together. You see one simple view, whichever agency handles your application.')) + '</p>' +
+          '<p class="text-2">' + esc(t('home.agencies.t', 'The NSWIIF brings the services of these agencies together. You see one simple view, whichever agency handles your application.')) + '</p>' +
           '<div class="agency-chips">' + O.data.agencies.filter(function (a) { return !a.extra; }).map(function (a) {
             return '<span class="chip chip-outline" title="' + esc(a.name) + '">' + esc(a.short) + '</span>';
           }).join('') + '</div>' +

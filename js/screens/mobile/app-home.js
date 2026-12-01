@@ -25,7 +25,7 @@
   O.m.INSPECTOR_TABS = INSPECTOR_TABS;
 
   function signedOut() {
-    return O.m.header('OSSC Nepal', 'One Stop Service Centre') + O.m.body(
+    return O.m.header('NSWIIF', 'National Single Window for Industry and Investment Facilitation') + O.m.body(
       '<div class="m-card text-center" style="padding:28px 18px"><img src="assets/emblem.png" alt="" style="width:76px"><h3 class="mt-4">Welcome</h3><p class="text-2">Track applications, answer queries and keep your documents with you.</p>' +
       '<button class="btn btn-primary btn-block btn-lg" data-open-demobar>' + icon('log-in') + 'Log in (choose persona)</button></div>');
   }
@@ -64,7 +64,7 @@
       if (!s.session.loggedIn || !p) return signedOut();
       if (p.role === 'agency') return O.screenDef('M12-02') ? O.screenDef('M12-02').render(ctx) : inspectorHome(p);
       if (p.role === 'investor') return investorHome(p, s);
-      return O.m.header('OSSC Nepal', p.name) + O.m.body('<div class="m-card">' + ui.empty({ icon: 'smartphone', title: 'Not a mobile persona', text: p.name + ' works on the ' + (p.device === 'tablet' ? 'iPad' : 'web') + ' view. Choose an investor or the inspector in the demo bar.' }) + '</div>');
+      return O.m.header('NSWIIF', p.name) + O.m.body('<div class="m-card">' + ui.empty({ icon: 'smartphone', title: 'Not a mobile persona', text: p.name + ' works on the ' + (p.device === 'tablet' ? 'iPad' : 'web') + ' view. Choose an investor or the inspector in the demo bar.' }) + '</div>');
     }
   });
 })(window.OSSC);

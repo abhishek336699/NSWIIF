@@ -44,7 +44,7 @@
 
   /* Prefill from the investor's profile, business, approval plan and KYA */
   function prefill(s, d) {
-    /* The applicant is the business's investor — also when an OSSC desk officer or Case Manager fills the form on their behalf */
+    /* The applicant is the business's investor — also when an NSWIIF desk officer or Case Manager fills the form on their behalf */
     var owner = O.engine.ownerOf ? O.engine.ownerOf(s, d.businessId) : null;
     var u = owner || s.users.find(function (x) { return x.id === s.session.personaId; }) || {}, b = s.businesses.find(function (x) { return x.id === d.businessId; }) || {}, p = b.profile || {}, loc = b.location || {};
     var plan = d.planId && (s.plans || []).find(function (x) { return x.id === d.planId; });

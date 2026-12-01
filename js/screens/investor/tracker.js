@@ -154,7 +154,7 @@
     render: function (ctx) {
       var s = ctx.state, u = ctx.persona, plans = E().plansFor(s, u);
       var head = O.shell.wsHead('My plans', 'Approval plans made with Know Your Approvals, one per project. A plan is locked once you apply against it, so your applications always stay linked to it.', '<a class="btn btn-primary" href="#/M2-01?new=1">' + icon('sparkles') + 'Make a plan</a>', [{ label: 'Dashboard', href: '#/M9-01' }, { label: 'My plans' }]);
-      if (!plans.length) return head + '<div class="card">' + ui.empty({ icon: 'route', title: 'No plan yet', text: 'OSSC AI builds your approval plan in a short conversation.', action: '<a class="btn btn-primary" href="#/M2-01?new=1">' + icon('sparkles') + 'Make a plan</a>' }) + '</div>';
+      if (!plans.length) return head + '<div class="card">' + ui.empty({ icon: 'route', title: 'No plan yet', text: 'NSWIIF AI builds your approval plan in a short conversation.', action: '<a class="btn btn-primary" href="#/M2-01?new=1">' + icon('sparkles') + 'Make a plan</a>' }) + '</div>';
       var cur = plans.find(function (p) { return p.id === ctx.query.plan; }) || plans.filter(function (p) { return p.businessId === s.session.businessId; }).pop() || plans[plans.length - 1];
       var stats = function (p) { var r = { done: 0, active: 0, pending: 0 }; p.items.forEach(function (i) { var x = E().planItemStatus(s, p, i).state; if (x === 'done') r.done++; else if (x === 'active') r.active++; else r.pending++; }); return r; };
       var cards = plans.slice().reverse().map(function (p) {
@@ -178,14 +178,14 @@
           (locked ? '' : '<button class="btn btn-ghost btn-sm" data-restart="' + cur.id + '">' + icon('rotate-ccw', 'ic-sm') + 'Restart</button><button class="btn btn-ghost btn-sm" data-remove="' + cur.id + '">' + icon('trash-2', 'ic-sm') + 'Remove</button>') + '</div></div>' +
           (locked ? '<p class="text-xs text-muted mt-2 mb-0">' + icon('lock', 'ic-sm') + ' Applications have been started against this plan, so it cannot be removed or restarted. For a new project, use <b>Make a plan</b>.</p>' : '<p class="text-xs text-muted mt-2 mb-0">' + icon('info', 'ic-sm') + ' You can restart or remove this plan until you apply. Once you apply, the approvals stay linked to it.</p>') + '</div>' +
         '<div class="roadmap">' + cols + '</div>' +
-        (cur.conversation && cur.conversation.length ? '<details class="card card-pad"><summary><b>' + icon('message-square-text', 'ic-sm') + ' Know Your Approvals conversation</b> <span class="text-xs text-muted">(' + cur.conversation.length + ' messages)</span></summary><div class="conv">' + cur.conversation.map(function (m) { return '<div class="conv-m ' + m.from + '"><b>' + (m.from === 'user' ? 'You' : 'OSSC AI') + '</b> ' + O.ai.md(m.text) + '</div>'; }).join('') + '</div></details>' : '') + '</div></div>';
+        (cur.conversation && cur.conversation.length ? '<details class="card card-pad"><summary><b>' + icon('message-square-text', 'ic-sm') + ' Know Your Approvals conversation</b> <span class="text-xs text-muted">(' + cur.conversation.length + ' messages)</span></summary><div class="conv">' + cur.conversation.map(function (m) { return '<div class="conv-m ' + m.from + '"><b>' + (m.from === 'user' ? 'You' : 'NSWIIF AI') + '</b> ' + O.ai.md(m.text) + '</div>'; }).join('') + '</div></details>' : '') + '</div></div>';
     },
     mount: function (ctx, root) {
       function confirmThen(title, text, fn) { var m = ui.modal({ title: title, body: '<p>' + text + '</p>', foot: '<button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" data-ok>Continue</button>' }); O.on(m.el, 'click', '[data-ok]', function () { m.close(); fn(); }); }
       O.on(root, 'click', '[data-remove]', function (e, el) { var id = el.getAttribute('data-remove');
         confirmThen('Remove plan ' + id + '?', 'The plan and its recommendations will be deleted. This is only possible because no application has been started against it.', function () { var ok; O.store.update(function (s) { ok = E().removePlan(s, id); }, { action: 'KYA plan removed', target: id }); ui.toast(ok ? 'Plan removed' : 'Plan is locked', '', ok ? 'ok' : 'warn'); O.go('/M9-04'); }); });
       O.on(root, 'click', '[data-restart]', function (e, el) { var id = el.getAttribute('data-restart');
-        confirmThen('Restart Know Your Approvals?', 'This removes plan ' + id + ' and starts a fresh conversation with OSSC AI. The new plan will be linked to your future applications.', function () { O.store.update(function (s) { E().removePlan(s, id); s.session.kyaDraft = null; }, { action: 'KYA restarted', target: id }); O.go('/M2-01?new=1'); }); });
+        confirmThen('Restart Know Your Approvals?', 'This removes plan ' + id + ' and starts a fresh conversation with NSWIIF AI. The new plan will be linked to your future applications.', function () { O.store.update(function (s) { E().removePlan(s, id); s.session.kyaDraft = null; }, { action: 'KYA restarted', target: id }); O.go('/M2-01?new=1'); }); });
     }
   });
 

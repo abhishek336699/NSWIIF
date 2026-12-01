@@ -35,7 +35,7 @@
       var t = TYPES.find(function (x) { return x.v === type; });
       /* demo values for a NEW investor (sign-up creates a real profile — spec §6) */
       var u = type === 'citizen' ? { name: 'Ramesh Adhikari', email: 'ramesh@himalagro.example', mobile: '+977 98510 23456' } : { name: 'Ingrid Larsen', email: 'ingrid.larsen@nordichospitality.example', mobile: '+47 912 34 567' };
-      return authCard('Create your OSSC account', 'One verified account opens every service of the single window.',
+      return authCard('Create your NSWIIF account', 'One verified account opens every service of the single window.',
         '<div class="field"><label>I am a</label><div class="option-grid" style="grid-template-columns:repeat(2,1fr)">' + TYPES.map(function (x) {
           return '<a class="option' + (x.v === type ? ' selected' : '') + '" href="#' + withNext('/M4-01?type=' + x.v, ctx) + '">' + icon(x.icon) + '<span><span class="o-title">' + esc(x.label) + '</span><span class="o-sub">' + esc(x.sub) + '</span></span></a>';
         }).join('') + '</div></div>' +
@@ -45,7 +45,7 @@
         '<div class="field"><label>One-time password</label><div data-otp-box>' + otpBoxes('') + '</div><span class="help" data-otp-help>Not sent yet</span></div>' +
         '<div class="field"><label>Password <span class="req">*</span></label><input class="input" type="password" data-pw value="Pokhara#2026"></div>' +
         '<div class="field"><label>Password rules</label><div data-pw-checks>' + pwChecks('Pokhara#2026') + '</div></div></div>' +
-        '<label class="check mb-4"><input type="checkbox" checked><span class="text-sm">I agree to the <a href="#/terms">terms of use</a> and the <a href="#/privacy">privacy notice</a>. My data is used only to deliver OSSC services.</span></label>' +
+        '<label class="check mb-4"><input type="checkbox" checked><span class="text-sm">I agree to the <a href="#/terms">terms of use</a> and the <a href="#/privacy">privacy notice</a>. My data is used only to deliver NSWIIF services.</span></label>' +
         '<button class="btn btn-primary btn-lg btn-block" data-create data-user="' + t.user + '">' + icon('user-plus') + 'Create account</button>' +
         '<p class="text-center text-sm mt-4 mb-0">Already registered? <a href="#' + withNext('/M4-05', ctx) + '">Log in</a> · Government official? <a href="#/M4-07">Official log-in</a></p>', true);
     },
@@ -83,7 +83,7 @@
       var status = p.kyc === 'verified' ? ui.chip('Verified', 'ok', 'shield-check') : p.kyc === 'pending' ? ui.chip('Pending verification', 'warn', 'clock') : ui.chip('Not verified', 'idle', 'shield');
       if (citizen) {
         return authCard('Verify with your National ID', 'Status: ' + status,
-          '<div class="consent"><h4>' + icon('shield-check') + ' Consent</h4><p class="text-sm">The OSSC asks the <b>Nagarik App</b> (Government of Nepal) to share, once, with your approval:</p>' +
+          '<div class="consent"><h4>' + icon('shield-check') + ' Consent</h4><p class="text-sm">The NSWIIF asks the <b>Nagarik App</b> (Government of Nepal) to share, once, with your approval:</p>' +
           '<ul class="text-sm"><li>Name, date of birth and photo</li><li>Citizenship and National ID number</li><li>Permanent address</li></ul>' +
           '<p class="text-sm mb-0"><b>Purpose:</b> to verify who you are, so agencies do not ask for notarised copies again. You can see every use of your data in the consent log.</p></div>' +
           '<button class="btn btn-primary btn-lg btn-block mt-4" data-nagarik>' + icon('fingerprint') + 'Verify with Nagarik App</button>' +
@@ -110,7 +110,7 @@
             '<div class="grid grid-2 mt-4">' + [['Full name', p.name], ['Passport number', p.passport || 'NO-31847502'], ['Nationality', p.nationality], ['Date of birth', '14 Mar 1979'], ['Date of expiry', '02 Jul 2031'], ['Issuing country', 'Norway']].map(function (f) {
               return '<div class="field"><label>' + f[0] + ' ' + ui.sourceTag('passport') + '</label><input class="input" value="' + esc(f[1]) + '"></div>';
             }).join('') + '</div>' +
-            '<div class="grid grid-2 mt-2"><button class="btn btn-primary" data-verify-online>' + icon('video') + 'Verify online now (video check)</button><button class="btn btn-secondary" data-verify-desk>' + icon('building') + 'Verify at the OSSC desk</button></div>' +
+            '<div class="grid grid-2 mt-2"><button class="btn btn-primary" data-verify-online>' + icon('video') + 'Verify online now (video check)</button><button class="btn btn-secondary" data-verify-desk>' + icon('building') + 'Verify at the NSWIIF desk</button></div>' +
             '<p class="text-xs text-muted mt-2">While verification is pending you can browse and save drafts, but cannot submit applications.</p>';
         });
       }
@@ -129,7 +129,7 @@
       });
       O.on(root, 'click', '[data-verify-desk]', function () {
         O.store.update(function (s) { s.users.find(function (x) { return x.id === s.session.personaId; }).kyc = 'pending'; }, { action: 'e-KYC pending (desk)' });
-        O.ui.toast('Visit the OSSC desk', 'Bring your passport. Until then you can save drafts but not submit.', 'info'); O.go(next);
+        O.ui.toast('Visit the NSWIIF desk', 'Bring your passport. Until then you can save drafts but not submit.', 'info'); O.go(next);
       });
     }
   });
@@ -182,7 +182,7 @@
     id: 'M4-05', route: '/M4-05', aliases: ['/login'], area: 'auth', title: 'Log in', keep: true,
     render: function (ctx) {
       var inv = O.store.get().users.filter(function (u) { return u.role === 'investor'; });
-      return authCard('Log in', 'One login for every OSSC service and linked agency portals.',
+      return authCard('Log in', 'One login for every NSWIIF service and linked agency portals.',
         '<div class="field"><label>Registered mobile number</label>' + O.ui.mobileField('data-lm', (inv[0] || {}).mobile || '', { help: false }) + '<span class="help">Demo: ' + inv.map(function (u) { return esc(u.name) + ' ' + esc(u.mobile); }).join(' · ') + '</span></div>' +
         '<div class="field"><label>Password</label><input class="input" type="password" value="demo-password"></div>' +
         '<button class="btn btn-primary btn-lg btn-block" data-login>' + icon('log-in') + 'Log in with OTP</button>' +
@@ -219,7 +219,7 @@
         '<div class="field"><label>Official user ID</label><input class="input" value="doi.desk.anjana"></div>' +
         '<div class="field"><label>Password</label><input class="input" type="password" value="demo-password"></div>' +
         '<div class="field"><label>Authenticator code (MFA) <span class="req">*</span></label>' + otpBoxes('731052') + '</div>' +
-        '<div class="field"><label>Log in as (role)</label><select class="select" data-role>' + off.map(function (u) { return '<option value="' + u.id + '">' + esc(O.data.ROLE_LABELS[u.role] + ' — ' + u.name + ' (' + (u.agency === 'OIBN' ? 'OIBN' : u.agency ? O.agency(u.agency).short : 'organisation chosen at log-in') + ')') + '</option>'; }).join('') + '</select>' +
+        '<div class="field"><label>Log in as (role)</label><select class="select" data-role>' + off.map(function (u) { return '<option value="' + u.id + '">' + esc(O.data.ROLE_LABELS[u.role] + ' — ' + u.name + ' (' + (u.agency === 'OIBN' ? 'Invest Nepal' : u.agency ? O.agency(u.agency).short : 'organisation chosen at log-in') + ')') + '</option>'; }).join('') + '</select>' +
         '<span class="help">Officials who hold more than one role choose one per session.</span></div>' +
         '<button class="btn btn-primary btn-lg btn-block" data-login>' + icon('shield-check') + 'Log in securely</button>' +
         '<p class="text-xs text-muted mt-4 mb-0">' + icon('scroll-text', 'ic-sm') + ' All official actions are recorded in a tamper-evident audit log.</p>');

@@ -1,5 +1,5 @@
 /* =====================================================================
-   iPad — OIBN senior official (oversight persona)
+   iPad — Invest Nepal senior official (oversight persona)
    TAB-HOME (oversight variant) · M15-01 Portfolio · M15-02 Project page
    /issues  Issues needing a decision (escalate, ICC agenda)
    Same data as the web (O.pm, O.data.stats).
@@ -10,7 +10,7 @@
   var TABS = [{ key: 'home', href: '#/app', icon: 'house', label: 'Home' }, { key: 'port', href: '#/M15-01', icon: 'briefcase-business', label: 'Portfolio' }, { key: 'iss', href: '#/issues', icon: 'siren', label: 'Issues' }, { key: 'case', href: '#/cases', icon: 'folder-search', label: 'Cases' }];
   function tabs(k) { var n = PM().list(O.store.get()).reduce(function (m, p) { return m + p.openIssues.filter(function (i) { return i.level >= 2; }).length; }, 0); return O.m.tabbar(TABS.map(function (t) { return t.key === 'iss' ? Object.assign({ badge: n }, t) : t; }), k); }
   function isOv(ctx) { return ctx.state.session.loggedIn && ctx.persona && ctx.persona.role === 'manager'; }
-  function guard(ctx, title) { return isOv(ctx) ? null : O.m.nav(title, '#/app') + O.m.body('<div class="m-card">' + ui.empty({ icon: 'log-in', title: 'For OIBN senior officials', text: 'Choose the OIBN senior official persona.', action: '<button class="btn btn-primary" data-open-demobar>Choose persona</button>' }) + '</div>'); }
+  function guard(ctx, title) { return isOv(ctx) ? null : O.m.nav(title, '#/app') + O.m.body('<div class="m-card">' + ui.empty({ icon: 'log-in', title: 'For Invest Nepal senior officials', text: 'Choose the Invest Nepal senior official persona.', action: '<button class="btn btn-primary" data-open-demobar>Choose persona</button>' }) + '</div>'); }
   function projRow(p) { return '<a href="#/M15-02/' + p.id + '"><span class="tp-dot rag-' + p.rag + '"></span><span class="grow"><b>' + esc(p.name) + '</b><br><span class="text-xs text-muted">' + esc(p.district) + ' · ' + O.fmt.nprShort(p.investment) + ' · ' + esc(p.milestones[p.stage].name) + (p.slip ? ' · ' + p.slip + ' months behind' : '') + '</span></span>' + PM().ragChip(p.rag) + icon('chevron-right') + '</a>'; }
 
   /* ---------- Home (oversight variant of TAB-HOME) ---------- */
@@ -23,9 +23,9 @@
     var tot = all.reduce(function (n, x) { return n + x.investment; }, 0), last = st.within[st.within.length - 1];
     return O.m.header('Good morning, ' + p.name.split(' ')[0], p.title, '<span class="mh-btn">' + icon('bell') + '</span>') + O.m.body(
       '<div class="tp-kpis">' + ui.kpi({ icon: 'briefcase-business', label: 'Large projects', value: String(all.length), sub: O.fmt.nprShort(tot) + ' committed' }) + ui.kpi({ icon: 'triangle-alert', label: 'At risk / off track', value: all.filter(function (x) { return x.rag === 'amber'; }).length + ' / ' + all.filter(function (x) { return x.rag === 'red'; }).length }) +
-        ui.kpi({ icon: 'landmark', label: 'Issues at ICC level', value: String(icc.length) }) + ui.kpi({ icon: 'gauge', label: 'OSSC decisions on time', value: O.fmt.pct(last, 1), sub: 'this month', spark: st.within.slice(-8) }) + '</div>' +
+        ui.kpi({ icon: 'landmark', label: 'Issues at ICC level', value: String(icc.length) }) + ui.kpi({ icon: 'gauge', label: 'NSWIIF decisions on time', value: O.fmt.pct(last, 1), sub: 'this month', spark: st.within.slice(-8) }) + '</div>' +
       '<div class="tp-grid"><div class="m-card"><div class="row row-between"><b>Projects across Nepal</b><a class="text-sm" href="#/M15-01">Portfolio ' + icon('chevron-right', 'ic-sm') + '</a></div><div id="tp-map" style="height:300px"></div></div>' +
-        '<div class="m-card"><b>OSSC applications decided within the time standard</b><div class="text-xs text-muted">% per month · last 12 months</div><div id="tp-trend" style="height:300px"></div></div></div>' +
+        '<div class="m-card"><b>NSWIIF applications decided within the time standard</b><div class="text-xs text-muted">% per month · last 12 months</div><div id="tp-trend" style="height:300px"></div></div></div>' +
       '<div class="m-section-title">Needs your attention</div><div class="m-list">' + watch.slice(0, 5).map(projRow).join('') + '</div>' +
       '<div class="m-section-title">Waiting for an ICC decision</div><div class="m-list">' + (icc.length ? icc.map(function (i) { var pr = all.find(function (x) { return x.issues.indexOf(i) > -1; }); return '<a href="#/issues"><span style="color:var(--bad)">' + icon('landmark') + '</span><span class="grow"><b>' + esc(i.title) + '</b><br><span class="text-xs text-muted">' + esc(pr ? pr.name : '') + ' · ' + esc(O.agency(i.agency).short) + ' · ' + PM().age(i.raised, s.meta.today) + ' working days open</span></span>' + icon('chevron-right') + '</a>'; }).join('') : '<div class="m-item">' + ui.empty({ icon: 'circle-check', title: 'Nothing at ICC level' }) + '</div>') + '</div>') + tabs('home');
   };

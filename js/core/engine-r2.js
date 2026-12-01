@@ -23,7 +23,7 @@
   E.inspectionsForApp = function (s, appId) {
     return (s.inspections || []).filter(function (i) { return i.fromApp === appId || (i.apps || []).indexOf(appId) > -1; });
   };
-  /* Officer asks for a site inspection from the case view; the OSSC coordinator combines requests into one joint visit (M12-01) */
+  /* Officer asks for a site inspection from the case view; the NSWIIF coordinator combines requests into one joint visit (M12-01) */
   E.requestInspection = function (s, app, purpose, byDate, by) {
     var b = s.businesses.find(function (x) { return x.id === app.businessId; }) || {}, loc = b.location || {};
     var r = { id: 'REQ-' + String(100 + s.inspections.length + Math.floor(Math.random() * 9)).padStart(4, '0'), kind: 'request', businessId: app.businessId, agency: app.agency,
@@ -71,7 +71,7 @@
     var nc = [];
     Object.keys(j.checklist).forEach(function (a) {
       j.checklist[a].forEach(function (it) {
-        if (it.ans === 'no') nc.push({ agency: a, item: it.q, comment: it.comment, action: 'Correct and send evidence (photo or document) through the OSSC', due: O.clock.addWorkingDays(s.meta.today, 15) });
+        if (it.ans === 'no') nc.push({ agency: a, item: it.q, comment: it.comment, action: 'Correct and send evidence (photo or document) through the NSWIIF', due: O.clock.addWorkingDays(s.meta.today, 15) });
       });
     });
     j.report = { at: O.store.now(), nonCompliance: nc, id: 'RPT-' + j.id.slice(5) };
@@ -91,8 +91,8 @@
   /* ================= Grievances (M13) — SoP Ch. 8 tiers ================= */
   E.GRIEVANCE_LEVELS = [
     null,
-    { level: 1, body: 'Grievance Redressal Cell (OSSC)', role: 'manager', days: 5, kind: 'Routine' },
-    { level: 2, body: 'OSSC Management Committee (IPF Joint Secretary)', role: 'manager', days: 15, kind: 'Complex' },
+    { level: 1, body: 'Grievance Redressal Cell (NSWIIF)', role: 'manager', days: 5, kind: 'Routine' },
+    { level: 2, body: 'NSWIIF Management Committee (IPF Joint Secretary)', role: 'manager', days: 15, kind: 'Complex' },
     { level: 3, body: 'Inter-Agency Coordination Committee (chaired by the IBN CEO)', role: 'manager', days: 30, kind: 'Critical' }
   ];
   E.raiseGrievance = function (s, user, g) {
@@ -111,7 +111,7 @@
     if (act === 'note') gr.history.push({ at: O.store.now(), level: gr.level, by: by, text: note });
     if (act === 'escalate') E.escalateGrievance(s, gr, by, note || 'Escalated manually');
     if (act === 'resolve') {
-      /* At level 2+ the OSSC Management Committee gets the stuck case cleared */
+      /* At level 2+ the NSWIIF Management Committee gets the stuck case cleared */
       var app = gr.appId && E.app(s, gr.appId);
       if (app && O.workflow.isOpen(app.status) && gr.level >= 2) E.approve(s, app, 'u-desk', 'Cleared after grievance ' + gr.id + ' was escalated');
       gr.status = 'resolved'; gr.resolution = { at: O.store.now(), by: by, note: note };
@@ -186,12 +186,12 @@
         ['Advance tax — 1st instalment (40%)', bs(by, 8, 29), 'Inland Revenue Department'], ['Advance tax — 2nd instalment (70%)', bs(by, 11, 29), 'Inland Revenue Department'], ['Advance tax — final instalment (100%)', bs(fyEnd, 2, 30), 'Inland Revenue Department'],
         ['Annual income tax return (extended deadline)', bs(by, 8, 29), 'Inland Revenue Department'], ['Annual general meeting (within 6 months of year end)', bs(by, 8, 29), 'Office of the Company Registrar'],
         ['Annual return to OCR (within 30 days of the AGM)', bs(by, 9, 29), 'Office of the Company Registrar'],
-        ['Quarterly compliance report to the OSSC', bs(by, 9, 15), 'OIBN'], ['Quarterly performance report (QPR) to IBN', bs(by, 9, 15), 'OIBN'], ['NRB quarterly reporting', bs(by, 9, 15), 'Nepal Rastra Bank'],
-        ['Annual project compliance report to IBN', bs(fyEnd, 5, 29), 'OIBN']
+        ['Quarterly compliance report to the NSWIIF', bs(by, 9, 15), 'Invest Nepal'], ['Quarterly performance report (QPR) to IBN', bs(by, 9, 15), 'Invest Nepal'], ['NRB quarterly reporting', bs(by, 9, 15), 'Nepal Rastra Bank'],
+        ['Annual project compliance report to IBN', bs(fyEnd, 5, 29), 'Invest Nepal']
       ];
     }
     rows.forEach(function (r) { var d = r[1]; if (d && O.parseDate(d) >= today) items.push({ kind: 'return', title: r[0], date: d, agency: r[2], days: Math.round((O.parseDate(d) - today) / 864e5) }); });
-    s.inspections.filter(function (j) { return j.businessId === bizId && j.kind === 'joint' && j.status !== 'reported'; }).forEach(function (j) { items.push({ kind: 'inspection', title: 'Joint inspection (' + j.agencies.map(function (a) { return O.agency(a).short; }).join(', ') + ')', date: j.date, agency: 'OSSC', days: Math.round((O.parseDate(j.date) - today) / 864e5), inspId: j.id }); });
+    s.inspections.filter(function (j) { return j.businessId === bizId && j.kind === 'joint' && j.status !== 'reported'; }).forEach(function (j) { items.push({ kind: 'inspection', title: 'Joint inspection (' + j.agencies.map(function (a) { return O.agency(a).short; }).join(', ') + ')', date: j.date, agency: 'NSWIIF', days: Math.round((O.parseDate(j.date) - today) / 864e5), inspId: j.id }); });
     return items.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
   };
 

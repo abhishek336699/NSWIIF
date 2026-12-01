@@ -20,22 +20,22 @@
       ['u-cons', 'M9-01', 'Track each application; answer one query; certificates arrive in the locker'] ] },
     { id: 'B', title: 'Agency officer processes an application', steps: [
       ['u-desk', 'M11-01', 'Agency dashboard for the Department of Industry; open the Nilgiri Cement case'],
-      ['u-desk', 'M11-03', 'Start AI Scrutiny: OSSC AI finds an expired lease deed and a capital mismatch'],
+      ['u-desk', 'M11-03', 'Start AI Scrutiny: NSWIIF AI finds an expired lease deed and a capital mismatch'],
       ['u-desk', 'M11-05', 'Edit the suggested queries and Raise Query; the clock pauses'],
       ['u-cons', 'M10-02', 'Investor replies with a new lease deed from the Entity Locker; clock restarts'],
-      ['u-desk', 'M11-03', 'Run OSSC AI again on the reply (no findings); approve with e-signature'] ] },
+      ['u-desk', 'M11-03', 'Run NSWIIF AI again on the reply (no findings); approve with e-signature'] ] },
     { id: 'C', title: 'A joint inspection', steps: [
-      ['u-case', 'M12-01', 'OSSC Manager approves the DoED joint request INSP-101 (with DoLOS and MoFE) in the inspection register'],
+      ['u-case', 'M12-01', 'NSWIIF Manager approves the DoED joint request INSP-101 (with DoLOS and MoFE) in the inspection register'],
       ['u-desk', 'M12-01', 'DoLOS and MoFE confirm participation; DoED proposes one slot'],
       ['u-cons', 'INSP', 'Investor confirms the slot from the notification'],
       ['u-desk', 'M12-02', 'iPhone: go offline, open the inspection, fill checklists, take geo-tagged photos'],
       ['u-desk', 'M12-05', 'Both sign on the phone; sign-off is saved offline, then synced'],
       ['u-cons', 'M12-06', 'Report with corrective actions is shown to the investor'] ] },
     { id: 'D', title: 'A grievance goes up the line', steps: [
-      ['u-cons', 'M9-01', 'Ask OSSC AI: "My application has been pending for weeks" → Register grievance → check the prefilled form → Submit'],
+      ['u-cons', 'M9-01', 'Ask NSWIIF AI: "My application has been pending for weeks" → Register grievance → check the prefilled form → Submit'],
       ['u-case', 'M13-04', 'L1 Grievance Redressal Cell acknowledges but does not resolve in time'],
       ['time', 'M13-03', 'Time & data: +5 working days — it moves to L2 automatically; investor and L2 notified'],
-      ['u-case', 'M13-04', 'L2 (OSSC Management Committee) gets the case cleared and resolves'],
+      ['u-case', 'M13-04', 'L2 (NSWIIF Management Committee) gets the case cleared and resolves'],
       ['u-cons', 'M13-05', 'Investor rates the resolution'] ] },
     { id: 'E', title: 'A renewal from the compliance calendar', steps: [
       ['u-cons', 'M10-01', 'Alert: industry registration expires in 58 days'],
@@ -49,12 +49,12 @@
       ['u-case', 'M13-04', 'Agent replies from the helpdesk console; the reply appears in the investor\'s chat'] ] },
     { id: 'G', title: 'Aftercare for an established project', steps: [
       ['u-cons', 'M14-07', 'Annapurna is not yet established → Open Aftercare for Himal Agro Foods → "Tax or VAT issue"'],
-      ['u-case', 'MGR-01', 'OSSC Manager → Aftercare requests: assign it to Case Manager Sushila Rana'],
+      ['u-case', 'MGR-01', 'NSWIIF Manager → Aftercare requests: assign it to Case Manager Sushila Rana'],
       ['u-cm', 'CM-04', 'Case Manager starts work and resolves it with a note'],
       ['u-cons', 'M14-07', 'My aftercare requests: progress, history and rating'] ] },
     { id: 'H', title: 'Case Manager-assisted aftercare', steps: [
       ['u-cons', 'M14-07', 'Himal Agro Foods asks for help with a customs duty exemption'],
-      ['u-case', 'MGR-01', 'OSSC Manager assigns the request to Case Manager Sushila Rana'],
+      ['u-case', 'MGR-01', 'NSWIIF Manager assigns the request to Case Manager Sushila Rana'],
       ['u-cm', 'CM-02', 'Case Manager selects case CASE-2026-004 and opens the request'],
       ['u-cm', 'M7-01', 'Applies for the customs duty exemption on the investor\'s behalf; the investor authorises with an OTP'],
       ['u-desk', 'M11-03', 'Department of Customs approves'],
@@ -62,19 +62,19 @@
     { id: 'I', title: 'AI-assisted application', steps: [
       ['u-cons', 'M7-01', 'Select approvals → AI-assisted mode'],
       ['u-cons', 'M7-AI', 'Upload documents or use sample documents → Process documents'],
-      ['u-cons', 'M7-AI', 'OSSC AI reads them and fills one continuous form field by field; missing fields marked'],
+      ['u-cons', 'M7-AI', 'NSWIIF AI reads them and fills one continuous form field by field; missing fields marked'],
       ['u-cons', 'M7-02', 'Review, validate, sign and pay'] ] },
     { id: 'J', title: 'Inter-agency consultation', steps: [
       ['u-desk', 'M11-03', 'DoI raises a consultation to MoFE from the Nilgiri Cement application'],
       ['u-desk', 'M11-07', 'MoFE asks for a clarification; DoI answers'],
       ['u-desk', 'M11-07', 'MoFE replies with a supporting note; DoI reviews and closes'],
-      ['u-case', 'MGR-CASE', 'OSSC Manager monitors the consultation on the case overview'] ] },
+      ['u-case', 'MGR-CASE', 'NSWIIF Manager monitors the consultation on the case overview'] ] },
     { id: 'K', title: 'Single and joint inspections', steps: [
       ['u-desk', 'M11-03', 'DoI raises a single-agency and a joint (with DoLOS) inspection request, internally authorised'],
-      ['u-case', 'M12-01', 'OSSC Manager approves both in the inspection register'],
+      ['u-case', 'M12-01', 'NSWIIF Manager approves both in the inspection register'],
       ['u-desk', 'M12-01', 'Single: DoI schedules and records the findings. Joint: DoLOS confirms, DoI proposes the slot'],
       ['u-cons', 'INSP', 'Investor confirms the joint slot and reads the single inspection report'] ] },
-    { id: 'L', title: 'OSSC Manager: consolidated monitoring', steps: [
+    { id: 'L', title: 'NSWIIF Manager: consolidated monitoring', steps: [
       ['u-case', 'MGR-CASE', 'Universal case search and the consolidated case overview'],
       ['u-case', 'M11-02', 'Search applications; the agency processing panel; a non-binding recommendation'],
       ['u-case', 'M12-01', 'Inspection register and the portfolio map'],
@@ -84,7 +84,7 @@
       ['u-admin', 'M18-06', 'Form builder: add it to a service form as optional, with instructions and authorisation methods'],
       ['u-admin', 'M18-10', 'Integration Monitor table'] ] },
     { id: 'N', title: 'iPad: approving authority and senior official', steps: [
-      ['u-case', 'M11-03', 'OSSC Manager recommends the application (non-binding)'],
+      ['u-case', 'M11-03', 'NSWIIF Manager recommends the application (non-binding)'],
       ['u-desk', 'TAB-DECIDE', 'iPad: the DoI approving authority approves and e-signs'],
       ['u-case', 'TAB-ISSUES', 'iPad: the senior official escalates an issue and opens a case'],
       ['u-case', 'M15-04', 'Back on the web: the escalation with its history'] ] }
@@ -140,7 +140,7 @@
       '<p class="df-note">Now: <b>this browser only</b>. To share one set of demo data between browsers (for example Manager in Chrome, Investor in Edge), connect every browser to the same JSON file, e.g. on the Desktop.</p>' +
       (i.message ? '<p class="df-note warn">' + esc(i.message) + '</p>' : '') +
       '<div class="row gap-2 row-wrap"><button class="dd-btn" data-df="create">' + icon('file-plus', 'ic-sm') + 'Create data file</button><button class="dd-btn" data-df="open">' + icon('folder-open', 'ic-sm') + 'Open existing file</button></div>' +
-      '<p class="df-note" style="margin-top:8px">First browser: <i>Create</i> (saves ossc-demo-data.json with the current data). Other browsers: <i>Open existing file</i> and pick the same file.</p>';
+      '<p class="df-note" style="margin-top:8px">First browser: <i>Create</i> (saves nswiif-demo-data.json with the current data). Other browsers: <i>Open existing file</i> and pick the same file.</p>';
     var st = i.status === 'connected'
       ? '<div class="df-status ok">' + icon('database', 'ic-sm') + '<span><b>' + esc(i.name) + '</b> · shared · revision ' + i.rev + '<br><span>Last saved ' + esc(D.ago(i.lastSync)) + (i.lastBy ? ' by ' + esc(i.lastBy) : '') + '</span></span></div>'
       : '<div class="df-status warn">' + icon('triangle-alert', 'ic-sm') + '<span><b>' + esc(i.name || 'Shared data file') + '</b><br><span>' + esc(i.message) + '</span></span></div>';

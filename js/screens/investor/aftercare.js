@@ -10,8 +10,8 @@
   var KIND = { renewal: ['Renewal', 'warn', 'refresh-cw'], return: ['Return / report', 'info', 'file-text'], inspection: ['Inspection', 'purple', 'clipboard-check'] };
 
   function ics(items, biz) {
-    var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//OSSC Nepal demo//EN'];
-    items.forEach(function (it, i) { var d = it.date.replace(/-/g, ''); lines.push('BEGIN:VEVENT', 'UID:ossc-' + i + '-' + d + '@demo', 'DTSTART;VALUE=DATE:' + d, 'SUMMARY:' + it.title + ' (' + biz + ')', 'BEGIN:VALARM', 'TRIGGER:-P7D', 'ACTION:DISPLAY', 'DESCRIPTION:Reminder', 'END:VALARM', 'END:VEVENT'); });
+    var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//NSWIIF demo//EN'];
+    items.forEach(function (it, i) { var d = it.date.replace(/-/g, ''); lines.push('BEGIN:VEVENT', 'UID:nswiif-' + i + '-' + d + '@demo', 'DTSTART;VALUE=DATE:' + d, 'SUMMARY:' + it.title + ' (' + biz + ')', 'BEGIN:VALARM', 'TRIGGER:-P7D', 'ACTION:DISPLAY', 'DESCRIPTION:Reminder', 'END:VALARM', 'END:VEVENT'); });
     lines.push('END:VCALENDAR'); return lines.join('\r\n');
   }
 
@@ -45,7 +45,7 @@
       O.on(root, 'click', '[data-ics]', function () {
         var s = O.store.get(), b = O.business();
         var blob = new Blob([ics(E().complianceItems(s, b.id), b.name)], { type: 'text/calendar' });
-        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'OSSC-compliance-calendar.ics'; document.body.appendChild(a); a.click(); a.remove();
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'NSWIIF-compliance-calendar.ics'; document.body.appendChild(a); a.click(); a.remove();
         ui.toast('Calendar file downloaded', 'Open it on your phone to add all dates with reminders.', 'ok');
       });
     }

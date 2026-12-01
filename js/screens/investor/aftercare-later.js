@@ -50,7 +50,7 @@
   var CAT_IC = { A: 'shield-alert', B: 'wrench', C: 'lightbulb' };
   var STEPS = ['Received', 'Assigned to a case manager', 'In progress', 'Resolved'];
   function stepOf(t) { return { assigned: 1, acknowledged: 1, 'in progress': 2, 'waiting for investor': 2, escalated: 2, resolved: 3 }[t.status] || 0; }
-  var AC_KIND = { received: ['Received — awaiting assignment', 'warn', 'inbox'], assigned: ['Assigned', 'info', 'user-round-check'], 'in progress': ['In progress', 'info', 'loader'], 'waiting for investor': ['Waiting for you', 'warn', 'user-round'], resolved: ['Resolved', 'ok', 'circle-check'], escalated: ['Escalated to the OSSC Head', 'bad', 'circle-arrow-up'] };
+  var AC_KIND = { received: ['Received — awaiting assignment', 'warn', 'inbox'], assigned: ['Assigned', 'info', 'user-round-check'], 'in progress': ['In progress', 'info', 'loader'], 'waiting for investor': ['Waiting for you', 'warn', 'user-round'], resolved: ['Resolved', 'ok', 'circle-check'], escalated: ['Escalated to the NSWIIF Head', 'bad', 'circle-arrow-up'] };
 
   /* ---------------- M14-07 Aftercare (sequential; New request / My aftercare requests) ---------------- */
   O.screen({
@@ -79,8 +79,8 @@
           return '<details class="aft-row aft-req"' + (ctx.query.open === t.id ? ' open' : '') + '><summary class="aft-row-head"><span class="aft-ic cls-' + t.cls + '">' + icon(CAT_IC[t.cls]) + '</span><div class="grow"><b>' + esc(t.subject) + '</b><div class="text-xs text-muted">' + t.id + ' · ' + esc(t.cat) + ' · raised ' + O.fmt.date(t.at) + '</div></div>' + st(t) + icon('chevron-down') + '</summary>' +
             '<div class="aft-detail">' + ui.hstepper(STEPS.map(function (x, i) { return { label: x, state: i < k || (k === 3 && i === 3) ? 'done' : i === k ? 'current' : '' }; })) +
             '<dl class="kv mt-4"><dt>Class</dt><dd>' + esc(c.label) + '</dd><dt>Resolve by</dt><dd>' + O.fmt.date(O.clock.addWorkingDays(t.at, c.resolve)) + '</dd>' + (t.detail ? '<dt>Your details</dt><dd>' + esc(t.detail) + '</dd>' : '') + '</dl>' +
-            '<div class="text-sm mt-2">' + icon('user-round-check', 'ic-sm') + ' Case manager: <b>' + esc(t.assignedTo ? ((s.users.find(function (u) { return u.id === t.assignedTo; }) || {}).name || '') : 'not assigned yet — the OSSC assigns one') + '</b></div>' +
-            (t.history || []).filter(function (h) { return h.kind === 'update' || h.status === 'assigned'; }).map(function (h) { var hu = s.users.find(function (u) { return u.id === h.by; }) || {}; return '<div class="msg off"><b>' + esc(hu.name || 'OSSC') + (hu.role === 'casemanager' ? ' (case manager)' : hu.role === 'manager' ? ' (OSSC Manager)' : '') + '</b> · <span class="text-xs text-muted">' + O.fmt.dateTime(h.at) + '</span><p class="mb-0">' + esc(h.text) + '</p></div>'; }).join('') +
+            '<div class="text-sm mt-2">' + icon('user-round-check', 'ic-sm') + ' Case manager: <b>' + esc(t.assignedTo ? ((s.users.find(function (u) { return u.id === t.assignedTo; }) || {}).name || '') : 'not assigned yet — the NSWIIF assigns one') + '</b></div>' +
+            (t.history || []).filter(function (h) { return h.kind === 'update' || h.status === 'assigned'; }).map(function (h) { var hu = s.users.find(function (u) { return u.id === h.by; }) || {}; return '<div class="msg off"><b>' + esc(hu.name || 'NSWIIF') + (hu.role === 'casemanager' ? ' (case manager)' : hu.role === 'manager' ? ' (NSWIIF Manager)' : '') + '</b> · <span class="text-xs text-muted">' + O.fmt.dateTime(h.at) + '</span><p class="mb-0">' + esc(h.text) + '</p></div>'; }).join('') +
             (t.status === 'waiting for investor' ? '<div class="field mt-2"><label>Your answer to the case manager</label><textarea class="textarea" rows="2" data-ac-reply="' + t.id + '"></textarea></div><button class="btn btn-primary btn-sm" data-ac-send="' + t.id + '">' + icon('send', 'ic-sm') + 'Send</button>' : '') +
             (t.status === 'resolved' ? (t.csat ? '<p class="text-xs text-muted mb-0">You rated this ' + t.csat + ' / 5. Thank you.</p>' : '<div class="row gap-2 mt-2"><span class="text-sm">How satisfied are you?</span>' + [1, 2, 3, 4, 5].map(function (n) { return '<button class="btn btn-ghost btn-sm" data-csat="' + t.id + '" data-n="' + n + '">' + n + '</button>'; }).join('') + '</div>') : '') +
             '</div></details>';
@@ -92,9 +92,9 @@
             ui.hstepper(STAGES.map(function (x, i) { return { label: x[0] + ' ' + x[1], state: i < si ? 'done' : i === si ? 'current' : '' }; })) +
             '<p class="text-sm text-muted mt-2 mb-0">' + icon('info', 'ic-sm') + ' ' + esc(seg[1]) + '. Your Aftercare Service Plan is updated at each stage.</p></div>' +
           '<div class="card"><div class="tabs">' + [['new', 'New request'], ['mine', 'My aftercare requests (' + list.length + ')']].map(function (t) { return '<a href="#/M14-07?tab=' + t[0] + '" class="' + (tab === t[0] ? 'active' : '') + '">' + t[1] + '</a>'; }).join('') + '</div><div class="card-body">' + body + '</div></div></div>' +
-        '<aside class="aft-side col gap-4"><div class="card card-pad"><h4>Your Aftercare Case Manager</h4><div class="row gap-4">' + ui.avatar(acm.name, acm.color) + '<div><b>' + esc(acm.name) + '</b><div class="text-sm text-muted">OSSC case manager · OIBN</div><div class="text-xs mt-1">' + icon('phone', 'ic-sm') + ' 01-XXXXXXX ext. 214 ' + ui.todoTag('contacts') + '</div></div></div>' +
+        '<aside class="aft-side col gap-4"><div class="card card-pad"><h4>Your Aftercare Case Manager</h4><div class="row gap-4">' + ui.avatar(acm.name, acm.color) + '<div><b>' + esc(acm.name) + '</b><div class="text-sm text-muted">NSWIIF case manager · Invest Nepal</div><div class="text-xs mt-1">' + icon('phone', 'ic-sm') + ' 01-XXXXXXX ext. 214 ' + ui.todoTag('contacts') + '</div></div></div>' +
           '<div class="kpi-mini mt-4"><div><b>' + open + '</b><span>open requests</span></div><div><b>' + (list.length - open) + '</b><span>resolved</span></div></div>' +
-          '<p class="text-xs text-muted mt-2 mb-0">One contact from PDA/PIA to handover. Escalation: case manager → OSSC Head → ICC chaired by the CEO.</p>' +
+          '<p class="text-xs text-muted mt-2 mb-0">One contact from PDA/PIA to handover. Escalation: case manager → NSWIIF Head → ICC chaired by the CEO.</p>' +
           '<a class="btn btn-secondary btn-block mt-4" href="#/M13-01">' + icon('megaphone') + 'Not resolved? Raise a grievance</a></div></aside></div>';
     },
     mount: function (ctx, root) {
@@ -105,7 +105,7 @@
       O.on(root, 'click', '[data-send]', function (e, el) {
         var i = +el.getAttribute('data-send'), f = O.$('[data-form="' + i + '"]', root), c = CATS[i], subj = O.$('[data-subj]', f).value.trim(), det = O.$('[data-det]', f).value.trim();
         if (subj.length < 5) { ui.toast('Add a subject', 'Say in one line what you need.', 'warn'); return; }
-        O.simulate({ system: 'agency', title: 'Aftercare request', subtitle: 'OSSC aftercare module', steps: ['Creating the request…', 'Sending it to the OSSC for assignment…'], result: 'Request received' }).then(function () {
+        O.simulate({ system: 'agency', title: 'Aftercare request', subtitle: 'NSWIIF aftercare module', steps: ['Creating the request…', 'Sending it to the NSWIIF for assignment…'], result: 'Request received' }).then(function () {
           var id;
           O.store.update(function (s) {
             var b = O.business(); id = 'AC-2026-0' + (340 + L(s).tickets.length);
@@ -113,9 +113,9 @@
             L(s).tickets.unshift(t);
             O.engine.ac.add(s, t, 'Request raised' + (ctx.persona.role === 'casemanager' ? ' by the case manager on behalf of the investor' : ' by the investor'), 'received');
             O.notify.add(s, { to: 'role:manager', type: 'info', title: 'New aftercare request (Class ' + c[1] + ') — assign a case manager', body: b.name + ': ' + subj, link: '#/manager?tab=aftercare&open=' + id });
-            O.notify.add(s, { to: ctx.persona.id, type: 'info', title: 'Aftercare request ' + id, body: 'Received by the OSSC — Class ' + c[1] + ', resolve within ' + CLASSES[c[1]].resolve + ' working days. A case manager is assigned next.', link: '#/M14-07?tab=mine&open=' + id });
+            O.notify.add(s, { to: ctx.persona.id, type: 'info', title: 'Aftercare request ' + id, body: 'Received by the NSWIIF — Class ' + c[1] + ', resolve within ' + CLASSES[c[1]].resolve + ' working days. A case manager is assigned next.', link: '#/M14-07?tab=mine&open=' + id });
           }, { action: 'Aftercare request raised', target: id });
-          ui.toast('Request ' + id + ' sent', 'The OSSC assigns it to your case manager.', 'ok'); O.go('/M14-07?tab=mine&open=' + id);
+          ui.toast('Request ' + id + ' sent', 'The NSWIIF assigns it to your case manager.', 'ok'); O.go('/M14-07?tab=mine&open=' + id);
         });
       });
       O.on(root, 'click', '[data-ac-send]', function (e, el) {
@@ -127,7 +127,7 @@
       O.on(root, 'click', '[data-csat]', function (e, el) {
         var id = el.getAttribute('data-csat'), n = +el.getAttribute('data-n');
         O.store.update(function (s) { var t = L(s).tickets.find(function (x) { return x.id === id; }); if (t) t.csat = n; }, { action: 'Aftercare CSAT given', target: id });
-        ui.toast('Thank you for rating', 'Ratings feed the OSSC satisfaction (CSAT) report.', 'ok'); O.router.refresh();
+        ui.toast('Thank you for rating', 'Ratings feed the NSWIIF satisfaction (CSAT) report.', 'ok'); O.router.refresh();
       });
     }
   });
@@ -223,7 +223,7 @@
       if (!b.foreignShare) return head('Repatriation tracker', esc(b.name)) + ui.empty({ icon: 'banknote', title: 'Not applicable', text: 'Repatriation applies to businesses with foreign investment. ' + b.name + ' is fully Nepali-owned.' });
       var sent = list.filter(function (r) { return r.step === 4; }).reduce(function (n, r) { return n + r.npr; }, 0);
       var form = '<div class="card card-pad"><h4>' + icon('plus') + ' New repatriation request</h4><div class="grid grid-3"><div class="field"><label>Type</label><select class="select" data-rk><option>Dividend</option><option>Loan principal</option><option>Loan interest</option><option>Royalty / technical fee</option><option>Sale proceeds of shares</option></select></div><div class="field"><label>Period</label><input class="input" data-rf value="FY 2082/83"></div><div class="field"><label>Amount (NPR)</label><input class="input" type="number" data-ra value="240000000"></div></div>' +
-        '<div class="text-xs text-muted" data-rdocs></div><button class="btn btn-primary" data-rp>' + icon('send') + 'Submit to NRB through the OSSC</button></div>';
+        '<div class="text-xs text-muted" data-rdocs></div><button class="btn btn-primary" data-rp>' + icon('send') + 'Submit to NRB through the NSWIIF</button></div>';
       if (b.status === 'new') return head('Repatriation tracker', 'Send dividends, loan repayments and sale proceeds home — tracked to the bank transfer.', null, crumbs) + ui.alert('info', 'Nothing to repatriate yet', 'Repatriation becomes available after NRB records your foreign investment (application NRB-FDI) and the company earns profit.') + '<div class="mt-4">' + ui.hstepper(REPAT_STEPS.map(function (x) { return { label: x }; })) + '</div>';
       return head('Repatriation tracker', 'Dividends, loan repayments and sale proceeds of ' + esc(b.name) + ' (' + b.foreignShare + '% foreign) — from request to bank transfer.', null, crumbs) +
         '<div class="kpi-row">' + ui.kpi({ label: 'Repatriated to date', value: O.fmt.nprShort(sent), icon: 'banknote' }) + ui.kpi({ label: 'In process', value: String(list.filter(function (r) { return r.step < 4; }).length), icon: 'loader' }) + ui.kpi({ label: 'NRB time standard', value: '20 working days', sub: 'after complete documents (SoP §5.3)', icon: 'timer' }) + '</div>' +
@@ -266,7 +266,7 @@
     render: function (ctx) {
       var gt = gate(ctx); if (gt) return gt;
       var s = ctx.state, b = O.business(), done = L(s).exit[b.id] || [], pct = Math.round(done.length / EXIT.length * 100);
-      return head('Exit and closure checklist', 'Everything ' + esc(b.name) + ' must do to close down or sell out, in order. The OSSC sends each step to the agency for you.', [CRUMB, { label: 'Exit and closure' }]) +
+      return head('Exit and closure checklist', 'Everything ' + esc(b.name) + ' must do to close down or sell out, in order. The NSWIIF sends each step to the agency for you.', [CRUMB, { label: 'Exit and closure' }]) +
         ui.alert('warn', 'Planning only', 'This checklist does not start any closure. Each step opens its own application when you are ready.') +
         '<div class="grid mt-4" style="grid-template-columns:minmax(0,1.8fr) minmax(240px,1fr);align-items:start"><div class="card"><div class="card-body col gap-2">' + EXIT.map(function (x, i) {
           var ok = done.indexOf(i) > -1;

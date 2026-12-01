@@ -3,7 +3,7 @@
    Investor: M4-04 Authorised representative · M4-06 Security settings
              M5-03 Edit and change request · M5-04 Consent and sharing log
              M5-05 Business switcher · M10-03 Notification preferences
-   Agency:   M11-07 Inter-agency consultation · M11-08 Assisted mode (OSSC desk)
+   Agency:   M11-07 Inter-agency consultation · M11-08 Assisted mode (NSWIIF desk)
    ===================================================================== */
 (function (O) {
   'use strict';
@@ -23,7 +23,7 @@
         '<div class="card">' + ui.table([{ key: 'n', label: 'Representative', render: function (r) { return '<b>' + esc(r.name) + '</b><div class="text-xs text-muted">' + esc(r.doc) + '</div>'; } }, { key: 's', label: 'Scope', render: function (r) { return esc(r.scope); } },
           { key: 'u', label: 'Valid until', render: function (r) { return O.fmt.date(r.until); } }, { key: 'st', label: 'Status', render: function (r) { return r.status === 'Approved' ? ui.chip('Approved by owner', 'ok', 'badge-check') : ui.chip('Waiting for owner', 'warn', 'clock'); } },
           { key: 'x', label: '', sort: false, render: function (r, i) { return r.status !== 'Approved' ? '<button class="btn btn-primary btn-sm" data-approve-rep>' + icon('check', 'ic-sm') + 'Approve as owner (demo)</button>' : '<button class="btn btn-ghost btn-sm" data-revoke>Revoke</button>'; } }], list) + '</div>' +
-        '<div class="card card-pad mt-4"><h4>' + icon('user-plus') + ' Add a representative</h4><div class="grid grid-3"><div class="field"><label>Name or OSSC user ID</label><input class="input" data-rn value="Bishal Karki (Himal Legal Associates)"></div>' +
+        '<div class="card card-pad mt-4"><h4>' + icon('user-plus') + ' Add a representative</h4><div class="grid grid-3"><div class="field"><label>Name or NSWIIF user ID</label><input class="input" data-rn value="Bishal Karki (Himal Legal Associates)"></div>' +
         '<div class="field"><label>Scope</label><select class="select" data-rs><option>All services</option><option>Only: FDI approval and NRB recording</option><option>Only: visas and work permits</option></select></div><div class="field"><label>Valid until</label><input class="input" type="date" data-ru value="2027-06-30"></div></div>' +
         '<div class="field"><label>Power of attorney or authority letter</label><button class="btn btn-secondary btn-sm" data-up>' + icon('upload', 'ic-sm') + 'Upload</button> <span class="text-sm text-muted" data-upn></span></div>' +
         '<button class="btn btn-primary" data-add>' + icon('send') + 'Send for owner approval</button></div>';
@@ -121,7 +121,7 @@
   });
 
   /* ---------------- M11-07 Inter-agency consultation (brief 2 §13) ----------------
-     Received (to answer) and Sent lists for the selected organisation; the OSSC Manager sees all and
+     Received (to answer) and Sent lists for the selected organisation; the NSWIIF Manager sees all and
      monitors. A consultation never moves the application or its decision to the consulted agency. */
   function cChip(c) { var st = E().consult.status(c), k = E().consult.ST[st] || [st, 'idle']; return ui.chip(k[0], k[1]); }
   function docTitle(s, id) { var d = (s.documents || []).find(function (x) { return x.id === id; }); return d ? d.title + (d.number ? ' · ' + d.number : '') : id; }
@@ -139,7 +139,7 @@
           '<div class="row gap-2 mt-4"><button class="btn btn-primary" data-csend>' + icon('send') + 'Submit response</button></div><hr><div class="field"><label>Need more information first?</label><input class="input" data-cq placeholder="Your question to ' + esc(O.agency(c.from).short) + '"></div><button class="btn btn-ghost btn-sm" data-cask>' + icon('message-circle-question', 'ic-sm') + 'Request clarification</button></div>';
         if (isFrom && st === 'clarification requested') actions = '<div class="card card-pad"><h4>' + icon('message-circle-question') + ' Clarification requested</h4><p class="text-sm">' + esc(((c.clarifications || []).slice(-1)[0] || {}).q || '') + '</p><div class="field"><label>Your answer <span class="req">*</span></label><textarea class="textarea" rows="3" data-ca2></textarea></div><button class="btn btn-primary" data-cclar>' + icon('send') + 'Send answer</button></div>';
         if (isFrom && st === 'response submitted') actions = '<div class="card card-pad"><h4>' + icon('check-check') + ' Review the response</h4><p class="text-sm">The response is part of the case. ' + esc(O.agency(c.from).short) + ' keeps the application and the decision.</p><div class="field"><label>Note (optional)</label><input class="input" data-cnote></div><div class="row gap-2"><button class="btn btn-primary" data-cclose>' + icon('check') + 'Accept response and continue processing</button><a class="btn btn-secondary" href="#/M11-03/' + c.appId + '">Open the case</a></div></div>';
-        if (mgr) actions = ui.alert('info', 'Monitoring view', 'The OSSC Manager follows the consultation; the agencies exchange opinions and ' + esc(O.agency(c.from).short) + ' keeps the decision.');
+        if (mgr) actions = ui.alert('info', 'Monitoring view', 'The NSWIIF Manager follows the consultation; the agencies exchange opinions and ' + esc(O.agency(c.from).short) + ' keeps the decision.');
         return head('Consultation ' + c.id, esc(c.subject || c.question), [{ label: 'Inter-agency consultation', href: '#/M11-07' }, { label: c.id }]) +
           '<div class="grid" style="grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);align-items:start"><div class="col gap-4">' +
             '<div class="card card-pad"><div class="row row-between"><h4 class="mb-0">' + esc(c.subject || 'Consultation') + '</h4>' + cChip(c) + '</div><dl class="kv mt-2"><dt>From → to</dt><dd>' + esc(O.agency(c.from).name) + ' → ' + esc(O.agency(c.to).name) + '</dd><dt>Priority</dt><dd>' + esc(c.priority || 'Normal') + '</dd><dt>Response due</dt><dd>' + O.fmt.date(c.due) + '</dd><dt>Raised</dt><dd>' + (c.at ? O.fmt.dateTime(c.at) : '—') + '</dd></dl>' +
@@ -208,11 +208,11 @@
     });
   };
 
-  /* ---------------- M11-08 Assisted mode (OSSC desk) ---------------- */
+  /* ---------------- M11-08 Assisted mode (NSWIIF desk) ---------------- */
   O.screen({
     id: 'M11-08', route: '/M11-08', area: 'agency', roles: ['manager', 'agency'], title: 'Assisted mode', keep: true,
     render: function (ctx) {
-      return head('Assisted mode — OSSC desk', 'File an application for a walk-in investor: only the services of the selected organisation, the same form as online, scanned documents and recorded consent. The investor gets the same tracking as online.', [{ label: 'Agency dashboard', href: '#/M11-01' }, { label: 'Assisted mode' }]) +
+      return head('Assisted mode — NSWIIF desk', 'File an application for a walk-in investor: only the services of the selected organisation, the same form as online, scanned documents and recorded consent. The investor gets the same tracking as online.', [{ label: 'Agency dashboard', href: '#/M11-01' }, { label: 'Assisted mode' }]) +
         O.assisted.render(ctx, { base: '/M11-08', device: 'web' });
     },
     mount: function (ctx, root) { O.assisted.mount(ctx, root, { base: '/M11-08', device: 'web' }); }

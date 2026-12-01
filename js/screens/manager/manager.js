@@ -1,5 +1,5 @@
 /* =====================================================================
-   OSSC Manager workspace (spec §1, §19.6) — combined visibility across
+   NSWIIF Manager workspace (spec §1, §19.6) — combined visibility across
    all participating organisations, computed from the live records.
    MGR-01 Single window overview: organisations, delays, consultations
    ===================================================================== */
@@ -53,7 +53,7 @@
           { key: 'q', label: 'Question', render: function (c) { return esc(c.question) + (c.reply ? '<div class="text-xs text-muted mt-2"><b>Reply:</b> ' + esc(c.reply) + '</div>' : ''); } },
           { key: 'd', label: 'Due', render: function (c) { return O.fmt.date(c.due); } },
           { key: 's', label: 'Status', render: function (c) { return c.reply ? ui.chip('Replied', 'ok') : O.parseDate(c.due) < O.parseDate(s.meta.today) ? ui.chip('Overdue', 'bad') : ui.chip('Waiting', 'warn'); } }], cons, { emptyTitle: 'No consultations' }) + '</div>';
-      /* Aftercare (brief 2 §11): the OSSC Manager receives requests and assigns them to a Case Manager, then monitors */
+      /* Aftercare (brief 2 §11): the NSWIIF Manager receives requests and assigns them to a Case Manager, then monitors */
       var acs = O.engine.ac.list(s).slice().sort(function (x, y) { return (x.status === 'received' ? 0 : 1) - (y.status === 'received' ? 0 : 1) || (x.at < y.at ? 1 : -1); }), cms = s.users.filter(function (u) { return u.role === 'casemanager'; });
       if (tab === 'aftercare') body = '<div class="card"><div class="card-head"><div><h4>' + icon('handshake') + ' Aftercare requests (' + acs.length + ')</h4><span class="text-xs text-muted">Assign new requests to a Case Manager; follow progress to closure</span></div></div>' + ui.table([
           { key: 'id', label: 'Request', render: function (t) { return O.ui.rippleFor(t.id) + '<b>' + t.id + '</b><div class="text-xs text-muted">' + esc(t.subject) + '</div>'; } },
@@ -65,12 +65,12 @@
             if (t.status !== 'received') return esc(((s.users.find(function (u) { return u.id === t.assignedTo; })) || {}).name || '—');
             var c = O.engine.caseOf(s, t.biz), def = (c && c.caseManagerId) || 'u-cm';
             return '<div class="row gap-2"><select class="select" data-ac-cm="' + t.id + '" style="width:auto">' + cms.map(function (u) { return '<option value="' + u.id + '"' + (u.id === def ? ' selected' : '') + '>' + esc(u.name) + '</option>'; }).join('') + '</select><button class="btn btn-primary btn-sm" data-ac-assign="' + t.id + '">Assign</button></div>'; } }], acs, { emptyTitle: 'No aftercare requests' }) + '</div>';
-      return O.shell.wsHead('Single window overview', 'OSSC Manager · all ' + rows.length + ' participating organisations · ' + O.fmt.date(s.meta.today), '<a class="btn btn-secondary" href="#/M13-04">' + icon('headset') + 'Helpdesk and grievances</a><a class="btn btn-primary" href="#/M11-02">' + icon('files') + 'All applications</a>') +
+      return O.shell.wsHead('Single window overview', 'NSWIIF Manager · all ' + rows.length + ' participating organisations · ' + O.fmt.date(s.meta.today), '<a class="btn btn-secondary" href="#/M13-04">' + icon('headset') + 'Helpdesk and grievances</a><a class="btn btn-primary" href="#/M11-02">' + icon('files') + 'All applications</a>') +
         '<div class="kpi-row">' + ui.kpi({ icon: 'files', label: 'Open applications', value: String(open.length), sub: sum('fresh') + ' new, not yet picked up' }) +
           ui.kpi({ icon: 'siren', label: 'Breached time standard', value: String(sum('red')), sub: sum('amber') + ' more at risk' }) +
           ui.kpi({ icon: 'hourglass', label: 'Waiting for investors', value: String(sum('query')), sub: 'Clock paused' }) +
           ui.kpi({ icon: 'messages-square', label: 'Consultations waiting', value: String(sum('cons')) }) +
-          ui.kpi({ icon: 'sparkles', label: 'Checked by OSSC AI', value: sum('ai') + ' / ' + open.length }) +
+          ui.kpi({ icon: 'sparkles', label: 'Checked by NSWIIF AI', value: sum('ai') + ' / ' + open.length }) +
           ui.kpi({ icon: 'headset', label: 'Open grievances', value: String(griev.length) }) + '</div>' +
         '<div class="tabs mt-4 mb-4">' + [['orgs', 'Organisations'], ['delays', 'Delays (' + late.length + ')'], ['consult', 'Consultations (' + cons.length + ')'], ['aftercare', 'Aftercare (' + acs.filter(function (t) { return t.status === 'received'; }).length + ' to assign)']].map(function (t) { return '<a href="#/manager?tab=' + t[0] + '" class="' + (tab === t[0] ? 'active' : '') + '">' + t[1] + '</a>'; }).join('') + '</div>' + body;
     },
@@ -94,8 +94,8 @@
         var id = el.getAttribute('data-esc');
         O.store.update(function (s) {
           var a = E().app(s, id);
-          O.workflow.transition(s, a, 'escalated', { by: ctx.persona.id, note: 'Escalated by the OSSC Manager to ' + O.agency(a.agency).short + ' management' });
-          O.notify.add(s, { to: 'role:agency', org: a.agency, type: 'escalation', title: 'Case escalated', body: a.id + ' — escalated by the OSSC Manager. Please act today.', link: '#/M11-03/' + a.id, channels: ['app'] });
+          O.workflow.transition(s, a, 'escalated', { by: ctx.persona.id, note: 'Escalated by the NSWIIF Manager to ' + O.agency(a.agency).short + ' management' });
+          O.notify.add(s, { to: 'role:agency', org: a.agency, type: 'escalation', title: 'Case escalated', body: a.id + ' — escalated by the NSWIIF Manager. Please act today.', link: '#/M11-03/' + a.id, channels: ['app'] });
         }, { action: 'Escalated', target: id });
         ui.toast('Escalated', id + ' flagged to ' + O.agency(E().app(O.store.get(), id).agency).short + ' management.', 'ok');
       });
@@ -113,7 +113,7 @@
         : q ? (hits.length ? '<div class="card">' + ui.table([{ key: 'id', label: 'Case', render: function (x) { return '<a href="#/case/' + x.id + '"><b>' + x.id + '</b></a>'; } }, { key: 'b', label: 'Business', render: function (x) { return esc(O.engine.caseBusiness(s, x).name); } }, { key: 'i', label: 'Investor', render: function (x) { return esc(O.engine.caseInvestor(s, x).name); } }], hits) + '</div>' : '<div class="card card-pad">' + ui.empty({ icon: 'search-x', title: 'No case matches “' + esc(q) + '”', text: 'Search by case ID, application ID or business name.' }) + '</div>')
         : '<div class="card">' + ui.table([{ key: 'id', label: 'Case', render: function (x) { return O.ui.rippleFor(x.id) + '<a href="#/case/' + x.id + '"><b>' + x.id + '</b></a>'; } }, { key: 'b', label: 'Business', render: function (x) { return esc(O.engine.caseBusiness(s, x).name); } }, { key: 'i', label: 'Investor', render: function (x) { return esc(O.engine.caseInvestor(s, x).name); } },
             { key: 'sec', label: 'Sector', render: function (x) { return '<span class="sector-tag">' + esc(O.sector(O.engine.caseBusiness(s, x).sector).label) + '</span>'; } }, { key: 'cm', label: 'Case Manager', render: function (x) { return esc((O.engine.caseManager(s, x) || { name: 'Not assigned' }).name); } }, { key: 'p', label: 'Pending actions', num: true, render: function (x) { return String(O.caseView.pending(s, x).length); } }], s.cases || []) + '</div>';
-      return O.shell.wsHead(c ? 'Case ' + c.id : 'Search investment case', c ? esc(O.engine.caseBusiness(s, c).name) + ' — everything about the case on one page. The OSSC Manager monitors; agencies decide.' : 'Enter a case ID, application ID or business name to see the whole case on one page.', null, [{ label: 'Single window overview', href: '#/manager' }, { label: c ? c.id : 'Case search' }]) + caseSearchBox(c ? '' : q) + '<div class="mt-4">' + body + '</div>';
+      return O.shell.wsHead(c ? 'Case ' + c.id : 'Search investment case', c ? esc(O.engine.caseBusiness(s, c).name) + ' — everything about the case on one page. The NSWIIF Manager monitors; agencies decide.' : 'Enter a case ID, application ID or business name to see the whole case on one page.', null, [{ label: 'Single window overview', href: '#/manager' }, { label: c ? c.id : 'Case search' }]) + caseSearchBox(c ? '' : q) + '<div class="mt-4">' + body + '</div>';
     },
     mount: function (ctx, root) {
       O.on(root, 'submit', '[data-case-search]', function (e, f) { e.preventDefault(); var v = O.$('input', f).value.trim(); if (!v) return; var c = O.engine.caseById(O.store.get(), v); O.go(c ? '/case/' + c.id : '/case?q=' + encodeURIComponent(v)); });

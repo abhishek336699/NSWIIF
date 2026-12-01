@@ -123,7 +123,7 @@
     var prof = b.profile || {};
     return {
       at: O.store.now(), service: svc.name, org: org.name, findings: findings,
-      overview: { app: app.id, service: svc.name, org: org.name, orgType: org.type, business: b.name, submitted: app.submittedAt, status: O.workflow.status(app.status).label, standard: svc.standard + ' working days', source: app.cafId ? 'Common Application Form ' + app.cafId : 'Application submitted through the OSSC' },
+      overview: { app: app.id, service: svc.name, org: org.name, orgType: org.type, business: b.name, submitted: app.submittedAt, status: O.workflow.status(app.status).label, standard: svc.standard + ' working days', source: app.cafId ? 'Common Application Form ' + app.cafId : 'Application submitted through the NSWIIF' },
       project: [['Sector / activity', b.activity], ['Location', [b.location.municipality, b.location.district, b.location.province].filter(Boolean).join(', ')], ['Total investment', O.fmt.npr(b.investment)], ['Foreign share', (b.foreignShare || 0) + '%'], ['Capacity', prof.capacity && prof.capacity !== b.activity ? prof.capacity : 'See the application'], ['Employment', ((prof.employees || {}).nepali || 0) + ' Nepali, ' + ((prof.employees || {}).foreign || 0) + ' foreign']],
       docs: docs.map(function (x) { return { label: x.label, extra: !!x.extra, present: !!x.doc, number: x.doc && x.doc.number, expired: !!(x.doc && expired(s, x.doc)), self: !!(x.doc && x.doc.status === 'self') }; }),
       docCompleteness: { required: req.length, attached: req.length - missingDocs.length, missing: missingDocs.map(function (x) { return x.label; }) },
@@ -159,7 +159,7 @@
   E.aiQueryText = function (app, items, officer) {
     var org = O.agency(app.agency);
     return 'Dear applicant,\n\nWhile checking your application ' + app.id + ' (' + O.service(app.serviceId).name + ') we found the following. Please address all points together in one reply:\n\n' +
-      items.map(function (t, i) { return (i + 1) + '. ' + t; }).join('\n') + '\n\nThe time clock is paused until we receive your reply.\n\n' + (officer || 'Desk officer') + ', ' + org.name + ' (through the OSSC)';
+      items.map(function (t, i) { return (i + 1) + '. ' + t; }).join('\n') + '\n\nThe time clock is paused until we receive your reply.\n\n' + (officer || 'Desk officer') + ', ' + org.name + ' (through the NSWIIF)';
   };
   E.suggestQuery = function (flags) { return flags.length ? E.aiQueryText({ id: '', agency: 'DOI', serviceId: 'DOI-IND' }, flags.map(function (f) { return f.query; })) : ''; };
 })(window.OSSC);

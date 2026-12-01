@@ -62,7 +62,7 @@
     return { by: p.id, byName: p.name, role: 'Case Manager', onBehalfOf: o ? o.id : null, onBehalfName: (o || E.caseInvestor(s, c)).name, caseId: c ? c.id : null, mode: 'Assisted — Case Manager on behalf of the investor' };
   };
 
-  /* ---------- Aftercare requests (brief 2 §11): investor → OSSC Manager assigns → Case Manager resolves ---------- */
+  /* ---------- Aftercare requests (brief 2 §11): investor → NSWIIF Manager assigns → Case Manager resolves ---------- */
   var AC_ST = ['received', 'assigned', 'in progress', 'waiting for investor', 'resolved', 'escalated'];
   function acList(s) { s.later = s.later || {}; return (s.later.tickets = s.later.tickets || []); }
   E.ac = {
@@ -79,7 +79,7 @@
     assign: function (s, id, cmId) {
       var t = E.ac.get(s, id), cm = s.users.find(function (u) { return u.id === cmId; }); if (!t || !cm) return;
       t.assignedTo = cmId; t.assignedAt = O.store.now();
-      E.ac.add(s, t, 'Assigned to ' + cm.name + ' (Case Manager) by the OSSC Manager', 'assigned');
+      E.ac.add(s, t, 'Assigned to ' + cm.name + ' (Case Manager) by the NSWIIF Manager', 'assigned');
       O.notify.add(s, { to: cmId, type: 'info', title: 'Aftercare request assigned to you', body: t.id + ' — ' + t.subject, link: '#/cm/aftercare/' + t.id, channels: ['app', 'email'] });
       var o = E.ownerOf(s, t.biz); if (o) O.notify.add(s, { to: o.id, type: 'info', title: 'Your aftercare request has a case manager', body: t.id + ': ' + cm.name + ' is working on it.', link: '#/M14-07?tab=mine&open=' + t.id });
     }
@@ -92,7 +92,7 @@
   function list(s, p) {
     if (!s || !p) return [];
     var out = [];
-    RULES.forEach(function (r) { if (r.role === p.role || r.role === '*') { try { out = out.concat(r.fn(s, p) || []); } catch (e) { console.warn('[OSSC] task rule', e); } } });
+    RULES.forEach(function (r) { if (r.role === p.role || r.role === '*') { try { out = out.concat(r.fn(s, p) || []); } catch (e) { console.warn('[NSWIIF] task rule', e); } } });
     return out;
   }
   O.tasks = {
@@ -126,7 +126,7 @@
     });
     return out;
   });
-  /* OSSC Manager: inspection requests to approve/combine, grievances and helpdesk chats to act on */
+  /* NSWIIF Manager: inspection requests to approve/combine, grievances and helpdesk chats to act on */
   rule('manager', function (s) {
     var out = [];
     (s.inspections || []).forEach(function (j) { if (j.status === 'requested' || j.status === 'pending_approval') out.push({ module: 'inspections', ref: j.id, caseId: caseIdOf(s, j.businessId), label: 'Inspection request ' + j.id + ' needs your decision', href: '#/M12-01' }); });

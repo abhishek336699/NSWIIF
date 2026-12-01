@@ -1,7 +1,7 @@
 /* =====================================================================
    Round 4 — other "Later" screens
    M6-06  Public verification page (QR on certificates and receipts)
-   M8-06  Payment reconciliation (OSSC finance desk)
+   M8-06  Payment reconciliation (NSWIIF finance desk)
    M2-06  Compare two KYA scenarios
    M17-06 Report builder (oversight)
    ===================================================================== */
@@ -24,7 +24,7 @@
   function mask(name) { return name.replace(/(\S)(\S+)/g, function (m, a, b) { return b.length > 3 ? a + b.slice(0, 2) + '•••' : m; }); }
   function verifyCard(s, r) {
     if (!r) return '';
-    if (r.type === 'none') return '<div class="card card-pad verify-res bad">' + icon('octagon-alert', 'ic-lg') + '<div><h4>No record found</h4><p class="mb-0">There is no certificate or receipt numbered <b>' + esc(r.no) + '</b> issued through the OSSC. The document may be forged — please report it to <b>ossc@demo.ibn.gov.np</b>.</p></div></div>';
+    if (r.type === 'none') return '<div class="card card-pad verify-res bad">' + icon('octagon-alert', 'ic-lg') + '<div><h4>No record found</h4><p class="mb-0">There is no certificate or receipt numbered <b>' + esc(r.no) + '</b> issued through the NSWIIF. The document may be forged — please report it to <b>nswiif@demo.ibn.gov.np</b>.</p></div></div>';
     var today = s.meta.today;
     if (r.type === 'pay') return '<div class="card card-pad verify-res ok">' + icon('badge-check', 'ic-lg') + '<div><h4>Genuine e-receipt</h4><dl class="kv"><dt>Receipt</dt><dd>' + esc(r.p.id) + '</dd><dt>Paid by</dt><dd>' + esc(r.b ? r.b.name : '—') + '</dd><dt>Amount</dt><dd>' + O.fmt.npr(r.p.amount) + '</dd><dt>Date</dt><dd>' + O.fmt.date(r.p.at) + '</dd><dt>Gateway</dt><dd>' + esc(r.p.method) + ' · ' + esc(r.p.ref) + '</dd></dl></div></div>';
     var d = r.d, state = d.status === 'superseded' ? 'warn' : d.expiry && d.expiry < today ? 'bad' : 'ok';
@@ -37,7 +37,7 @@
     render: function (ctx) {
       var s = ctx.state, no = ctx.query.no || '';
       var sample = s.documents.find(function (d) { return d.kind === 'issued' && d.status === 'issued' && d.expiry; }) || s.documents[0];
-      return O.shell.pageHead(O.t('vf.title', 'Verify a certificate or receipt'), esc(O.t('vf.lead', 'Banks, agencies and partners can check that a document issued through the OSSC is genuine and still valid. Scan the QR code on the document or type its number.')), [{ label: 'Home', href: '#/home' }, { label: 'Verify a document' }]) +
+      return O.shell.pageHead(O.t('vf.title', 'Verify a certificate or receipt'), esc(O.t('vf.lead', 'Banks, agencies and partners can check that a document issued through the NSWIIF is genuine and still valid. Scan the QR code on the document or type its number.')), [{ label: 'Home', href: '#/home' }, { label: 'Verify a document' }]) +
         '<div class="container"><div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:start"><div class="card card-pad"><div class="field"><label>Document or receipt number</label><div class="row gap-2"><input class="input grow" data-no value="' + esc(no) + '" placeholder="e.g. DOI-IR-2074-1182"><button class="btn btn-primary" data-check>' + icon('search') + 'Verify</button></div></div>' +
           '<button class="btn btn-secondary btn-block" data-scan>' + icon('scan-qr-code') + 'Scan the QR code with my camera</button>' +
           '<p class="text-xs text-muted mt-4 mb-2">Demo — try:</p><div class="row gap-2 wrap"><button class="btn btn-ghost btn-sm" data-try="' + esc(sample.number) + '">A valid licence</button><button class="btn btn-ghost btn-sm" data-try="' + esc((s.payments[0] || {}).id || '') + '">An e-receipt</button><button class="btn btn-ghost btn-sm" data-try="DOI-IR-2071-9999">A fake number</button></div></div>' +
@@ -82,9 +82,9 @@
           ui.kpi({ label: 'Matched', value: ran ? O.fmt.pct((list.length - exc.length) / list.length * 100) : '—', icon: 'circle-check' }) + ui.kpi({ label: 'Unmatched items', value: ran ? String(exc.length) : '—', icon: 'triangle-alert' }) + '</div>' +
         (ran ? '' : '<div class="mt-4">' + ui.alert('info', 'Not run yet today', 'Press <b>Run reconciliation</b> to fetch the connectIPS settlement file and the agency revenue credits.') + '</div>') +
         '<div class="dash-grid-2 mt-4">' + C().card('rc-ag', 'Collected and credited, by agency', 'NPR · yesterday', C().simpleTable(['Agency', 'Collected', 'Credited'], agg(list).map(function (a) { return [a.agency, O.fmt.num(a.gateway), O.fmt.num(a.credited)]; })), { h: 280 }) +
-        '<div class="card"><div class="card-head"><h4>' + icon('files') + ' Common reconciliation files</h4></div><div class="card-body col gap-2">' + [['connectIPS settlement file', 'From NCHL — every payment collected through the gateway', 'CSV'], ['Bank statement', 'Collection account of the OSSC at the settlement bank', 'CSV'], ['Agency revenue credit report', 'Credits to each agency\'s revenue account', 'CSV'], ['Reconciliation report', 'Matched and unmatched items, prepared by the OSSC finance desk', 'PDF / CSV']].map(function (f, i) {
+        '<div class="card"><div class="card-head"><h4>' + icon('files') + ' Common reconciliation files</h4></div><div class="card-body col gap-2">' + [['connectIPS settlement file', 'From NCHL — every payment collected through the gateway', 'CSV'], ['Bank statement', 'Collection account of the NSWIIF at the settlement bank', 'CSV'], ['Agency revenue credit report', 'Credits to each agency\'s revenue account', 'CSV'], ['Reconciliation report', 'Matched and unmatched items, prepared by the NSWIIF finance desk', 'PDF / CSV']].map(function (f, i) {
             return '<div class="ticket row row-between"><span><b>' + f[0] + '</b><br><span class="text-xs text-muted">' + f[1] + ' · ' + f[2] + '</span></span>' + (ran ? '<span class="row gap-2">' + ui.chip(i === 3 ? (exc.length ? exc.length + ' unmatched' : 'All matched') : 'Received', i === 3 && exc.length ? 'warn' : 'ok') + '<button class="btn btn-ghost btn-sm" data-csv>' + icon('download', 'ic-sm') + '</button></span>' : ui.chip('Not fetched', 'idle')) + '</div>'; }).join('') +
-          '<p class="text-xs text-muted mb-0">Unmatched items are followed up by the OSSC finance desk with the bank and the agency.</p></div></div></div>' +
+          '<p class="text-xs text-muted mb-0">Unmatched items are followed up by the NSWIIF finance desk with the bank and the agency.</p></div></div></div>' +
         '<div class="card mt-4">' + ui.table([{ key: 'id', label: 'Receipt', render: function (t) { return '<b>' + t.id + '</b>'; } }, { key: 'at', label: 'Paid', render: function (t) { return O.fmt.dateTime(t.at); } }, { key: 'cs', label: 'Case', render: function (t) { var c = O.engine.caseOf(s, t.bizId); return c ? (ctx.persona.role === 'manager' ? '<a href="#/case/' + c.id + '">' + esc(c.id) + '</a>' : esc(c.id)) : '—'; } }, { key: 'biz', label: 'Paid by', render: function (t) { return esc(t.biz); } }, { key: 'agency', label: 'Agency', render: function (t) { return esc(O.agency(t.agency).short); } },
           { key: 'gateway', label: 'Gateway', num: true, render: function (t) { return O.fmt.num(t.gateway); } }, { key: 'settled', label: 'Bank', num: true, render: function (t) { return O.fmt.num(t.settled); } }, { key: 'credited', label: 'Agency credit', num: true, render: function (t) { return O.fmt.num(t.credited); } }, { key: 'st', label: 'Status', sort: false, render: status }], list) + '</div>';
     },
@@ -98,7 +98,7 @@
         });
       });
       O.on(root, 'click', '[data-fix]', function (e, el) { var id = el.getAttribute('data-fix'), act = el.getAttribute('data-act'); O.store.update(function (s) { L(s).recon.resolved[id] = act; }, { action: 'Reconciliation exception: ' + act, target: id }); ui.toast(act, id, 'ok'); O.router.refresh(); });
-      O.on(root, 'click', '[data-csv]', function () { var s = O.store.get(), R = L(s).recon; download('OSSC-reconciliation-' + s.meta.today + '.csv', csv([['Receipt', 'Paid', 'Paid by', 'Agency', 'Gateway', 'Bank', 'Agency credit', 'Status']].concat(list.map(function (t) { return [t.id, t.at, t.biz, t.agency, t.gateway, t.settled, t.credited, R.resolved[t.id] || (t.issue ? 'Exception: ' + t.issue : 'Matched')]; })))); });
+      O.on(root, 'click', '[data-csv]', function () { var s = O.store.get(), R = L(s).recon; download('NSWIIF-reconciliation-' + s.meta.today + '.csv', csv([['Receipt', 'Paid', 'Paid by', 'Agency', 'Gateway', 'Bank', 'Agency credit', 'Status']].concat(list.map(function (t) { return [t.id, t.at, t.biz, t.agency, t.gateway, t.settled, t.credited, R.resolved[t.id] || (t.issue ? 'Exception: ' + t.issue : 'Matched')]; })))); });
     }
   });
   function agg(list) { var m = {}; list.forEach(function (t) { var a = m[t.agency] = m[t.agency] || { agency: O.agency(t.agency).short, gateway: 0, credited: 0 }; a.gateway += t.gateway; a.credited += t.credited; }); return Object.keys(m).map(function (k) { return m[k]; }); }
@@ -209,7 +209,7 @@
       O.on(root, 'change', '[data-ds]', function (e, el) { opts(el.value); draw(); });
       O.on(root, 'change', '[data-m],[data-f],[data-cm],[data-sort]', draw);
       O.on(root, 'click', '[data-ct] button', function (e, el) { type = el.getAttribute('data-t'); O.$$('[data-ct] button', root).forEach(function (b) { b.classList.toggle('on', b === el); }); draw(); });
-      O.on(root, 'click', '[data-csv]', function () { download('OSSC-report.csv', csv([[cur.d.dim].concat(cur.ms.map(function (m) { return m[1]; }))].concat(cur.rows.map(function (r) { return [r.name].concat(cur.ms.map(function (m) { return r[m[0]]; })); })))); });
+      O.on(root, 'click', '[data-csv]', function () { download('NSWIIF-report.csv', csv([[cur.d.dim].concat(cur.ms.map(function (m) { return m[1]; }))].concat(cur.rows.map(function (r) { return [r.name].concat(cur.ms.map(function (m) { return r[m[0]]; })); })))); });
       O.on(root, 'click', '[data-save]', function () {
         var name = O.$('[data-rn]', root).value || 'Report', sch = O.$('[data-sch]', root).value;
         O.store.update(function (s) { L(s).reports.unshift({ name: name, ds: cur.k, ms: cur.ms.map(function (m) { return m[0]; }), cm: O.$('[data-cm]', root).value, sch: sch, to: O.$('[data-to]', root).value }); }, { action: 'Report saved', target: name });

@@ -44,7 +44,7 @@
     var at = opts.at || O.store.now();
     var day = at.slice(0, 10);
     if (from === to) return;
-    if (NEXT[from] && NEXT[from].indexOf(to) === -1) console.warn('[OSSC] unusual transition', from, '→', to, app.id);
+    if (NEXT[from] && NEXT[from].indexOf(to) === -1) console.warn('[NSWIIF] unusual transition', from, '→', to, app.id);
     app.status = to;
     app.clock = app.clock || { start: null, standard: app.standard || 10, pauses: [] };
     var cb = status(to).clock;

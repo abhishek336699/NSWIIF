@@ -2,10 +2,10 @@
    Journey D — grievances (M13) and journey F hand-over
    M13-01 Raise a grievance · M13-02 Tracker · M13-03 Escalation timeline
    M13-05 Closure and feedback (investor)
-   M13-04 Helpdesk console (grievance officers / OIBN): one queue for
+   M13-04 Helpdesk console (grievance officers / Invest Nepal): one queue for
           phone, chat, email, WhatsApp, walk-in and portal; handed-over
           chats with history; knowledge base.
-   Levels (SoP Ch. 8): L1 Grievance Redressal Cell 5 d → L2 OSSC
+   Levels (SoP Ch. 8): L1 Grievance Redressal Cell 5 d → L2 NSWIIF
    Management Committee 15 d → L3 ICC (IBN CEO) 30 d. Auto-escalation
    runs when demo time passes a deadline.
    ===================================================================== */
@@ -27,12 +27,12 @@
     id: 'M13-01', route: '/M13-01', area: 'investor', roles: ['investor'], title: 'Raise a grievance', keep: true,
     render: function (ctx) {
       var s = ctx.state, apps = E().appsFor(s, ctx.persona);
-      /* Prepared by OSSC AI from the chat (spec §5.3) — registered only when the investor submits */
+      /* Prepared by NSWIIF AI from the chat (spec §5.3) — registered only when the investor submits */
       var dr = ctx.query.from === 'chat' ? s.session.grievanceDraft : null;
-      var selCat = dr ? dr.category : 'Delay in a decision', selApp = dr ? dr.appId : 'OSSC-2026-004902';
+      var selCat = dr ? dr.category : 'Delay in a decision', selApp = dr ? dr.appId : 'NSWIIF-2026-004902';
       var desc = dr ? dr.description : 'My application to amend our industry registration (change of ownership) has been "Submitted" for a long time and nobody has picked it up. We need the amendment for a bank loan.';
       return O.shell.wsHead('Raise a grievance', 'Tell us what went wrong. You get an acknowledgement within 24 hours, and the grievance moves up automatically if it is not solved in time.', null, [{ label: 'Grievances', href: '#/M13-02' }, { label: 'New' }]) +
-        (dr ? ui.alert('info', 'Prepared by OSSC AI from your conversation', 'Check the category, application and description, then press Submit. Nothing has been registered yet.', 'sparkles') + '<div class="mt-4"></div>' : '') +
+        (dr ? ui.alert('info', 'Prepared by NSWIIF AI from your conversation', 'Check the category, application and description, then press Submit. Nothing has been registered yet.', 'sparkles') + '<div class="mt-4"></div>' : '') +
         '<div class="grid" style="grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);align-items:start"><div class="card card-pad">' +
         '<div class="field"><label>What is it about? <span class="req">*</span></label><div class="option-grid">' + [['Delay in a decision', 'timer'], ['Conduct of an official', 'user-x'], ['System or portal problem', 'monitor-x'], ['Policy or legal issue', 'scale']].map(function (c) {
           return '<button class="option' + (c[0] === selCat ? ' selected' : '') + '" data-cat="' + c[0] + '">' + icon(c[1]) + '<span><span class="o-title">' + c[0] + '</span></span></button>';
@@ -51,8 +51,8 @@
       O.on(root, 'click', '[data-submit]', function () {
         var desc = O.$('[data-desc]', root).value.trim(); if (!desc) { ui.toast('Describe the problem', '', 'warn'); return; }
         var gr;
-        O.store.update(function (s) { gr = E().raiseGrievance(s, ctx.persona, { category: cat, appId: O.$('[data-app]', root).value || null, description: desc, priority: O.$('[data-pri]', root).value, source: dr0 ? 'OSSC AI chat' : 'Portal', chatKey: dr0 ? dr0.chatKey : null });
-          if (dr0) { gr.history[0].text = 'Grievance filed by the investor from the OSSC AI chat (intent detected; investor confirmed)'; s.session.grievanceDraft = null; var ch = (s.chats || {})[dr0.chatKey]; if (ch) ch.messages.push({ id: O.uid('m'), from: 'system', text: 'Grievance ' + gr.id + ' registered. You can track it under Grievances.', at: O.store.now() }); } }, { action: 'Grievance filed' });
+        O.store.update(function (s) { gr = E().raiseGrievance(s, ctx.persona, { category: cat, appId: O.$('[data-app]', root).value || null, description: desc, priority: O.$('[data-pri]', root).value, source: dr0 ? 'NSWIIF AI chat' : 'Portal', chatKey: dr0 ? dr0.chatKey : null });
+          if (dr0) { gr.history[0].text = 'Grievance filed by the investor from the NSWIIF AI chat (intent detected; investor confirmed)'; s.session.grievanceDraft = null; var ch = (s.chats || {})[dr0.chatKey]; if (ch) ch.messages.push({ id: O.uid('m'), from: 'system', text: 'Grievance ' + gr.id + ' registered. You can track it under Grievances.', at: O.store.now() }); } }, { action: 'Grievance filed' });
         ui.toast('Grievance ' + gr.id + ' received', 'Acknowledgement within 24 hours.', 'ok');
         O.go('/M13-03/' + gr.id);
       });
@@ -120,12 +120,12 @@
 
   /* ---------------- M13-04 Helpdesk console ---------------- */
   var CH = { phone: 'phone', chat: 'message-square', email: 'mail', whatsapp: 'message-circle', walkin: 'footprints', portal: 'globe' };
-  var KB = [['How long does company registration take?', '3–5 working days through the OSSC (SoP Ch. 5).'], ['Investor says the clock is wrong', 'Check pauses in the case timeline: the clock pauses while a query is open.'], ['Escalation levels', 'L1 GRC 5 days → L2 OSSC Management Committee 15 days → L3 ICC (CEO) 30 days.'], ['Work permit documents', 'IBN letter, employer request, contract, passport, certificates, insurance, employer tax registration.']];
+  var KB = [['How long does company registration take?', '3–5 working days through the NSWIIF (SoP Ch. 5).'], ['Investor says the clock is wrong', 'Check pauses in the case timeline: the clock pauses while a query is open.'], ['Escalation levels', 'L1 GRC 5 days → L2 NSWIIF Management Committee 15 days → L3 ICC (CEO) 30 days.'], ['Work permit documents', 'IBN letter, employer request, contract, passport, certificates, insurance, employer tax registration.']];
   O.screen({
     id: 'M13-04', route: '/M13-04', area: 'agency', roles: ['manager'], title: 'Helpdesk console',
     render: function (ctx) {
       var s = ctx.state, f = ctx.query.f || 'open';
-      var items = s.grievances.map(function (g) { return { id: g.id, kind: 'grievance', channel: g.source === 'OSSC AI chat' ? 'chat' : 'portal', title: g.category + (g.source === 'OSSC AI chat' ? ' (from OSSC AI chat)' : ''), who: who(s, g.userId), at: g.filedAt, open: ['resolved', 'closed'].indexOf(g.status) === -1, g: g }; })
+      var items = s.grievances.map(function (g) { return { id: g.id, kind: 'grievance', channel: g.source === 'NSWIIF AI chat' ? 'chat' : 'portal', title: g.category + (g.source === 'NSWIIF AI chat' ? ' (from NSWIIF AI chat)' : ''), who: who(s, g.userId), at: g.filedAt, open: ['resolved', 'closed'].indexOf(g.status) === -1, g: g }; })
         .concat((s.tickets || []).map(function (t) { return { id: t.id, kind: 'ticket', channel: t.channel, title: t.subject, who: t.name, at: t.at, open: t.status !== 'closed', t: t }; }))
         .filter(function (x) { return f === 'all' || (f === 'open' ? x.open : !x.open); }).sort(function (a, b) { return a.at < b.at ? 1 : -1; });
       var sel = ctx.query.open || (items[0] || {}).id;
@@ -144,7 +144,7 @@
         detail = '<div class="card-head"><div><h3>' + t.id + '</h3><span class="text-sm text-muted">' + icon(CH[t.channel], 'ic-sm') + ' ' + t.channel + ' · ' + esc(t.name) + ' · ' + O.fmt.dateTime(t.at) + '</span></div>' + ui.chip(t.status === 'closed' ? 'Closed' : 'Open', t.status === 'closed' ? 'ok' : 'info') + '</div><div class="card-body">' +
           (t.channel === 'chat' ? '<p class="text-sm text-muted">' + icon('bot', 'ic-sm') + ' Handed over by the AI assistant with the full conversation:</p>' : '') +
           '<div class="chat-hist">' + t.history.map(function (m) { return '<div class="msg ' + (m.from === 'user' ? 'me' : 'off') + '"><b>' + (m.from === 'user' ? esc(t.name) : m.from === 'agent' ? 'Agent' : m.from === 'bot' ? 'AI assistant' : 'System') + '</b> <span class="text-xs text-muted">' + O.fmt.dateTime(m.at) + '</span><p class="mb-0">' + esc(m.text) + '</p></div>'; }).join('') + '</div>' +
-          (t.status !== 'closed' ? '<div class="field mt-4"><label>Reply as ' + esc(ctx.persona.name) + '</label><textarea class="textarea" data-reply rows="2">Namaste, I am Puja from the OSSC helpdesk. I can see the Department of Industry asked for your audited statements and tax clearance — once you upload them in the query thread the clock restarts. Shall I note an extension request?</textarea></div><div class="row gap-2"><button class="btn btn-primary" data-t="reply">' + icon('send') + 'Send</button><button class="btn btn-secondary" data-t="close">' + icon('circle-check') + 'Close ticket</button><button class="btn btn-ghost" data-t="grv">' + icon('megaphone') + 'Convert to grievance</button></div>' : '') + '</div>';
+          (t.status !== 'closed' ? '<div class="field mt-4"><label>Reply as ' + esc(ctx.persona.name) + '</label><textarea class="textarea" data-reply rows="2">Namaste, I am Puja from the NSWIIF helpdesk. I can see the Department of Industry asked for your audited statements and tax clearance — once you upload them in the query thread the clock restarts. Shall I note an extension request?</textarea></div><div class="row gap-2"><button class="btn btn-primary" data-t="reply">' + icon('send') + 'Send</button><button class="btn btn-secondary" data-t="close">' + icon('circle-check') + 'Close ticket</button><button class="btn btn-ghost" data-t="grv">' + icon('megaphone') + 'Convert to grievance</button></div>' : '') + '</div>';
       } else detail = ui.empty({ icon: 'inbox', title: 'Select an item' });
       return O.shell.wsHead('Helpdesk console', 'One queue for every channel. Handed-over chats arrive with their history.', null, [{ label: 'Officer home', href: '#/M11-01' }, { label: 'Helpdesk' }]) +
         '<div class="row row-wrap gap-2 mb-4">' + Object.keys(CH).map(function (k) { return '<span class="chip chip-outline">' + icon(CH[k], 'ic-sm') + ' ' + { phone: 'Phone', chat: 'Chat', email: 'Email', whatsapp: 'WhatsApp', walkin: 'Walk-in', portal: 'Portal / grievance' }[k] + ' <b>' + counts[k] + '</b></span>'; }).join('') + '</div>' +

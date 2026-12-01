@@ -15,7 +15,7 @@
   /* ---------- Helpers ---------- */
   E.nextAppId = function (s) {
     s.meta.seq = (s.meta.seq || 5000) + 1;
-    return 'OSSC-' + O.parseDate(s.meta.today).getFullYear() + '-' + String(s.meta.seq).padStart(6, '0');
+    return 'NSWIIF-' + O.parseDate(s.meta.today).getFullYear() + '-' + String(s.meta.seq).padStart(6, '0');
   };
   E.app = function (s, id) { return s.applications.find(function (a) { return a.id === id; }); };
   E.doc = function (s, id) { return s.documents.find(function (d) { return d.id === id; }); };
@@ -146,10 +146,10 @@
   E.newProject = function (s, user, a) {
     var id = O.uid('b'), name = a.unitName || 'Proposed company — ' + (a.activity || 'new project');
     s.businesses.push({ id: id, name: name, type: a.investorType || 'domestic', status: 'new', sector: a.sector, activity: a.activity || '', location: { province: a.province || '', district: a.district || '', municipality: a.municipality || '', ward: '' },
-      investment: a.investment || 0, foreignShare: a.investorType === 'foreign' ? 100 : a.investorType === 'jv' ? 51 : 0, uid: 'OSSC-B-' + String(Date.now()).slice(-6), companyNo: null, pan: null, completeness: 20,
+      investment: a.investment || 0, foreignShare: a.investorType === 'foreign' ? 100 : a.investorType === 'jv' ? 51 : 0, uid: 'NSWIIF-B-' + String(Date.now()).slice(-6), companyNo: null, pan: null, completeness: 20,
       profile: { legalForm: 'Private limited company (proposed)', shareholders: [], directors: [{ name: user.name, nationality: user.nationality || '', role: 'Promoter' }], products: a.activity || '', capacity: a.capacity ? a.capacity + ' ' + (a.capacityUnit || '') : '', employees: { nepali: (a.staff || 0) - (a.foreignStaff || 0), foreign: a.foreignStaff || 0 } } });
     var u = s.users.find(function (x) { return x.id === user.id; }); u.businesses = (u.businesses || []).concat([id]);
-    /* Every new project is an investment case; the OSSC Manager assigns a Case Manager */
+    /* Every new project is an investment case; the NSWIIF Manager assigns a Case Manager */
     s.cases = s.cases || [];
     s.cases.push({ id: 'CASE-2026-' + String(100 + s.cases.length).padStart(3, '0'), businessId: id, investorId: user.id, caseManagerId: null, assignedAt: null, openedAt: O.store.now() });
     var prj = { id: 'PRJ-' + id.slice(2).toUpperCase(), businessId: id, name: (a.activity || 'Project') + ' — ' + (a.municipality || a.district || a.province || 'Nepal'), stage: 'pre-registration', established: false };
@@ -218,7 +218,7 @@
   E.fees = function (serviceIds) {
     var lines = serviceIds.map(function (id) { var svc = O.service(id); return { svc: svc, agency: O.agency(svc.agency), amount: E.feeNpr(svc), todo: svc.feeTodo }; });
     var sub = lines.reduce(function (n, l) { return n + l.amount; }, 0);
-    var charge = 0; // no OSSC e-service charge (none in the SoP; decision D3, 29 Nov 2026)
+    var charge = 0; // no NSWIIF e-service charge (none in the SoP; decision D3, 29 Nov 2026)
     return { lines: lines, subtotal: sub, charge: charge, tax: Math.round(charge * 0.13), total: sub + charge + Math.round(charge * 0.13) };
   };
 
@@ -253,7 +253,7 @@
         planId: draft.planId || null, cafId: draft.id, orgId: svc.agency, formData: (parts[svcId] || {}).fields || {}, docTypes: (parts[svcId] || {}).docTypes || [], docMap: (parts[svcId] || {}).docMap || {} };
       if (parts[svcId] && parts[svcId].docs.length) a.docs = parts[svcId].docs.slice();
       s.applications.unshift(a);
-      O.workflow.transition(s, a, 'submitted', { by: user && user.id, note: 'Submitted through the OSSC single window; ' + (pay.amount ? 'fee paid (' + pay.ref + ')' : 'no fee payable') });
+      O.workflow.transition(s, a, 'submitted', { by: user && user.id, note: 'Submitted through the NSWIIF; ' + (pay.amount ? 'fee paid (' + pay.ref + ')' : 'no fee payable') });
       O.notify.add(s, { to: 'role:agency', org: a.agency, type: 'submitted', title: 'New application', body: a.id + ' — ' + svc.name, link: '#/M11-03/' + a.id, channels: ['app'] });
       return a;
     });
@@ -383,7 +383,7 @@
     // 4. rules and limits
     var biz = s.businesses.find(function (b) { return b.id === app.businessId; });
     if (biz) {
-      if (biz.investment > 6e9) passes.push('Investment ' + O.fmt.nprShort(biz.investment) + ' — within OIBN OSSC jurisdiction (> NPR 6 bn)');
+      if (biz.investment > 6e9) passes.push('Investment ' + O.fmt.nprShort(biz.investment) + ' — within Invest Nepal NSWIIF jurisdiction (> NPR 6 bn)');
       if (biz.companyNo) passes.push('Company ' + biz.companyNo + ' verified with CAMIS (OCR)');
       if (biz.pan) passes.push('PAN ' + biz.pan + ' active (IRD)');
     }
@@ -395,7 +395,7 @@
     if (!flags.length) return '';
     return 'Dear applicant,\n\nWhile checking your application we found the following. Please address all points together in one reply:\n\n' +
       flags.map(function (f, i) { return (i + 1) + '. ' + f.query; }).join('\n') +
-      '\n\nThe time clock is paused until we receive your reply.\n\nDesk Officer, Department of Industry (through the OSSC)';
+      '\n\nThe time clock is paused until we receive your reply.\n\nDesk Officer, Department of Industry (through the NSWIIF)';
   };
 
   /* ---------- Simulated processing by agencies without a demo persona ---------- */

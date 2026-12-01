@@ -25,11 +25,11 @@
       ne: 'होटलका लागि सामान्यतया ४ चरणमा करिब १२ स्वीकृति चाहिन्छ: कम्पनी दर्ता, विदेशी लगानी स्वीकृति (विदेशी भए), प्यान/भ्याट, उद्योग दर्ता, जग्गा भाडा, वातावरणीय अध्ययन (५१–१०० शय्यामा IEE, १०० भन्दा बढीमा EIA), भन्सार छुट, बिजुली जडान, श्रम स्वीकृति र भिसा, र सञ्चालनअघि पर्यटन इजाजत। "आवश्यक स्वीकृतिहरू जान्नुहोस्" ले तपाईंको ठ्याक्कै सूची दिन्छ।',
       source: ['Tourism sector page', '#/M1-02/tourism'], actions: [['Start Know Your Approvals', '#/M2-01'], ['Open sector page', '#/M1-02/tourism']] },
     { id: 'fee-company', re: /(fee|cost|charge|शुल्क|kati).*(company|registration|दर्ता)|(company|कम्पनी).*(fee|शुल्क)/i,
-      en: 'Company registration through the OSSC takes 3–5 working days and gives a digital Certificate of Incorporation. The fee depends on the authorised capital; the service page shows the current amount.',
-      ne: 'एकल बिन्दु सेवा केन्द्रमार्फत कम्पनी दर्ता ३–५ कार्यदिनमा हुन्छ र डिजिटल दर्ता प्रमाणपत्र पाइन्छ। शुल्क अधिकृत पुँजीअनुसार फरक पर्छ; हालको रकम सेवा पृष्ठमा छ।',
+      en: 'Company registration through the NSWIIF takes 3–5 working days and gives a digital Certificate of Incorporation. The fee depends on the authorised capital; the service page shows the current amount.',
+      ne: 'उद्योग तथा लगानी सहजीकरणका लागि राष्ट्रिय एकल विन्डोमार्फत कम्पनी दर्ता ३–५ कार्यदिनमा हुन्छ र डिजिटल दर्ता प्रमाणपत्र पाइन्छ। शुल्क अधिकृत पुँजीअनुसार फरक पर्छ; हालको रकम सेवा पृष्ठमा छ।',
       source: ['Service: Company registration', '#/M1-04/OCR-REG'], actions: [['Open service', '#/M1-04/OCR-REG'], ['Apply', '#/M7-01?add=OCR-REG']] },
     { id: 'work-permit', re: /work permit|labou?r permit|श्रम स्वीकृति|kaam garne anumati/i,
-      en: 'Foreign staff need a work permit from the Department of Labour and Occupational Safety — about 10 working days through the OSSC — and a visa from the Department of Immigration (about 7 working days).',
+      en: 'Foreign staff need a work permit from the Department of Labour and Occupational Safety — about 10 working days through the NSWIIF — and a visa from the Department of Immigration (about 7 working days).',
       ne: 'विदेशी कर्मचारीलाई श्रम तथा व्यवसायजन्य सुरक्षा विभागबाट श्रम स्वीकृति (करिब १० कार्यदिन) र अध्यागमन विभागबाट भिसा (करिब ७ कार्यदिन) चाहिन्छ।',
       source: ['Service: Work permit', '#/M1-04/DOLOS-WP'], actions: [['Open service', '#/M1-04/DOLOS-WP']] },
     { id: 'fdi', re: /fdi|foreign investment|fitta|विदेशी लगानी/i,
@@ -49,13 +49,13 @@
       ne: 'स्वीकृति लिएर काम गर्ने विदेशी कर्मचारीले आफ्नो तलब, भत्ता र सुविधाको ७५ प्रतिशतसम्म परिवर्त्य मुद्रामा स्वदेश पठाउन सक्छन्।',
       source: ['Department of Industry', '#/M1-08'], actions: [['Repatriation', '#/M14-05']] },
     { id: 'threshold', re: /6 billion|threshold|which office|oibn or doi|कुन कार्यालय/i,
-      en: 'The OIBN One Stop Service Centre handles projects above NPR 6 billion and energy projects above 200 MW. Smaller projects are facilitated by the Department of Industry\'s OSS — through the same single window.',
-      ne: 'लगानी बोर्डको एकल बिन्दु सेवा केन्द्रले रु. ६ अर्बभन्दा माथिका परियोजना हेर्छ। सानो परियोजना उद्योग विभागको एकल बिन्दु सेवामार्फत यही पोर्टलबाट अघि बढ्छ।',
-      source: ['PPP and Investment Act 2019, s. 46', '#/M1-05'], actions: [['About the OSSC', '#/about']] },
+      en: 'The NSWIIF at Invest Nepal handles projects above NPR 6 billion and energy projects above 200 MW. Smaller projects are facilitated by the Department of Industry\'s OSS — through the same single window.',
+      ne: 'इन्भेस्ट नेपालको उद्योग तथा लगानी सहजीकरणका लागि राष्ट्रिय एकल विन्डोले रु. ६ अर्बभन्दा माथिका परियोजना हेर्छ। सानो परियोजना उद्योग विभागको एकल बिन्दु सेवामार्फत यही पोर्टलबाट अघि बढ्छ।',
+      source: ['PPP and Investment Act 2019, s. 46', '#/M1-05'], actions: [['About the NSWIIF', '#/about']] },
     { id: 'grievance', re: /complain|grievance|गुनासो|ujuri/i,
-      en: 'You can raise a grievance online. It is acknowledged within 24 hours and moves up automatically if it is not solved in time: Grievance Redressal Cell (5 days) → OSSC Management Committee (15 days) → ICC chaired by the IBN CEO.',
+      en: 'You can raise a grievance online. It is acknowledged within 24 hours and moves up automatically if it is not solved in time: Grievance Redressal Cell (5 days) → NSWIIF Management Committee (15 days) → ICC chaired by the IBN CEO.',
       ne: 'गुनासो अनलाइन दर्ता गर्न सकिन्छ। २४ घण्टाभित्र प्राप्ति जानकारी दिइन्छ र समयमै समाधान नभए स्वतः माथिल्लो तहमा जान्छ: गुनासो सुनुवाइ एकाइ (५ दिन) → व्यवस्थापन समिति (१५ दिन) → समन्वय समिति।',
-      source: ['OSSC SoP, Chapter 8', '#/M1-08'], actions: [['Raise a grievance', '#/M13-01']] }
+      source: ['NSWIIF SoP, Chapter 8', '#/M1-08'], actions: [['Raise a grievance', '#/M13-01']] }
   ];
 
   function bot(ch, text, extra) { ch.messages.push(Object.assign({ id: O.uid('m'), from: 'bot', text: text, at: O.store.now(), ai: true }, extra || {})); }
@@ -71,9 +71,9 @@
   C.greet = function (ch) {
     if (ch.messages.length) return;
     var p = loggedInvestor();
-    if (p) { ch.mode = 'registered'; bot(ch, L(ch, 'Namaste ' + p.name.split(' ')[0] + '! I am OSSC AI, the digital assistant of the One Stop Service Centre. ', 'नमस्ते ' + p.name.split(' ')[0] + '! म OSSC AI हुँ। ') + profileLine(O.store.get(), p)); return; }
-    bot(ch, L(ch, 'Namaste! I am OSSC AI, the digital assistant of the One Stop Service Centre. I can explain approvals, fees and time standards, check your applications, help with a grievance and connect you to a person. You can write in English or Nepali.\n\nAre you a registered investor, or would you like to continue as a guest?',
-      'नमस्ते! म OSSC AI, एकल बिन्दु सेवा केन्द्रको डिजिटल सहायक हुँ। तपाईं दर्ता भएको लगानीकर्ता हो कि अतिथिका रूपमा जारी राख्न चाहनुहुन्छ?'),
+    if (p) { ch.mode = 'registered'; bot(ch, L(ch, 'Namaste ' + p.name.split(' ')[0] + '! I am NSWIIF AI, the digital assistant of the National Single Window for Industry and Investment Facilitation. ', 'नमस्ते ' + p.name.split(' ')[0] + '! म NSWIIF AI हुँ। ') + profileLine(O.store.get(), p)); return; }
+    bot(ch, L(ch, 'Namaste! I am NSWIIF AI, the digital assistant of the National Single Window for Industry and Investment Facilitation. I can explain approvals, fees and time standards, check your applications, help with a grievance and connect you to a person. You can write in English or Nepali.\n\nAre you a registered investor, or would you like to continue as a guest?',
+      'नमस्ते! म NSWIIF AI, उद्योग तथा लगानी सहजीकरणका लागि राष्ट्रिय एकल विन्डोको डिजिटल सहायक हुँ। तपाईं दर्ता भएको लगानीकर्ता हो कि अतिथिका रूपमा जारी राख्न चाहनुहुन्छ?'),
       { actions: [[L(ch, 'I am a registered investor', 'म दर्ता भएको लगानीकर्ता हुँ'), 'mode:reg'], [L(ch, 'Continue as a guest', 'अतिथिका रूपमा जारी राख्नुहोस्'), 'mode:guest']] });
   };
   /* Buttons inside messages that are not links */
@@ -81,7 +81,7 @@
     var ch = C.get(s);
     if (v === 'mode:guest') { ch.mode = 'guest'; ch.messages.push({ id: O.uid('m'), from: 'user', text: L(ch, 'Continue as a guest', 'अतिथिका रूपमा'), at: O.store.now() }); bot(ch, L(ch, 'Fine — ask me anything about investing and approvals. I will not show personal information in guest mode. If you need your applications or want to register a grievance, choose "I am a registered investor" at any time.', 'ठीक छ — लगानी र स्वीकृतिबारे जे पनि सोध्नुहोस्।'), { ai: false }); }
     if (v === 'handover') C.handover(s, ch);
-    if (v.indexOf('griev:') === 0) { var a = O.engine.app(s, v.slice(6)), c = a && O.clock.evaluate(a.clock); if (a) s.session.grievanceDraft = { category: 'Delay in a decision', appId: a.id, description: 'Application ' + a.id + ' (' + O.service(a.serviceId).name + ') at ' + O.agency(a.agency).short + ' has gone past its time standard: ' + c.used + ' of ' + c.standard + ' working days used.', source: 'OSSC AI chat', chatKey: C.key(), at: O.store.now() }; }
+    if (v.indexOf('griev:') === 0) { var a = O.engine.app(s, v.slice(6)), c = a && O.clock.evaluate(a.clock); if (a) s.session.grievanceDraft = { category: 'Delay in a decision', appId: a.id, description: 'Application ' + a.id + ' (' + O.service(a.serviceId).name + ') at ' + O.agency(a.agency).short + ' has gone past its time standard: ' + c.used + ' of ' + c.standard + ' working days used.', source: 'NSWIIF AI chat', chatKey: C.key(), at: O.store.now() }; }
   };
   /* After mobile + OTP verification (done outside the chat, so the chat never sees the OTP) */
   C.loggedIn = function (s) {
@@ -105,7 +105,7 @@
   ];
   C.grievanceIntent = function (text) { return GRIEV.find(function (g) { return g.re.test(text); }) || null; };
   function relatedApp(s, p, text) {
-    var id = (text.match(/OSSC-\d{4}-\d{6}/i) || [])[0];
+    var id = (text.match(/NSWIIF-\d{4}-\d{6}/i) || [])[0];
     var apps = O.engine.appsFor(s, p);
     if (id) { var x = apps.find(function (a) { return a.id.toUpperCase() === id.toUpperCase(); }); if (x) return x; }
     var open = apps.filter(function (a) { return O.workflow.isOpen(a.status) && a.status !== 'query'; });
@@ -120,7 +120,7 @@
       return;
     }
     var a = relatedApp(s, p, text), c = a && O.clock.evaluate(a.clock);
-    s.session.grievanceDraft = { category: g.cat, appId: a ? a.id : '', description: text + (a ? '\n\n(Application ' + a.id + ' — ' + O.service(a.serviceId).name + ', ' + O.workflow.status(a.status).label.toLowerCase() + ' at ' + O.agency(a.agency).short + (c ? ', ' + c.used + ' of ' + c.standard + ' working days used' : '') + '.)' : ''), source: 'OSSC AI chat', chatKey: C.key(), at: O.store.now() };
+    s.session.grievanceDraft = { category: g.cat, appId: a ? a.id : '', description: text + (a ? '\n\n(Application ' + a.id + ' — ' + O.service(a.serviceId).name + ', ' + O.workflow.status(a.status).label.toLowerCase() + ' at ' + O.agency(a.agency).short + (c ? ', ' + c.used + ' of ' + c.standard + ' working days used' : '') + '.)' : ''), source: 'NSWIIF AI chat', chatKey: C.key(), at: O.store.now() };
     bot(ch, L(ch, 'I am sorry about ' + g.what + '. ' + (a ? 'It looks related to **' + a.id + '** (' + O.service(a.serviceId).name + ', ' + O.agency(a.agency).short + ')' + (c ? ' — ' + c.used + ' of ' + c.standard + ' working days used' + (c.state === 'red' ? ', past the time standard' : '') : '') + '. ' : '') +
       'I can register this as a grievance with the Grievance Redressal Cell. I have prepared the form with the application and your words — nothing is registered until you check it and press Submit.',
       'माफ गर्नुहोस्। गुनासो फारम तयार छ — तपाईंले जाँचेर पेश नगरेसम्म दर्ता हुँदैन।'),
@@ -194,7 +194,7 @@
     if (hit && ed && ed.status !== 'Published') hit = null; /* withdrawn by the administrator */
     if (hit) { bot(ch, ch.lang === 'ne' ? ((ed && ed.ne) || hit.ne) : ((ed && ed.en) || hit.en), { source: hit.source, actions: hit.actions }); return; }
     var extra = O.cms && O.cms.published('chatbot').find(function (x) { return x.keywords && !KB.some(function (k) { return k.id === x.id; }) && x.keywords.split(/\s*,\s*/).filter(Boolean).some(function (w) { return l.indexOf(w.toLowerCase()) > -1; }); });
-    if (extra) { bot(ch, ch.lang === 'ne' && extra.ne ? extra.ne : extra.en, { source: ['OSSC knowledge base: ' + extra.title, '#/M1-08'] }); return; }
+    if (extra) { bot(ch, ch.lang === 'ne' && extra.ne ? extra.ne : extra.en, { source: ['NSWIIF knowledge base: ' + extra.title, '#/M1-08'] }); return; }
     var svc = O.data.services.find(function (x) { return l.indexOf(x.name.toLowerCase().split(' ')[0]) > -1 && x.name.length > 4 && l.length > 6 && new RegExp('\\b' + x.name.toLowerCase().split(' ')[0] + '\\b').test(l); });
     if (svc) { bot(ch, L(ch, svc.name + ' is handled by ' + O.agency(svc.agency).name + '. Time standard: ' + svc.slaText + '. Output: ' + svc.output + '.', svc.name + ' ' + (O.agency(svc.agency).ne || O.agency(svc.agency).name) + 'ले हेर्छ। समय: ' + svc.slaText + '।'), { source: ['Service: ' + svc.name, '#/M1-04/' + svc.id], actions: [['Open service', '#/M1-04/' + svc.id]] }); return; }
     bot(ch, L(ch, 'I am not confident I can answer that correctly, so I would rather not guess. I can connect you to an officer, or you can try Know Your Approvals.', 'यसको सही जवाफ दिन म निश्चित छैन, त्यसैले अनुमान गर्दिनँ। म तपाईंलाई कर्मचारीसँग जोड्न सक्छु, वा "आवश्यक स्वीकृतिहरू जान्नुहोस्" प्रयोग गर्न सक्नुहुन्छ।'),

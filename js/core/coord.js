@@ -6,10 +6,10 @@
       requested ⇄ awaiting response) → response submitted → closed.
    2) Site inspections — single-agency or joint-agency.
       Responsibility: the processing agency raises the request (after its
-      internal authorisation); the OSSC Manager APPROVES it; for a joint
+      internal authorisation); the NSWIIF Manager APPROVES it; for a joint
       inspection the participating agencies acknowledge; the requesting
       agency schedules and coordinates; the agencies inspect and record
-      findings; the OSSC Manager monitors.
+      findings; the NSWIIF Manager monitors.
       Statuses: pending_approval → approved → (joint: awaiting_confirmation
       → accepted) → proposed (investor to confirm, joint) / confirmed
       (= scheduled) → in_progress / pending_sync → reported (= completed);
@@ -78,7 +78,7 @@
     /* Who must act next (shown in registers and the case overview) */
     next: function (s, j) {
       var st = j.status, req = O.agency(j.requestedBy || (j.agencies || [])[0]).short;
-      if (st === 'pending_approval') return 'OSSC Manager — approve';
+      if (st === 'pending_approval') return 'NSWIIF Manager — approve';
       if (st === 'awaiting_confirmation') return (j.agencies || []).filter(function (a) { return !(j.acks || {})[a]; }).map(function (a) { return O.agency(a).short; }).join(', ') + ' — acknowledge';
       if (st === 'approved' || st === 'accepted' || st === 'rescheduled') return req + ' — schedule';
       if (st === 'proposed') return 'Investor — confirm the slot';
@@ -93,7 +93,7 @@
         status: 'pending_approval', acks: {}, inspectorId: 'u-desk', checklist: checklist(agencies), photos: [], signatures: {}, createdAt: O.store.now(), history: [] };
       ihist(j, (d.kind === 'joint' ? 'Joint-agency' : 'Single-agency') + ' inspection requested by ' + O.agency(org).short + ' (internally authorised by ' + j.internalAuth.by + ')' + (d.kind === 'joint' ? ' with ' + agencies.slice(1).map(function (x) { return O.agency(x).short; }).join(', ') : ''), 'pending_approval');
       (s.inspections = s.inspections || []).unshift(j);
-      a.timeline.push({ at: O.store.now(), status: a.status, by: p.id, note: 'Site inspection requested (' + j.id + ', ' + (d.kind === 'joint' ? 'joint' : 'single agency') + ') — awaiting OSSC Manager approval' });
+      a.timeline.push({ at: O.store.now(), status: a.status, by: p.id, note: 'Site inspection requested (' + j.id + ', ' + (d.kind === 'joint' ? 'joint' : 'single agency') + ') — awaiting NSWIIF Manager approval' });
       O.notify.add(s, { to: 'role:manager', type: 'inspection', title: 'Inspection request to approve', body: j.id + ' — ' + O.agency(org).short + ', ' + (d.kind === 'joint' ? 'joint with ' + agencies.slice(1).map(function (x) { return O.agency(x).short; }).join(', ') : 'single agency') + ' — ' + b.name, link: '#/M12-01?open=' + j.id, channels: ['app'] });
       if (E.logCase) E.logCase(s, caseId(s, a.businessId), O.agency(org).short + ' requested a ' + d.kind + ' inspection (' + j.id + ')');
       return j;
@@ -101,12 +101,12 @@
     approve: function (s, j) {
       if (j.kind === 'joint') {
         j.acks = {}; j.acks[j.requestedBy] = O.store.now();
-        ihist(j, 'Approved by the OSSC Manager — participating agencies asked to acknowledge', 'awaiting_confirmation');
+        ihist(j, 'Approved by the NSWIIF Manager — participating agencies asked to acknowledge', 'awaiting_confirmation');
         j.agencies.forEach(function (a) { if (a !== j.requestedBy) O.notify.add(s, { to: 'role:agency', org: a, type: 'inspection', title: 'Joint inspection: confirm your participation', body: j.id + ' — requested by ' + O.agency(j.requestedBy).short + ' for ' + biz(s, j.businessId).name, link: '#/M12-01?open=' + j.id, channels: ['app'] }); });
-      } else ihist(j, 'Approved by the OSSC Manager — ' + O.agency(j.requestedBy).short + ' to schedule it', 'approved');
+      } else ihist(j, 'Approved by the NSWIIF Manager — ' + O.agency(j.requestedBy).short + ' to schedule it', 'approved');
       O.notify.add(s, { to: 'role:agency', org: j.requestedBy, type: 'inspection', title: 'Inspection request approved', body: j.id + (j.kind === 'joint' ? ' — waiting for the other agencies to confirm' : ' — schedule the visit'), link: '#/M12-01?open=' + j.id, channels: ['app'] });
     },
-    cancel: function (s, j, why) { ihist(j, 'Cancelled by the OSSC Manager' + (why ? ': ' + why : ''), 'cancelled'); O.notify.add(s, { to: 'role:agency', org: j.requestedBy, type: 'inspection', title: 'Inspection request not approved', body: j.id + (why ? ' — ' + why : ''), link: '#/M12-01?open=' + j.id }); },
+    cancel: function (s, j, why) { ihist(j, 'Cancelled by the NSWIIF Manager' + (why ? ': ' + why : ''), 'cancelled'); O.notify.add(s, { to: 'role:agency', org: j.requestedBy, type: 'inspection', title: 'Inspection request not approved', body: j.id + (why ? ' — ' + why : ''), link: '#/M12-01?open=' + j.id }); },
     ack: function (s, j, org) {
       j.acks = j.acks || {}; j.acks[org] = O.store.now();
       var all = j.agencies.every(function (a) { return j.acks[a]; });

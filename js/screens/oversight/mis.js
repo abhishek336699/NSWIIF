@@ -50,7 +50,7 @@
           ui.kpi({ icon: 'layers', label: 'Open backlog', value: O.fmt.num(back), sub: live.length + ' live demo cases included' }) + ui.kpi({ icon: 'timer', label: 'Within time standard', value: s.within[11] + '%', sub: 'Target ≥ 90%', spark: s.within, color: C().PALETTE[0] }) +
           ui.kpi({ icon: 'siren', label: 'At risk or breached now', value: String(risk.length), sub: 'Live cases · click for list' }).replace('class="card kpi"', 'class="card kpi card-link" data-drill="risk" style="cursor:pointer"') + '</div>' +
         '<div class="dash-grid-2 mt-4">' + C().card('m-funnel', 'Where applications are in the process', 'Count of applications · click a stage for the list', C().simpleTable(['Stage', 'Applications'], s.funnel.map(function (x) { return [x[0], Math.round(x[1] * k)]; })), { h: 300 }) +
-          C().card('m-sankey', 'Flow: OSSC intake → agency group → outcome', 'Width = number of applications', C().simpleTable(['From', 'To', 'Applications'], sankeyData(k).links.map(function (l) { return [l.source, l.target, l.value]; })), { h: 300 }) + '</div>' +
+          C().card('m-sankey', 'Flow: NSWIIF intake → agency group → outcome', 'Width = number of applications', C().simpleTable(['From', 'To', 'Applications'], sankeyData(k).links.map(function (l) { return [l.source, l.target, l.value]; })), { h: 300 }) + '</div>' +
         '<div class="dash-grid-wide mt-4">' + C().card('m-trend', 'Received, decided and backlog by month', 'Applications · one scale', C().simpleTable(['Month', 'Received', 'Decided', 'Backlog'], s.MONTHS.map(function (m, i) { return [m, Math.round(s.received[i] * k), Math.round(s.decided[i] * k), backlog(k)[i]]; })), { h: 300 }) +
           C().card('m-pend', 'Days pending by agency and stage', 'Median working days · stacked by stage', C().simpleTable(['Agency'].concat(s.STAGES), s.agency.map(function (a, i) { return [a.short].concat(s.STAGES.map(function (st, j) { return s.heat[i * s.STAGES.length + j][2]; })); })), { h: 300 }) + '</div>' +
         '<div class="card mt-4"><div class="card-head"><h4>' + icon('siren') + ' Live cases needing attention</h4><a class="text-sm" href="#/M17-05?' + qs(f, { label: 'At risk or breached', bucket: 'risk' }) + '">All</a></div>' + ui.table([
@@ -80,14 +80,14 @@
   });
   function backlog(k) { var b = 40, out = []; S().received.forEach(function (r, i) { b = Math.max(10, b + Math.round((r - S().decided[i]) * k)); out.push(b); }); return out; }
   function sankeyData(k) {
-    var s = S(), groups = { digital: 'Fully digital agencies', semi: 'Semi-digital agencies', paper: 'Paper-based agencies (OSSC workspace)' };
-    var nodes = [{ name: 'OSSC intake' }].concat(Object.keys(groups).map(function (g) { return { name: groups[g] }; })).concat(['Approved', 'Rejected', 'In process'].map(function (n) { return { name: n }; }));
+    var s = S(), groups = { digital: 'Fully digital agencies', semi: 'Semi-digital agencies', paper: 'Paper-based agencies (NSWIIF workspace)' };
+    var nodes = [{ name: 'NSWIIF intake' }].concat(Object.keys(groups).map(function (g) { return { name: groups[g] }; })).concat(['Approved', 'Rejected', 'In process'].map(function (n) { return { name: n }; }));
     nodes.forEach(function (n, i) { n.itemStyle = { color: i === 0 ? C().SEQ[5] : i < 4 ? C().PALETTE[i - 1] : n.name === 'Approved' ? C().STATUS.good : n.name === 'Rejected' ? C().STATUS.critical : C().STATUS.neutral }; });
     var links = [];
     Object.keys(groups).forEach(function (g) {
       var v = Math.round(s.agency.filter(function (a) { return a.tier === g; }).reduce(function (n, a) { return n + a.received; }, 0) * k * 1.1);
       var ap = { digital: 0.9, semi: 0.8, paper: 0.55 }[g], rj = { digital: 0.03, semi: 0.05, paper: 0.08 }[g];
-      links.push({ source: 'OSSC intake', target: groups[g], value: v }, { source: groups[g], target: 'Approved', value: Math.round(v * ap) }, { source: groups[g], target: 'Rejected', value: Math.round(v * rj) }, { source: groups[g], target: 'In process', value: Math.round(v * (1 - ap - rj)) });
+      links.push({ source: 'NSWIIF intake', target: groups[g], value: v }, { source: groups[g], target: 'Approved', value: Math.round(v * ap) }, { source: groups[g], target: 'Rejected', value: Math.round(v * rj) }, { source: groups[g], target: 'In process', value: Math.round(v * (1 - ap - rj)) });
     });
     return { nodes: nodes, links: links };
   }
@@ -206,7 +206,7 @@
     var svcs = O.data.services.filter(function (s) { return !agencyShort || O.agency(s.agency).short === agencyShort; });
     if (!svcs.length) svcs = O.data.services;
     var out = [], st = ['approved', 'approved', 'approved', 'scrutiny', 'query', 'approved', 'rejected', 'approved'];
-    for (var i = 0; i < 18; i++) { var s = svcs[(i * 7 + label.length) % svcs.length]; out.push({ id: 'OSSC-2026-00' + (3100 + i * 37 + label.length), live: false, agency: O.agency(s.agency).short, service: s.name, business: bizs[(i + label.length) % bizs.length], status: st[i % st.length], clock: null }); }
+    for (var i = 0; i < 18; i++) { var s = svcs[(i * 7 + label.length) % svcs.length]; out.push({ id: 'NSWIIF-2026-00' + (3100 + i * 37 + label.length), live: false, agency: O.agency(s.agency).short, service: s.name, business: bizs[(i + label.length) % bizs.length], status: st[i % st.length], clock: null }); }
     return out;
   }
 })(window.OSSC);

@@ -181,7 +181,7 @@
       '<h3 class="cert-title">' + esc(doc.title) + '</h3><p class="text-center">This is to certify that</p><p class="cert-name">' + esc(b ? b.name : '') + '</p>' +
       (b && b.nameNe ? '<p class="text-center ne">' + esc(b.nameNe) + '</p>' : '') +
       '<dl class="kv" style="max-width:420px;margin:12px auto"><dt>Number</dt><dd>' + esc(doc.number) + '</dd><dt>Date of issue</dt><dd>' + O.fmt.date(doc.issued) + ' (' + esc(O.fmt.bs(doc.issued)) + ' BS)</dd>' + (doc.expiry ? '<dt>Valid until</dt><dd>' + O.fmt.date(doc.expiry) + '</dd>' : '') + '</dl>' +
-      '<div class="cert-sign"><div>' + icon('signature', 'ic-lg') + '<br><b>Digitally signed</b><br><span class="text-xs">' + esc(doc.issuer) + '</span></div><div class="text-xs text-muted">Issued through the OSSC single window<br>Verify at localhost:8090/#/verify · demonstration</div></div></div>';
+      '<div class="cert-sign"><div>' + icon('signature', 'ic-lg') + '<br><b>Digitally signed</b><br><span class="text-xs">' + esc(doc.issuer) + '</span></div><div class="text-xs text-muted">Issued through the NSWIIF<br>Verify at localhost:8090/#/verify · demonstration</div></div></div>';
   };
 
 
