@@ -10,7 +10,7 @@
   var OFF = ['agency', 'manager'];
 
   function queue(s, p) {
-    return s.applications.filter(function (a) { return (p.agency === 'OIBN' || a.agency === p.agency) && O.workflow.isOpen(a.status); });
+    return s.applications.filter(function (a) { return (p.agency === 'OIBN' || a.agency === p.agency) && !a.offline && O.workflow.isOpen(a.status); });
   }
   function bucket(a) {
     var c = O.clock.evaluate(a.clock);
@@ -232,8 +232,13 @@
 
       /* Actions (M11-06) */
       var isApprover = p.role === 'agency' || (a.serviceId === 'DOI-RENEW' && p.role === 'agency'); /* renewals: delegated to the desk */
+      /* Generation licence above 100 MW: DoED recommends, the Ministry of Energy, Water Resources and Irrigation decides on paper (Annex 9, p.40) */
+      var capMw = parseFloat((b.profile || {}).capacity) || 0, minNeed = !!(svc.ministryAbove && capMw > svc.ministryAbove), minWait = minNeed && !(a.ministry && a.ministry.status === 'decided');
+      var minPanel = !minNeed || closed ? '' : '<div class="min-step mb-2">' + (!a.ministry ? ui.alert('info', 'Ministry decision needed (above ' + svc.ministryAbove + ' MW)', capMw + ' MW: DoED recommends and the Ministry of Energy, Water Resources and Irrigation decides. The ministry works on paper; the decision comes back as a letter.') + '<button class="btn btn-secondary btn-block" data-min="fwd">' + icon('send', 'ic-sm') + 'Forward DoED recommendation to MoEWRI</button>'
+        : a.ministry.status === 'forwarded' ? ui.alert('info', 'With the ministry', 'Forwarded on ' + O.fmt.date(String(a.ministry.at).slice(0, 10)) + ' (letter ' + esc(a.ministry.ref) + '). Record the decision when it arrives.') + '<button class="btn btn-secondary btn-block" data-min="dec">' + icon('file-check', 'ic-sm') + 'Record the ministry decision</button>'
+        : ui.alert('ok', 'Ministry decision received', 'MoEWRI decision ' + esc(a.ministry.decisionRef) + ' of ' + O.fmt.date(String(a.ministry.decidedAt).slice(0, 10)) + '. DoED can now issue the licence.')) + '</div>';
       var acts = closed ? '<div class="card card-pad">' + ui.alert(a.status === 'approved' ? 'ok' : 'info', 'Case ' + O.workflow.status(a.status).label.toLowerCase(), a.outputDocId ? 'Certificate ' + esc((E().doc(s, a.outputDocId) || {}).number) + ' issued to the investor\'s Entity Locker.' : '') + '</div>' :
-        '<div class="card card-pad"><h4>' + icon('gavel') + ' Actions</h4>' +
+        '<div class="card card-pad"><h4>' + icon('gavel') + ' Actions</h4>' + minPanel +
         (a.recommendation && !isApprover ? ui.alert('info', 'Recommended for approval', 'Sent to the approving authority (' + esc(who(s, 'u-desk')) + ') on ' + O.fmt.dateTime(a.recommendation.at) + '.') : '') +
         (a.status === 'query' ? ui.alert('warn', 'Waiting for the investor', 'Query sent ' + O.fmt.date(lastQ.at.slice(0, 10)) + ', due ' + O.fmt.date(lastQ.due) + '. The clock is paused.') : '') +
         '<div class="col gap-2 mt-2">' +
@@ -241,8 +246,8 @@
           '<button class="btn btn-secondary" data-act="refer">' + icon('messages-square') + 'Raise consultation request</button>' +
           '<button class="btn btn-secondary" data-act="inspect">' + icon('calendar-clock') + 'Raise inspection request</button>' +
           '<button class="btn btn-secondary" data-act="preview">' + icon('file-badge') + 'Preview certificate</button>' +
-          (isApprover ? '<button class="btn btn-success" data-act="approve"' + (a.status === 'query' ? ' disabled' : '') + '>' + icon('signature') + 'Approve and e-sign' + (p.role === 'agency' ? ' (delegated)' : '') + '</button>'
-            : '<button class="btn btn-primary" data-act="recommend"' + (a.status === 'query' || a.recommendation ? ' disabled' : '') + '>' + icon('send') + 'Recommend approval</button>') +
+          (isApprover ? (minNeed ? '<button class="btn btn-primary" data-act="recommend"' + (a.status === 'query' || a.recommendation || minWait ? ' disabled' : '') + '>' + icon('tablet') + 'Send to the approving authority (iPad)</button>' : '') + '<button class="btn btn-success" data-act="approve"' + (a.status === 'query' || minWait ? ' disabled' : '') + '>' + icon('signature') + 'Approve and e-sign' + (p.role === 'agency' ? ' (delegated)' : '') + '</button>'
+            : '<button class="btn btn-primary" data-act="recommend"' + (a.status === 'query' || a.recommendation || minWait ? ' disabled' : '') + '>' + icon('send') + 'Recommend approval</button>') +
           '<button class="btn btn-danger" data-act="reject"' + (a.status === 'query' ? ' disabled' : '') + '>' + icon('circle-x') + 'Reject</button></div>' +
         (a.aiReport && a.aiReport.findings && a.status !== 'query' ? '<p class="text-xs mt-2" style="color:var(--warn)">' + icon('triangle-alert', 'ic-sm') + ' NSWIIF AI reported ' + a.aiReport.findings + ' finding(s). Raise a query or record why they do not apply.</p>' : '') + '</div>';
       /* Brief 2 §15: the NSWIIF Manager monitors; the agency processes and decides. No scrutiny, query, referral,
@@ -270,6 +275,17 @@
         var m = ui.modal({ title: 'Reason for delay', body: '<p class="text-sm">The time standard has been breached. Record the reason before taking action.</p><select class="select" data-r><option>Waiting for another agency</option><option>Complex technical review</option><option>Workload</option><option>Other</option></select>', foot: '<button class="btn btn-primary" data-ok>Continue</button>' });
         O.$('[data-ok]', m.el).addEventListener('click', function () { var r = O.$('[data-r]', m.el).value; m.close(); then(r); });
       }
+      O.on(root, 'click', '[data-min]', function (e, el) {
+        var k = el.getAttribute('data-min');
+        O.simulate({ system: 'agency', title: k === 'fwd' ? 'Forwarding to the ministry' : 'Recording the ministry decision', subtitle: 'Ministry of Energy, Water Resources and Irrigation (paper)', steps: k === 'fwd' ? ['Preparing the DoED recommendation letter…', 'Dispatching the file to MoEWRI…'] : ['Scanning the ministry letter…', 'Attaching it to the case…'], result: k === 'fwd' ? 'Forwarded' : 'Decision recorded' }).then(function () {
+          O.store.update(function (st) {
+            var x = E().app(st, a.id), now = O.store.now();
+            if (k === 'fwd') { x.ministry = { status: 'forwarded', at: now, ref: 'DOED-MIN-' + Math.floor(Math.random() * 900 + 100) }; x.timeline.push({ at: now, status: x.status, by: p.id, note: 'DoED recommendation forwarded to MoEWRI (letter ' + x.ministry.ref + ')' }); }
+            else { x.ministry.status = 'decided'; x.ministry.decidedAt = now; x.ministry.decisionRef = 'MOEWRI-2083-' + Math.floor(Math.random() * 900 + 100); x.timeline.push({ at: now, status: x.status, by: p.id, note: 'Ministry decision ' + x.ministry.decisionRef + ' received and attached' }); }
+          }, { action: k === 'fwd' ? 'Forwarded to MoEWRI' : 'Ministry decision recorded', target: a.id });
+          O.router.refresh();
+        });
+      });
       O.on(root, 'click', '[data-coi]', function () { O.store.update(function (st) { var x = E().app(st, a.id); x.coi = (x.coi || []).concat([p.id]); }, { action: 'Conflict-of-interest declaration', target: a.id }); });
       O.on(root, 'click', '[data-addnote]', function () { var t = O.$('[data-note]', root).value.trim(); if (t) O.store.update(function (st) { var x = E().app(st, a.id); x.notes = (x.notes || []).concat([{ by: p.id, at: O.store.now(), text: t }]); }); });
       function openQuery(text) {

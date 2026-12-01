@@ -189,7 +189,9 @@
   };
 
   /* ---------- Run state ---------- */
-  function save() { ss(KEY, st ? { id: st.id, i: st.i, speed: st.speed, next: !!st.next } : null); }
+  function save() { ss(KEY, st ? { id: st.id, i: st.i, speed: st.speed, next: !!st.next, chain: !!st.chain } : null); }
+  /* Chapters (hydropower journey): a chapter builds its own starting data, so it also plays on its own */
+  function prepare(j) { if (j && j.prepare) O.store.update(function (s) { j.prepare(s); }, { action: 'Journey ' + j.id + ' starting data' }); }
   var pauseResolve = null;
   async function held() { while (st && st.paused) await new Promise(function (r) { pauseResolve = r; setTimeout(r, 400); }); }
 
@@ -262,14 +264,16 @@
     });
   }
   function finish(how) {
-    var j = JOURNEYS[st.id], id = st.id;
+    var j = JOURNEYS[st.id], id = st.id, chain = st.chain;
     st = null; save(); ss(KEY + '-xy', null);
+    if (how === 'done' && chain && j.next && JOURNEYS[j.next]) { removeUi(); O.ui.toast('Chapter ' + id + ' finished', 'Next: ' + JOURNEYS[j.next].title, 'ok'); setTimeout(function () { start(j.next, { replay: true, chain: true, keep: true }); }, 900); return; }
     removeUi();
     var snap = ss(SNAP);
     var m = O.ui.modal({ title: how === 'done' ? 'Journey ' + id + ' finished' : 'Journey ' + id + ' stopped', body:
       '<p>' + (how === 'done' ? 'The journey ran on the real screens. Its results are in the demo data now: ' + O.esc(j.outcome || '') : 'The journey was stopped. What it did so far is in the demo data.') + '</p>' +
       (snap ? '<p class="text-sm text-muted">Your data from before the journey is kept. Restore it, or keep the journey\'s results to show them.</p>' : ''),
-      foot: (snap ? '<button class="btn btn-ghost" data-pl-restore>' + O.icon('history') + 'Restore my previous data</button>' : '') + '<button class="btn btn-secondary" data-pl-replay>' + O.icon('rotate-ccw') + 'Replay</button><button class="btn btn-primary" data-close>Keep results</button>' });
+      foot: (snap ? '<button class="btn btn-ghost" data-pl-restore>' + O.icon('history') + 'Restore my previous data</button>' : '') + '<button class="btn btn-secondary" data-pl-replay>' + O.icon('rotate-ccw') + 'Replay</button>' + (how === 'done' && j.next && JOURNEYS[j.next] ? '<button class="btn btn-secondary" data-pl-next>' + O.icon('skip-forward') + 'Next chapter (' + j.next + ')</button>' : '') + '<button class="btn btn-primary" data-close>Keep results</button>' });
+    O.on(m.el, 'click', '[data-pl-next]', function () { m.close(); start(j.next, { replay: true }); });
     O.on(m.el, 'click', '[data-pl-replay]', function () { m.close(); start(id, { replay: true }); });
     O.on(m.el, 'click', '[data-pl-restore]', function () { m.close(); restore(); });
   }
@@ -289,8 +293,10 @@
     var go = function () {
       if (!ss(SNAP)) ss(SNAP, O.store.get());
       if (O.demobar) O.demobar.close();
-      O.store.reset();
-      st = { id: id, i: 0, speed: (ss(KEY + '-speed') || 1), paused: false };
+      /* a chained chapter continues from the data the previous chapter left; it only moves the demo clock on */
+      if (o.keep) { if (j.jump) O.store.update(function (s) { j.jump(s); }, { action: 'Journey ' + j.id + ' time jump' }); }
+      else { O.store.reset(); prepare(j); }
+      st = { id: id, i: 0, speed: (ss(KEY + '-speed') || 1), paused: false, chain: !!o.chain };
       ss(KEY + '-open', null);
       save();
       var url = j.start === 'mobile' ? 'mobile.html#/app' : j.start === 'tablet' ? 'tablet.html#/app' : 'index.html#/home';
@@ -299,8 +305,9 @@
       setTimeout(run, 600);
     };
     if (o.replay) return go();
-    var m = O.ui.modal({ title: 'Play journey ' + id + ': ' + j.title, body: '<p class="text-sm">' + O.esc(j.summary || '') + '</p>' +
+    var m = O.ui.modal({ title: (o.chain ? 'Play all chapters from ' : 'Play journey ') + id + ': ' + j.title, body: '<p class="text-sm">' + O.esc(j.summary || '') + '</p>' +
       O.ui.alert('info', 'Starts from the demo\'s starting data', 'The demo data is reset to the starting point so the journey runs the same every time. Your current data is kept — you can restore it at the end.' + (shared ? ' A shared data file is connected: every connected browser follows the journey live.' : '')) +
+      (o.chain ? '<p class="text-sm"><b>All chapters:</b> they play one after the other; each continues from the data the previous one left.</p>' : '') +
       '<p class="text-xs text-muted mt-2">' + j.steps.length + ' steps · The controls sit in the Demo pill at the bottom left: Play/Pause, and the arrow for the steps, speed, Replay and Stop.</p>',
       foot: '<button class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" data-pl-go>' + O.icon('play') + 'Play</button>' });
     O.on(m.el, 'click', '[data-pl-go]', function () { m.close(); go(); });
@@ -323,13 +330,13 @@
     running: function () { return !!st; },
     P: P,
     /* test hook: run a journey without the confirmation and at a given speed */
-    _run: function (id, speed) { ss(SNAP, ss(SNAP) || O.store.get()); ss(KEY + '-open', null); O.store.reset(); st = { id: id, i: 0, speed: speed || 4, paused: false }; save(); location.hash = '#/home'; return sleep(500).then(run); }
+    _run: function (id, speed, chain) { ss(SNAP, ss(SNAP) || O.store.get()); ss(KEY + '-open', null); O.store.reset(); prepare(JOURNEYS[id]); st = { id: id, i: 0, speed: speed || 4, paused: false, chain: !!chain }; save(); location.hash = '#/home'; return sleep(500).then(run); }
   };
 
   /* Continue a journey after moving to another page */
   function resume() {
     var r = ss(KEY); if (!r || !JOURNEYS[r.id]) return;
-    st = { id: r.id, i: r.i, speed: r.speed || 1, paused: false };
+    st = { id: r.id, i: r.i, speed: r.speed || 1, paused: false, chain: !!r.chain };
     setTimeout(run, 900);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(resume, 50); }); else setTimeout(resume, 50);

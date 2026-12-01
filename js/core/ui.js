@@ -21,8 +21,9 @@
     opts = opts || {};
     var c = O.clock.evaluate(clock);
     var pct = Math.min(100, c.pct || 0);
-    var icons = { green: 'clock', amber: 'clock-alert', red: 'siren', paused: 'circle-pause', stopped: 'circle-check', notstarted: 'circle-dashed' };
-    var top = c.state === 'paused' ? 'Paused' : c.state === 'notstarted' ? 'Not started' : (c.used + ' / ' + c.standard + ' days');
+    var icons = { green: 'clock', amber: 'clock-alert', red: 'siren', paused: 'circle-pause', stopped: 'circle-check', notstarted: 'circle-dashed', nostd: 'circle-help' };
+    if (c.state === 'nostd') pct = 0;
+    var top = c.state === 'paused' ? 'Paused' : c.state === 'notstarted' ? 'Not started' : c.state === 'nostd' ? c.used + ' days · no standard' : clock && clock.noStd && c.state === 'stopped' ? c.used + ' days' : (c.used + ' / ' + c.standard + ' days');
     var sub = '';
     if (c.state === 'paused') sub = esc(c.pauseReason || 'Waiting for investor') + ' · since ' + O.fmt.date(c.pausedSince);
     else if (c.state === 'stopped') sub = c.label;

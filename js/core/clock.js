@@ -53,8 +53,9 @@
     var res = { used: used, standard: std, pct: pct, remaining: std - used, due: null };
     // projected due date: remaining working days from today (only while running)
     if (!clock.stoppedAt && !openPause) res.due = addWorkingDays(today, Math.max(0, std - used));
-    if (clock.stoppedAt) { res.state = 'stopped'; res.label = 'Decided in ' + used + ' of ' + std + ' days'; }
+    if (clock.stoppedAt) { res.state = 'stopped'; res.label = clock.noStd ? 'Decided in ' + used + ' days (no published standard)' : 'Decided in ' + used + ' of ' + std + ' days'; }
     else if (openPause) { res.state = 'paused'; res.label = 'Paused'; res.pauseReason = openPause.reason; res.pausedSince = openPause.from; }
+    else if (clock.noStd) { res.state = 'nostd'; res.label = 'No published time · ' + used + ' d'; res.due = null; }
     else if (used > std) { res.state = 'red'; res.label = 'Breached by ' + (used - std) + ' d'; }
     else if (pct >= 75) { res.state = 'amber'; res.label = 'At risk'; }
     else { res.state = 'green'; res.label = 'On track'; }

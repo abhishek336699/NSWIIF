@@ -62,5 +62,17 @@
   O.orgs = function () { return O.data.agencies.filter(function (a) { return a.active; }); };
 
   /* 'OIBN' is the internal ID of the NSWIIF desk at Invest Nepal (kept so saved data still works); it displays as Invest Nepal */
-  O.agency = function (id) { return O.data.agencies.find(function (a) { return a.id === id; }) || (id === 'OIBN' ? { id: id, short: 'Invest Nepal', name: 'Invest Nepal' } : { id: id, short: id, name: id }); };
+  /* 'INVN' is Invest Nepal's own investment-approval desk (projects above NPR 6 bn / 200 MW, hydropower journey); it is
+     not one of the 14 organisations, so it appears only in the agency organisation switcher. Offline offices
+     (js/data/hydro.js) resolve here too, so their names show wherever an agency name is shown. */
+  O.HOST_DESK = { id: 'INVN', short: 'Invest Nepal', name: 'Invest Nepal — investment approval desk', tier: 'digital', system: 'NSWIIF', host: true };
+  O.agency = function (id) {
+    var a = O.data.agencies.find(function (x) { return x.id === id; });
+    if (a) return a;
+    if (id === 'OIBN') return { id: id, short: 'Invest Nepal', name: 'Invest Nepal' };
+    if (id === 'INVN') return O.HOST_DESK;
+    var off = O.office && O.office(id);
+    if (off) return { id: id, short: off.short, name: off.name, tier: 'paper', offline: true };
+    return { id: id, short: id, name: id };
+  };
 })(window.OSSC);

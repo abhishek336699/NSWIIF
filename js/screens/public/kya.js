@@ -32,7 +32,7 @@
       case 'activity': return a.activity || null;
       case 'size': return a.investment ? O.fmt.nprShort(a.investment) + (a.capacity ? ' · ' + O.fmt.num(a.capacity) + ' ' + (a.capacityUnit || unitFor(a.sector)) : '') : null;
       case 'location': return a.province ? [a.municipality, a.district, a.province].filter(Boolean).join(', ') : null;
-      case 'env': case 'trade': case 'fx': return (a[key] || []).length ? a[key].map(function (v) { return ((q.options || []).find(function (x) { return x.v === v; }) || {}).label; }).join(', ') : null;
+      case 'env': case 'trade': case 'fx': case 'hydro': return (a[key] || []).length ? a[key].map(function (v) { return ((q.options || []).find(function (x) { return x.v === v; }) || {}).label; }).join(', ') : null;
       case 'staff': return a.staff != null ? O.fmt.num(a.staff) + ' staff' + (a.foreignStaff ? ', ' + a.foreignStaff + ' foreign' : ', no foreign staff') : null;
     }
     return null;
@@ -113,6 +113,7 @@
       parse: function (t) { var o = pickOption(Q('land').options, t); if (o) return o.v; var l = t.toLowerCase(); return /govern/.test(l) ? 'lease_govt' : /lease|rent/.test(l) ? 'lease_private' : /own|buy/.test(l) ? 'own' : /acqui/.test(l) ? 'acquire' : null; },
       apply: function (a, v) { a.land = v; }, done: function (a) { return !!a.land; } },
     { key: 'env', q: 'env', multi: true, ask: function () { return Q('env').title; } },
+    { key: 'hydro', q: 'hydro', multi: true, when: function (a) { return O.data.kyaHydro && O.data.kyaHydro(a); }, ask: function () { return Q('hydro').title; } },
     { key: 'staff', q: 'staff', ask: function () { return 'How many people will you **employ** when operating?'; },
       chips: function () { return ['50', '140', '300', '1000']; }, parse: function (t) { var v = num(t); return v != null ? v : null; },
       apply: function (a, v) { a.staff = v; }, done: function (a) { return a.staff != null; } },
@@ -133,6 +134,7 @@
     district: { type: 'single', options: function (a) { return (O.data.PROVINCES[a.province] || []).map(function (d) { return { v: d, label: d }; }); } },
     land: { type: 'single', options: qOpts('land') },
     env: { type: 'multi', options: qOpts('env') },
+    hydro: { type: 'multi', options: qOpts('hydro') },
     trade: { type: 'multi', options: qOpts('trade') },
     fx: { type: 'multi', options: qOpts('fx') }
   };
@@ -415,7 +417,7 @@
       var cols = E().ROADMAP.map(function (rm) {
         var list = items.filter(function (i) { return E().roadmapStage(i.stage) === rm.key; });
         return '<div class="rm-col"><div class="rm-head"><b>' + rm.label + '</b><span>' + rm.sub + '</span><span class="rm-count">' + list.length + '</span></div>' +
-          (list.length ? list.map(function (i) { var x = st(i); return '<div class="rm-row"><div class="grow"><b>' + esc(i.service.name) + '</b><div class="text-xs text-muted">' + esc(i.agency.name) + ' · ' + i.days + ' working days' + (i.mandatory ? '' : ' · conditional') + '</div><div class="text-xs rm-why">' + esc(i.why) + '</div></div>' + stateChip(x) + '</div>'; }).join('') : '<p class="text-sm text-muted">No approvals at this stage.</p>') +
+          (list.length ? list.map(function (i) { var x = st(i); return '<div class="rm-row"><div class="grow"><b>' + esc(i.service.name) + '</b><div class="text-xs text-muted">' + (O.tierTag && i.service.tier ? O.tierTag(i.service.tier) + ' ' : '') + esc(i.agency.name) + ' · ' + (i.service.noStd ? '<span class="t-red">no published time</span>' : i.days + ' working days') + (i.service.channel === 'offline' ? ' · <span class="chan-off">paper office — Case Manager</span>' : '') + (i.mandatory ? '' : ' · conditional') + '</div><div class="text-xs rm-why">' + esc(i.why) + '</div></div>' + stateChip(x) + '</div>'; }).join('') : '<p class="text-sm text-muted">No approvals at this stage.</p>') +
           (list.length ? '<button class="btn btn-primary btn-block mt-2" data-apply="' + rm.key + '">' + icon('square-pen', 'ic-sm') + 'Apply</button>' : '') + '</div>';
       }).join('');
       return O.shell.pageHead('Your approval roadmap', esc([a.activity, [a.municipality, a.district, a.province].filter(Boolean).join(', '), src.plan ? 'Plan ' + src.plan.id : 'Not saved yet'].filter(Boolean).join(' · ')), [{ label: 'Home', href: '#/home' }, { label: 'Know Your Approvals', href: '#/M2-01' }, { label: 'Roadmap' }]) +
@@ -425,6 +427,7 @@
             ui.kpi({ icon: 'receipt', label: 'Estimated government fees', value: O.fmt.nprShort(fees), sub: 'some fees illustrative' }) +
             ui.kpi({ icon: 'building-2', label: 'Agencies involved', value: String(ags.length), sub: 'one application form for all' }) + '</div>' +
           route +
+          (O.hydroRegister && O.data.kyaHydro && O.data.kyaHydro(a) ? O.hydroRegister.html({ inPlan: items.map(function (i) { return i.svc; }), bizId: src.plan ? src.plan.businessId : null }) : '') +
           '<section><h3 class="mb-2">' + icon('route') + ' Required approvals</h3><div class="roadmap">' + cols + '</div></section>' +
           '<section class="card card-pad"><h3 class="mb-2">' + icon('send') + ' Start your applications</h3><p class="text-sm text-2">Choose <b>Apply</b> in a stage to pick one, several or all of its approvals. One Common Application Form covers everything you select; the rest stay in your plan for later.</p>' +
             '<div class="row row-wrap gap-2"><button class="btn btn-primary" data-apply="all">' + icon('square-pen') + 'Apply — choose approvals</button>' + (src.plan ? '' : '<button class="btn btn-secondary" data-save>' + icon('bookmark') + 'Save as my plan</button>') +

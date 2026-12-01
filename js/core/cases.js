@@ -117,7 +117,7 @@
   rule('agency', function (s, p) {
     var org = p.agency, out = [];
     s.applications.forEach(function (a) {
-      if (a.agency !== org || !open(a)) return;
+      if (a.agency !== org || !open(a) || a.offline) return;
       if (a.status === 'submitted') out.push({ module: 'queue', ref: a.id, caseId: caseIdOf(s, a.businessId), label: 'Start scrutiny of ' + a.id, href: '#/M11-03/' + a.id });
       if (a.status === 'replied') out.push({ module: 'queue', ref: a.id, caseId: caseIdOf(s, a.businessId), label: 'Review the investor\'s reply on ' + a.id, href: '#/M11-03/' + a.id });
     });

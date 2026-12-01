@@ -709,3 +709,26 @@ tr.row-flash td { animation: aiFlash 1.6s; }
 .act-list { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-sm); }
 .act-list li { display: flex; align-items: center; }
 .table td a[href^="#/case/"], .table td b { white-space: nowrap; }
+
+/* Hydropower journey: tier tags (N national, P provincial, L local — clearances register legend) */
+.tier-tag { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 3px; font-size: 11px; font-weight: 700; line-height: 1; margin-right: 2px; vertical-align: middle; }
+.tier-N { background: var(--blue-800, #0b2d5c); color: #fff; }
+.tier-P { background: #cfe3fb; color: var(--blue-800, #0b2d5c); }
+.tier-L { background: #fff; color: var(--blue-800, #0b2d5c); border: 1px solid var(--blue-800, #0b2d5c); }
+.chan-off { color: #8a4b00; } .chan-on { color: var(--ok); }
+.t-red { color: var(--bad); font-weight: 600; }
+/* Offline coordination (Case Manager) */
+.off-legs { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.off-leg { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--r-md); background: #fff; }
+.off-leg.cur { border-color: var(--blue-500, #2f6cc4); box-shadow: 0 0 0 2px rgba(47,108,196,.12); }
+.off-leg.done { background: var(--surface-2); }
+.off-leg .ol-n { flex: none; width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); font-weight: 700; font-size: 12px; }
+.off-leg.done .ol-n { background: var(--ok); color: #fff; }
+.off-act { position: relative; border-left: 3px solid var(--blue-500, #2f6cc4); }
+.checklist { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.checklist li { display: flex; gap: 6px; align-items: flex-start; }
+/* Hydropower clearances register */
+.hy-stage td.hy-st { background: var(--blue-800, #0b2d5c); color: #fff; font-weight: 700; vertical-align: top; width: 92px; }
+.hy-reg td { vertical-align: top; font-size: 13px; }
+.hy-reg .chip { white-space: nowrap; }
+.hy-reg { min-width: 1280px; }

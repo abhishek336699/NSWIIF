@@ -27,7 +27,10 @@
     nnsw:       { mark: 'NSW', name: 'Nepal National Single Window', sub: 'Customs (Department of Customs)',    color: '#5a3d8a' },
     otp:        { mark: 'OTP', name: 'One-time password',            sub: 'SMS and email',                       color: '#264f8b' },
     esign:      { mark: 'DSC', name: 'Digital signature',            sub: 'Signing certificate',                color: '#264f8b' },
-    agency:     { mark: 'API', name: 'Agency system',                sub: 'NSWIIF integration layer',             color: '#264f8b' }
+    agency:     { mark: 'API', name: 'Agency system',                sub: 'NSWIIF integration layer',             color: '#264f8b' },
+    lookup:     { mark: 'WEB', name: 'Regulator status page',        sub: 'Public status lookup (read only)',     color: '#5b6b7f' },
+    scan:       { mark: 'SCN', name: 'Document scanner',             sub: 'Scan to the Entity Locker',            color: '#264f8b' },
+    bank:       { mark: 'BNK', name: 'Investor\'s bank',            sub: 'Inward remittance to NRB',             color: '#7a5b00' }
   };
 
   function qrSvg(text) {

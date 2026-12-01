@@ -71,7 +71,7 @@
   function serviceCard(s) {
     var ag = O.agency(s.agency);
     return '<a class="card card-link card-pad" href="#/M1-04/' + s.id + '" style="display:flex;flex-direction:column;gap:8px">' +
-      '<div class="row row-between" style="align-items:flex-start"><b style="color:var(--blue-800)">' + esc(s.name) + '</b>' + (s.mode === 'assisted' ? '<span class="tag">Assisted</span>' : '<span class="tag tag-src">Online</span>') + '</div>' +
+      '<div class="row row-between" style="align-items:flex-start"><b style="color:var(--blue-800)">' + esc(s.name) + '</b>' + (O.tierTag && s.tier ? O.tierTag(s.tier) : '') + (s.channel === 'offline' ? '<span class="tag">Paper office · Case Manager</span>' : s.mode === 'assisted' ? '<span class="tag">Assisted</span>' : '<span class="tag tag-src">Online</span>') + '</div>' +
       '<span class="text-sm text-2">' + icon('landmark', 'ic-sm') + ' ' + esc(ag.name) + '</span>' +
       '<div class="row row-wrap gap-2"><span class="chip chip-info">' + icon('clock', 'ic-sm') + esc(s.slaText) + '</span>' +
       '<span class="chip chip-outline">' + icon('receipt', 'ic-sm') + (s.fee == null ? 'Fee to be confirmed' : s.fee === 0 ? 'No fee' : (s.feeCurrency === 'USD' ? 'USD ' : 'NPR ') + O.fmt.num(s.fee)) + '</span>' +
@@ -173,7 +173,7 @@
         '</div>' +
         '<aside class="col gap-4"><div class="card card-pad" style="border-top:4px solid var(--blue-600)">' +
           '<dl class="kv"><dt>Time standard</dt><dd>' + esc(s.slaText) + ' <span class="text-xs text-muted">(NSWIIF, SoP)</span>' + (s.annexMax ? '<div class="text-xs text-muted">Agency statutory maximum: ' + esc(s.annexMax) + ' (Annex 9)</div>' : '') + (s.assumed ? '<div class="text-xs"><a href="#/disclaimer">' + icon('info', 'ic-sm') + ' Assumed — see note</a></div>' : '') + '</dd><dt>Fee</dt><dd>' + (s.fee == null ? 'As per the agency fee schedule' : s.fee === 0 ? 'No fee' : (s.feeCurrency === 'USD' ? 'USD ' : 'NPR ') + O.fmt.num(s.fee) + (s.feeTodo ? ' <span class="text-xs text-muted">(illustrative)</span>' : '')) + (s.feeNote ? '<div class="text-xs text-muted">' + esc(s.feeNote) + '</div>' : '') + '</dd>' +
-          '<dt>Agency</dt><dd>' + esc(ag.name) + '</dd><dt>Stage</dt><dd>' + esc(O.data.STAGES[s.stage].label) + '</dd><dt>How to apply</dt><dd>' + (s.mode === 'assisted' ? 'Online, with NSWIIF desk support' : 'Fully online') + '</dd>' +
+          '<dt>Agency</dt><dd>' + esc(ag.name) + '</dd><dt>Stage</dt><dd>' + esc(O.data.STAGES[s.stage].label) + '</dd><dt>How to apply</dt><dd>' + (s.channel === 'offline' ? 'Apply online; the office works on paper (' + (s.channelText || 'paper') + '), so your Case Manager carries the file and brings the decision back' : s.mode === 'assisted' ? 'Online, with NSWIIF desk support' + (s.channelText ? ' (' + s.channelText + ')' : '') : 'Fully online') + '</dd>' +
           (s.legal ? '<dt>Legal basis</dt><dd><a href="#/M1-05">' + esc(s.legal) + '</a></dd>' : '') + '</dl>' +
           '<a class="btn btn-primary btn-block mt-4" href="#/M7-01?add=' + s.id + '">' + icon('square-pen') + 'Apply</a>' +
           '<a class="btn btn-secondary btn-block mt-2" href="#/M2-01">' + icon('sparkles') + 'Check what else I need</a></div>' +

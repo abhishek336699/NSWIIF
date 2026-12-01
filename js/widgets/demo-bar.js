@@ -87,13 +87,35 @@
       ['u-case', 'M11-03', 'NSWIIF Manager recommends the application (non-binding)'],
       ['u-desk', 'TAB-DECIDE', 'iPad: the DoI approving authority approves and e-signs'],
       ['u-case', 'TAB-ISSUES', 'iPad: the senior official escalates an issue and opens a case'],
-      ['u-case', 'M15-04', 'Back on the web: the escalation with its history'] ] }
+      ['u-case', 'M15-04', 'Back on the web: the escalation with its history'] ] },
+    /* Hydropower project (Dec 2026): the 19 clearances of the energy register, one chapter per stage */
+    { id: 'O', group: 'Hydropower project — Lali Khola, 216 MW', groupText: '19 clearances in 5 chapters. Online channels are processed in each authority\'s profile; paper offices through the Case Manager.', title: 'Chapter 1 · Establish: investment approval, company, inflow, survey licence', steps: [
+      ['u-cons', 'M2-01', 'Know Your Approvals for a 216 MW run-of-river project: the register of 19 clearances'],
+      ['u-case', 'MGR-CASE', 'NSWIIF Manager assigns Case Manager Sushila Rana'],
+      ['u-desk', 'M11-03', 'Invest Nepal desk, OCR, IRD, DoI and NRB approve in their own profiles'],
+      ['u-cm', 'CM-06', 'DoED issues the survey licence; the Case Manager delivers the 3 hard copies'] ] },
+    { id: 'P', group: 'Hydropower project — Lali Khola, 216 MW', title: 'Chapter 2 · Ground: environment, forest, land, local consents, customs', steps: [
+      ['u-cons', 'M7-01', 'One online application for six paper clearances and the DoED customs letter'],
+      ['u-cm', 'CM-07', 'Case Manager: EIA (DoED ToR, public hearing, MoFE), forest, felling, buffer zone, local consents'],
+      ['u-case', 'M15-04', 'Land acquisition stalls: issue raised and escalated to L2'],
+      ['u-desk', 'M11-03', 'DoED letter, then the Department of Customs concession through NNSW'] ] },
+    { id: 'Q', group: 'Hydropower project — Lali Khola, 216 MW', title: 'Chapter 3 · Commission: generation licence, grid, PPA, financial closure, IPO', steps: [
+      ['u-desk', 'M11-03', 'DoED: ministry decision above 100 MW, then the licence signed on the iPad'],
+      ['u-cm', 'CM-07', 'Grid connection, PPA with the ERC lookup, local-share IPO'],
+      ['u-desk', 'M11-03', 'DoED acknowledges the financial closure report'] ] },
+    { id: 'R', group: 'Hydropower project — Lali Khola, 216 MW', title: 'Chapter 4 · Operate: COD, royalty, yearly compliance', steps: [
+      ['u-desk', 'M12-04', 'iPhone: joint COD test by DoED and NEA'],
+      ['u-cm', 'CM-07', 'COD and royalty registration; environmental monitoring report'],
+      ['u-desk', 'M11-03', 'DoLOS receives the labour audit online'] ] },
+    { id: 'S', group: 'Hydropower project — Lali Khola, 216 MW', title: 'Chapter 5 · Exit: transfer and handover at licence end', steps: [
+      ['u-cm', 'CM-07', 'Valuation, ERC close-out and handover deed'],
+      ['u-cons', 'HY-01', 'All 19 clearances done on the register'] ] }
   ];
   O.data.JOURNEYS = JOURNEYS;
 
   /* Where a screen opens: web page, iPhone page or iPad page */
   /* screens of brief 2 whose address is not their ID */
-  var JUMP = { 'MGR-01': 'index.html#/manager', 'MGR-CASE': 'index.html#/case', 'CM-02': 'index.html#/cm/cases', 'CM-04': 'index.html#/cm/aftercare', 'M7-AI': 'index.html#/M7-01', 'TAB-DECIDE': 'tablet.html#/app', 'TAB-ISSUES': 'tablet.html#/issues' };
+  var JUMP = { 'CM-06': 'index.html#/cm/offline', 'CM-07': 'index.html#/cm/offline', 'HY-01': 'index.html#/hydro', 'MGR-01': 'index.html#/manager', 'MGR-CASE': 'index.html#/case', 'CM-02': 'index.html#/cm/cases', 'CM-04': 'index.html#/cm/aftercare', 'M7-AI': 'index.html#/M7-01', 'TAB-DECIDE': 'tablet.html#/app', 'TAB-ISSUES': 'tablet.html#/issues' };
   function hrefFor(id) {
     if (JUMP[id]) return JUMP[id];
     if (id === 'INSP') { var j = (O.store.get().inspections || []).find(function (x) { return x.kind === 'joint'; }); return 'index.html#/' + (j ? 'inspection/' + j.id : 'M9-01'); }
@@ -122,7 +144,8 @@
   function journeyList() {
     return '<div class="dd-label">Journeys to demonstrate (brief §8)</div><p style="color:#9aa6bd;margin:0 0 10px">' + icon('circle-play', 'ic-sm') + ' <b>Play</b> runs a journey on the real screens with a moving cursor. Or open the steps and click them yourself.</p>' + JOURNEYS.map(function (j) {
       var playable = O.player && O.player.list().some(function (x) { return x.id === j.id; });
-      return '<div class="dd-jrow">' + (playable ? '<button class="dd-btn dd-play" data-play="' + j.id + '" title="Play journey ' + j.id + '">' + icon('play', 'ic-sm') + 'Play</button>' : '') + '<details class="journey"' + (j.id === 'A' ? ' open' : '') + '><summary>' + icon('route', 'ic-sm') + 'Journey ' + j.id + ': ' + esc(j.title) + '</summary><ol>' +
+      var grp = j.group && (JOURNEYS.indexOf(j) === 0 || JOURNEYS[JOURNEYS.indexOf(j) - 1].group !== j.group) ? '<div class="dd-label" style="margin-top:12px">' + icon('zap', 'ic-sm') + ' ' + esc(j.group) + '</div><p style="color:#9aa6bd;margin:0 0 8px">' + esc(j.groupText || '') + '</p>' + (O.player ? '<button class="dd-btn dd-play" style="margin-bottom:8px" data-play-chain="' + j.id + '">' + icon('list-video', 'ic-sm') + 'Play all chapters</button>' : '') : '';
+      return grp + '<div class="dd-jrow">' + (playable ? '<button class="dd-btn dd-play" data-play="' + j.id + '" title="Play journey ' + j.id + '">' + icon('play', 'ic-sm') + 'Play</button>' : '') + '<details class="journey"' + (j.id === 'A' ? ' open' : '') + '><summary>' + icon('route', 'ic-sm') + 'Journey ' + j.id + ': ' + esc(j.title) + '</summary><ol>' +
         j.steps.map(function (st) {
           var who = st[0] === 'guest' ? 'Public visitor' : st[0] === 'time' ? 'Time travel' : (O.store.get().users.find(function (u) { return u.id === st[0]; }) || {}).name;
           var built = O.isBuilt(st[1]) || !!JUMP[st[1]];
@@ -306,6 +329,7 @@
   O.store.subscribe(function () { if (open) draw(); });
   if (O.datafile) O.datafile.on(function () { if (open) draw(); });
   document.addEventListener('click', function (e) { var b = e.target.closest('[data-play]'); if (b && O.player) { e.preventDefault(); O.player.play(b.getAttribute('data-play')); } });
+  document.addEventListener('click', function (e) { var b = e.target.closest('[data-play-chain]'); if (b && O.player) { e.preventDefault(); O.player.play(b.getAttribute('data-play-chain'), { chain: true }); } });
   document.addEventListener('click', function (e) {
     var el = e.target.closest('[data-df]'); if (!el || !O.datafile) return;
     var a = el.getAttribute('data-df'), D = O.datafile;

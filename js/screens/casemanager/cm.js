@@ -158,4 +158,102 @@
         '<div class="card mt-4"><div class="card-head"><h4>' + icon('stamp') + ' Investor authorisations</h4></div>' + ui.table([{ key: 'at', label: 'When', render: function (a) { return O.fmt.dateTime(a.at); } }, { key: 'm', label: 'Method', render: function (a) { return esc(a.label); } }, { key: 'i', label: 'Investor', render: function (a) { return esc(a.investorName); } }, { key: 'o', label: 'Acting officer', render: function (a) { return esc(a.officerName + ' (' + a.officerRole + ')'); } }, { key: 'ap', label: 'Applications', render: function (a) { return esc((a.appIds || []).join(', ')); } }, { key: 'r', label: 'Reference', render: function (a) { return '<span class="text-xs">' + esc(a.ref) + '</span>'; } }], auth, { emptyTitle: 'No authorisations recorded' }) + '</div>';
     }
   });
+  /* ---------------- CM-06 / CM-07 Offline coordination (hydropower journey, Dec 2026) ----------------
+     Paper and in-person clearances: the investor applied online; the Case Manager carries the file
+     to the office, records each step and brings the decision back (js/core/offline.js). */
+  var OFF_KIND = { prepared: 'warn', 'in progress': 'info', 'decision received': 'purple', closed: 'ok' };
+  var LEG_KIND = { pending: 'idle', delivered: 'info', done: 'ok' };
+  function offRef(id) { var o = O.agency(id); return String(o.short || id).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6) + '-2083-' + Math.floor(Math.random() * 900 + 100); }
+  function offOutcome(l) {
+    return { submit: 'Received and registered for review', hearing: 'Public hearing held in the project area; minutes recorded', visit: 'Joint site visit done; report signed', committee: 'Committee met; compensation rates fixed', consent: 'Consent letter issued', lookup: 'Concurrence given (checked on the regulator\'s status lookup)', decision: 'Approved', copies: 'Hard copies received at the registry' }[l.kind] || 'Done';
+  }
+  O.screen({
+    id: 'CM-06', route: '/cm/offline', area: 'casemanager', roles: R, title: 'Offline coordination',
+    render: function (ctx) {
+      var s = ctx.state, p = ctx.persona, q = ctx.query, mine = myCases(s, p).map(function (c) { return c.id; });
+      var all = E().offline.list(s).filter(function (f) { return mine.indexOf(f.caseId) > -1; });
+      var rows = all.filter(function (f) { var t = (q.q || '').toLowerCase(), b = (s.businesses.find(function (x) { return x.id === f.businessId; }) || {}).name || ''; return (!q.st || f.status === q.st) && (!t || (f.id + ' ' + f.appId + ' ' + b + ' ' + O.service(f.serviceId).name + ' ' + O.agency(E().offline.leg(f).office).name).toLowerCase().indexOf(t) > -1); });
+      return head('Offline coordination', 'Clearances whose office still works on paper or in person. The investor applied online; you carry the file to the office, record each step and bring the decision back to the Entity Locker.') +
+        '<div class="kpi-row">' + [['Open files', all.filter(function (f) { return f.status !== 'closed'; }).length, 'folder-open'], ['Waiting for delivery', all.filter(function (f) { return f.status !== 'closed' && E().offline.leg(f).status === 'pending'; }).length, 'truck'], ['At an office', all.filter(function (f) { return f.status !== 'closed' && E().offline.leg(f).status === 'delivered'; }).length, 'landmark'], ['Decisions to upload', all.filter(function (f) { return f.status === 'decision received'; }).length, 'file-up'], ['Closed', all.filter(function (f) { return f.status === 'closed'; }).length, 'circle-check']].map(function (k) { return ui.kpi({ icon: k[2], label: k[0], value: String(k[1]) }); }).join('') + '</div>' +
+        '<div class="card card-pad md-bar mt-4"><input class="input" data-off-q placeholder="Search file, application, business, clearance or office…" value="' + esc(q.q || '') + '"><select class="select" data-off-st style="width:auto"><option value="">All statuses</option>' + E().offline.STATUS.map(function (x) { return '<option' + (q.st === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div>' +
+        '<div class="card mt-4">' + ui.table([
+          { key: 'id', label: 'File', render: function (f) { return (f.status !== 'closed' ? O.ui.ripple('Action required') : '') + '<b>' + f.id + '</b><div class="text-xs text-muted">' + (f.kind === 'copies' ? 'Hard copies' : 'Paper clearance') + '</div>'; } },
+          { key: 'c', label: 'Case / business', render: function (f) { return esc((f.caseId || '') + ' · ' + ((s.businesses.find(function (x) { return x.id === f.businessId; }) || {}).name || '')); } },
+          { key: 'svc', label: 'Clearance', render: function (f) { var sv = O.service(f.serviceId); return esc(sv.name) + ' ' + (O.tierTag ? O.tierTag(sv.tier) : '') + '<div class="text-xs text-muted">' + f.appId + '</div>'; } },
+          { key: 'of', label: 'Current office', render: function (f) { var l = E().offline.leg(f); return esc(O.agency(l.office).name) + '<div class="text-xs text-muted">' + esc(l.act) + '</div>'; } },
+          { key: 'stp', label: 'Step', render: function (f) { return (Math.min(f.cur + 1, f.legs.length)) + ' of ' + f.legs.length; } },
+          { key: 'idle', label: 'No movement', num: true, render: function (f) { var d = E().offline.idle(s, f); return f.status === 'closed' ? '—' : (d >= 3 ? '<b style="color:var(--bad)">' + d + ' days</b>' : d + ' days'); } },
+          { key: 'st', label: 'Status', render: function (f) { return ui.chip(f.status, OFF_KIND[f.status] || 'idle'); } }],
+          rows, { rowLink: function (f) { return '#/cm/offline/' + f.id; }, emptyTitle: 'No offline files', emptyText: 'Files appear when an investor in your cases applies for a clearance whose office works on paper.' }) + '</div>';
+    },
+    mount: function (ctx, root) {
+      var nav = function () { var parts = [], qv = O.$('[data-off-q]', root).value.trim(), st = O.$('[data-off-st]', root).value; if (qv) parts.push('q=' + encodeURIComponent(qv)); if (st) parts.push('st=' + encodeURIComponent(st)); O.go('/cm/offline' + (parts.length ? '?' + parts.join('&') : '')); };
+      O.$('[data-off-q]', root).addEventListener('change', nav); O.$('[data-off-st]', root).addEventListener('change', nav);
+    }
+  });
+
+  O.screen({
+    id: 'CM-07', route: '/cm/offline/:id', area: 'casemanager', roles: R, title: 'Offline file', keep: true,
+    render: function (ctx) {
+      var s = ctx.state, p = ctx.persona, f = E().offline.get(s, ctx.params.id);
+      if (!f || !myCases(s, p).some(function (c) { return c.id === f.caseId; })) return head('Offline file', '') + '<div class="card card-pad">' + ui.empty({ icon: 'lock', title: 'Not one of your files', text: 'Case Managers see only the offline files of their own cases.', action: '<a class="btn btn-primary" href="#/cm/offline">Offline coordination</a>' }) + '</div>';
+      var svc = O.service(f.serviceId), a = E().app(s, f.appId) || {}, l = E().offline.leg(f), off = O.agency(l.office), om = O.office(l.office) || {}, b = s.businesses.find(function (x) { return x.id === f.businessId; }) || {};
+      var legs = '<ol class="off-legs">' + f.legs.map(function (x, i) {
+        var o = O.agency(x.office), cur = i === f.cur && f.status !== 'closed' && f.status !== 'decision received';
+        return '<li class="off-leg ' + x.status + (cur ? ' cur' : '') + '"><span class="ol-n">' + (x.status === 'done' ? icon('check', 'ic-sm') : i + 1) + '</span><div class="grow"><b>' + esc(o.name) + '</b> ' + (O.tierTag ? O.tierTag((O.office(x.office) || {}).tier || svc.tier) : '') + ' ' + ui.chip(E().offline.KIND[x.kind] || x.kind, 'idle') +
+          '<div class="text-sm">' + esc(x.act) + '</div>' +
+          (x.deliveredAt ? '<div class="text-xs text-muted">' + icon('truck', 'ic-sm') + ' ' + esc(x.method) + ' on ' + O.fmt.date(x.deliveredAt) + ' · diary no. <b>' + esc(x.diaryNo) + '</b></div>' : '') +
+          (x.doneAt ? '<div class="text-xs" style="color:var(--ok)">' + icon('circle-check', 'ic-sm') + ' ' + esc(x.outcome) + (x.ref ? ' · ref. <b>' + esc(x.ref) + '</b>' : '') + ' · ' + O.fmt.date(x.doneAt) + '</div>' : '') + '</div>' + ui.chip(x.status, LEG_KIND[x.status] || 'idle') + '</li>';
+      }).join('') + '</ol>';
+      var act = '';
+      if (f.status === 'decision received') act = '<div class="card card-pad off-act">' + O.ui.ripple('Upload the decision') + '<h4>' + icon('file-up') + ' Bring the decision back</h4><p class="text-sm">Scan the signed decision of ' + esc(off.name) + ' (ref. <b>' + esc(l.ref || '—') + '</b>). It goes into the investor\'s Entity Locker and closes ' + esc(f.appId) + ' as approved.</p><button class="btn btn-success" data-off-close>' + icon('scan-line', 'ic-sm') + 'Scan decision into the Entity Locker</button></div>';
+      else if (f.status !== 'closed' && l.status === 'pending') act = '<div class="card card-pad off-act">' + O.ui.ripple('Deliver the file') + '<h4>' + icon('truck') + ' Step ' + (f.cur + 1) + ': deliver the file to ' + esc(off.short) + '</h4>' +
+        '<p class="text-sm">' + esc(l.act) + '. ' + (om.submit ? 'How this office receives files: ' + esc(om.submit) + '.' : '') + '</p>' +
+        '<div class="field"><label>How it was delivered</label><select class="select" data-off-method><option>Hand delivery by the Case Manager</option><option>Courier with acknowledgement</option><option>Through the agency desk officer at the NSWIIF</option></select></div>' +
+        '<div class="field"><label>Diary (receipt) number given by the office <span class="req">*</span></label><input class="input" data-off-diary value="DN-' + Math.floor(Math.random() * 90000 + 10000) + '"></div>' +
+        '<button class="btn btn-primary" data-off-deliver>' + icon('send', 'ic-sm') + 'Record delivery</button></div>';
+      else if (f.status !== 'closed') act = '<div class="card card-pad off-act">' + O.ui.ripple('Record the outcome') + '<h4>' + icon('clipboard-check') + ' Step ' + (f.cur + 1) + ': ' + esc(E().offline.KIND[l.kind] || 'Outcome') + ' at ' + esc(off.short) + '</h4>' +
+        '<p class="text-sm">' + esc(l.act) + '. Record what the office did, with its reference.</p>' +
+        (l.kind === 'lookup' ? '<button class="btn btn-secondary mb-2" data-off-lookup>' + icon('search', 'ic-sm') + 'Check status on the ' + esc(off.short) + ' website</button>' : '') +
+        '<div class="field"><label>Outcome <span class="req">*</span></label><input class="input" data-off-text value="' + esc(offOutcome(l)) + '"></div>' +
+        '<div class="field"><label>Office reference</label><input class="input" data-off-ref value="' + esc(offRef(l.office)) + '"></div>' +
+        '<div class="row gap-2 row-wrap"><button class="btn btn-primary" data-off-outcome>' + icon('circle-check', 'ic-sm') + (l.kind === 'decision' || f.cur === f.legs.length - 1 ? 'Record the decision' : 'Record outcome and go to the next step') + '</button>' +
+        (!f.issueId ? '<button class="btn btn-ghost" data-off-stall>' + icon('circle-arrow-up', 'ic-sm') + 'No movement — raise an issue (L1)</button>' : ui.chip('Issue ' + f.issueId + ' raised', 'bad', 'siren')) + '</div></div>';
+      else act = '<div class="card card-pad">' + ui.alert('ok', 'File closed', f.kind === 'copies' ? 'The hard copies were received by the office.' : 'The decision is in the investor\'s Entity Locker and ' + esc(f.appId) + ' is approved.') + (f.docId ? '<a class="btn btn-secondary btn-sm mt-2" href="#/M6-02/' + f.docId + '">' + icon('file-badge', 'ic-sm') + 'Open the document</a>' : '') + '</div>';
+      var pack = '<div class="card card-pad"><h4>' + icon('package') + ' Paper pack</h4><ul class="checklist text-sm">' + ['Printed application form ' + f.appId + ' (from the NSWIIF, with QR code)', (om.copies || 1) + ' signed cop' + ((om.copies || 1) > 1 ? 'ies' : 'y') + ', stamped by the company', 'Investor\'s authorisation for the Case Manager to carry the file', 'Supporting documents: ' + (svc.docs || []).join(', ')].map(function (x) { return '<li>' + icon('check', 'ic-sm') + esc(x) + '</li>'; }).join('') + '</ul></div>';
+      return head('Offline file ' + f.id, esc(svc.name) + ' · ' + esc(b.name || ''), [{ label: 'Offline coordination', href: '#/cm/offline' }, { label: f.id }]) +
+        '<div class="grid" style="grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);align-items:start"><div class="col gap-4">' +
+          '<div class="card card-pad"><div class="row row-between"><h4 class="mb-0">' + icon('route') + ' Office steps</h4>' + ui.chip(f.status, OFF_KIND[f.status] || 'idle') + '</div><p class="text-xs text-muted">Channel on the clearances register: <b>' + esc(svc.channelText || 'Paper') + '</b>. Each step is recorded with the office\'s diary number and reference.</p>' + legs + '</div>' + act +
+          '<div class="card"><div class="card-head"><h4>' + icon('history') + ' File history</h4></div><div class="card-body"><ul class="timeline">' + (f.history || []).slice().reverse().map(function (h) { var u = s.users.find(function (x) { return x.id === h.by; }); return '<li class="done"><span class="tl-dot"></span><div><b>' + esc(h.text) + '</b><div class="text-xs text-muted">' + O.fmt.dateTime(h.at) + (u ? ' · ' + esc(u.name) : '') + '</div></div></li>'; }).join('') + '</ul></div></div></div>' +
+        '<aside class="col gap-4"><div class="card card-pad"><h4>' + icon('file-text') + ' Application</h4><dl class="kv"><dt>Application</dt><dd><a href="#/M9-03/' + f.appId + '">' + f.appId + '</a></dd><dt>Status</dt><dd>' + (a.status ? ui.chip(O.workflow.status(a.status).label, O.workflow.status(a.status).chip) : '—') + '</dd><dt>Case</dt><dd>' + esc(f.caseId || '—') + '</dd><dt>Tier</dt><dd>' + (O.tierTag ? O.tierTag(svc.tier) : '') + '</dd><dt>Time</dt><dd>' + esc(svc.slaText) + '</dd><dt>Fee</dt><dd>' + esc(svc.feeText || '—') + '</dd><dt>Validity</dt><dd>' + esc(svc.validity || '—') + '</dd><dt>Law</dt><dd>' + esc(svc.legal || '—') + '</dd></dl></div>' +
+          '<div class="card card-pad"><h4>' + icon('landmark') + ' ' + esc(off.short) + '</h4><dl class="kv"><dt>Office</dt><dd>' + esc(off.name) + '</dd>' + (om.desk ? '<dt>Desk</dt><dd>' + esc(om.desk) + '</dd>' : '') + (om.submit ? '<dt>How to submit</dt><dd>' + esc(om.submit) + '</dd>' : '') + (om.copies ? '<dt>Copies</dt><dd>' + om.copies + '</dd>' : '') + (om.turnaround ? '<dt>Turnaround</dt><dd>' + esc(om.turnaround) + '</dd>' : '') + '</dl></div>' + pack + '</aside></div>';
+    },
+    mount: function (ctx, root) {
+      var id = ctx.params.id, done = function (t, m) { ui.toast(t, m, 'ok'); O.router.refresh(); };
+      O.on(root, 'click', '[data-off-deliver]', function () {
+        var dn = O.$('[data-off-diary]', root).value.trim(); if (dn.length < 3) { ui.toast('Diary number needed', 'Write the receipt number the office gave.', 'warn'); return; }
+        O.store.update(function (s) { E().offline.deliver(s, id, { method: O.$('[data-off-method]', root).value, diaryNo: dn }); }, { action: 'Offline file delivered', target: id });
+        done('Delivery recorded', 'The investor sees it in the application tracker.');
+      });
+      O.on(root, 'click', '[data-off-lookup]', function () {
+        var f = E().offline.get(O.store.get(), id), off = O.agency(E().offline.leg(f).office);
+        O.simulate({ system: 'lookup', title: off.short + ' status lookup', subtitle: 'Public status page (simulated)', steps: ['Searching for the PPA file…', 'Concurrence found'], result: 'Concurred' }).then(function () { var t = O.$('[data-off-text]', root); if (t) t.value = 'Concurrence given — confirmed on the ' + off.short + ' status lookup'; });
+      });
+      O.on(root, 'click', '[data-off-outcome]', function () {
+        var t = O.$('[data-off-text]', root).value.trim(); if (t.length < 3) { ui.toast('Outcome needed', 'Say what the office did.', 'warn'); return; }
+        O.store.update(function (s) { E().offline.outcome(s, id, { text: t, ref: O.$('[data-off-ref]', root).value.trim() }); }, { action: 'Offline step recorded', target: id });
+        done('Step recorded', 'The file moved to the next step.');
+      });
+      O.on(root, 'click', '[data-off-close]', function () {
+        O.simulate({ system: 'scan', title: 'Scanning the decision', steps: ['Scanning the signed decision…', 'Adding it to the Entity Locker…'], result: 'Uploaded' }).then(function () {
+          O.store.update(function (s) { E().offline.close(s, id); }, { action: 'Offline decision uploaded', target: id });
+          done('Decision uploaded', 'It is in the investor\'s Entity Locker; the application is approved.');
+        });
+      });
+      O.on(root, 'click', '[data-off-stall]', function () {
+        O.store.update(function (s) { E().offline.raiseIssue(s, id); }, { action: 'Offline file raised as an issue', target: id });
+        done('Issue raised (L1)', 'The NSWIIF Manager sees it in Issue escalation and can move it to L2.');
+      });
+    }
+  });
 })(window.OSSC);

@@ -90,6 +90,7 @@
         { icon: 'layout-dashboard', label: 'Dashboard', href: '#/cm', task: '*' },
         { icon: 'briefcase-business', label: 'My cases', href: '#/cm/cases', task: '*' },
         { icon: 'handshake', label: 'Aftercare requests', href: '#/cm/aftercare', task: 'aftercare' },
+        { icon: 'truck', label: 'Offline coordination', href: '#/cm/offline', task: 'offline' },
         { icon: 'siren', label: 'Issue escalation (L1)', href: '#/M15-04?lvl=1', task: 'escalation' } ] },
       { label: 'Active case', items: [
         { icon: 'panel-top-open', label: 'Case overview', href: '#/cm/case' },
@@ -208,7 +209,7 @@
     if (!p) return '';
     if (key === 'unread') { var n = O.notify.unreadCount(s, p); return n ? n : ''; }
     if (key === 'apps') { return s.applications.filter(function (a) { return (p.businesses || []).indexOf(a.businessId) > -1; }).length || ''; }
-    if (key === 'queue') { return s.applications.filter(function (a) { return (p.role === 'manager' || a.agency === p.agency) && O.workflow.isOpen(a.status); }).length || ''; }
+    if (key === 'queue') { return s.applications.filter(function (a) { return (p.role === 'manager' || (a.agency === p.agency && !a.offline)) && O.workflow.isOpen(a.status); }).length || ''; }
     return '';
   }
 
@@ -216,7 +217,7 @@
   function orgSwitcher() {
     var cur = O.store.get().session.orgId || 'DOI';
     return '<label class="org-switch" title="Participating organisation (demonstration: switch freely; production: authorised organisations only)">' + icon('building-2', 'ic-sm') +
-      '<select data-org-switch>' + O.data.agencies.filter(function (a) { return !a.extra && a.active !== false; }).map(function (a) { return '<option value="' + a.id + '"' + (a.id === cur ? ' selected' : '') + '>' + esc(a.name) + ' (' + esc(a.short) + ')</option>'; }).join('') + '</select></label>';
+      '<select data-org-switch>' + O.data.agencies.filter(function (a) { return !a.extra && a.active !== false; }).concat(O.HOST_DESK ? [O.HOST_DESK] : []).map(function (a) { return '<option value="' + a.id + '"' + (a.id === cur ? ' selected' : '') + '>' + esc(a.name) + ' (' + esc(a.short) + ')</option>'; }).join('') + '</select></label>';
   }
 
   function appShell(def, ctx, body) {

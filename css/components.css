@@ -68,6 +68,7 @@
 .tclock.green .tc-top { color: var(--ok); } .tclock.green .tc-fill { background: var(--ok); }
 .tclock.amber .tc-top { color: var(--warn); } .tclock.amber .tc-fill { background: #f29900; }
 .tclock.red .tc-top { color: var(--bad); } .tclock.red .tc-fill { background: var(--bad); }
+.tclock.nostd .tc-top { color: var(--bad); } .tclock.nostd .tc-bar { background: repeating-linear-gradient(90deg, #f3c7c4, #f3c7c4 6px, transparent 6px, transparent 10px); }
 .tclock.paused .tc-top { color: var(--idle); } .tclock.paused .tc-fill { background: repeating-linear-gradient(45deg, #9aa3af, #9aa3af 4px, #c4cad3 4px, #c4cad3 8px); }
 .tclock.stopped .tc-top { color: var(--text-2); } .tclock.stopped .tc-fill { background: var(--blue-500); }
 

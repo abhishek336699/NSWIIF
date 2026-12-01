@@ -247,7 +247,7 @@
     var created = draft.services.filter(function (svcId) { return !dup(svcId); }).map(function (svcId) {
       var svc = O.service(svcId);
       var a = { id: E.nextAppId(s), businessId: draft.businessId, sector: ((s.businesses || []).find(function (b) { return b.id === draft.businessId; }) || {}).sector, serviceId: svcId, agency: svc.agency, status: 'draft',
-        submittedAt: s.meta.today, clock: { start: null, standard: svc.standard, pauses: [], stoppedAt: null },
+        submittedAt: s.meta.today, clock: { start: null, standard: svc.standard, noStd: !!svc.noStd, pauses: [], stoppedAt: null },
         assignedTo: null, priority: 'normal', timeline: [], queries: [], flags: [], docs: (draft.docs[svcId] || []).slice(),
         form: O.clone(draft.data), bundle: draft.id, paymentId: pay.id,
         planId: draft.planId || null, cafId: draft.id, orgId: svc.agency, formData: (parts[svcId] || {}).fields || {}, docTypes: (parts[svcId] || {}).docTypes || [], docMap: (parts[svcId] || {}).docMap || {} };
@@ -337,7 +337,7 @@
     else if (app.serviceId === 'IRD-PAN') num = '61' + Math.floor(Math.random() * 9000000 + 1000000);
     else num = (CERT_PREFIX[app.serviceId] || app.agency) + '-2083-' + Math.floor(Math.random() * 9000 + 1000);
     var doc = { id: O.uid('d'), businessId: app.businessId, type: 'cert-' + app.serviceId, title: svc.output.replace(/\s*\(.*\)$/, ''), issuer: O.agency(app.agency).name,
-      number: num, issued: s.meta.today, expiry: /renew|licence|permit|visa/i.test(svc.output) ? O.isoDate(new Date(O.parseDate(s.meta.today).setFullYear(O.parseDate(s.meta.today).getFullYear() + 1))) : null,
+      number: num, issued: s.meta.today, expiry: svc.validityYears ? O.isoDate(new Date(O.parseDate(s.meta.today).setFullYear(O.parseDate(s.meta.today).getFullYear() + svc.validityYears))) : /renew|licence|permit|visa/i.test(svc.output) ? O.isoDate(new Date(O.parseDate(s.meta.today).setFullYear(O.parseDate(s.meta.today).getFullYear() + 1))) : null,
       status: 'issued', kind: 'issued', appId: app.id, qr: true, usedIn: [] };
     s.documents.unshift(doc);
     app.outputDocId = doc.id;
