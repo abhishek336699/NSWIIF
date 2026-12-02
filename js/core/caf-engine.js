@@ -79,7 +79,9 @@
     return out;
   }
   function value(d, pf, key) { return d.data[key] != null ? d.data[key] : (pf[key] ? (pf[key][0] == null ? '' : pf[key][0]) : ''); }
-  function visible(fd, d, pf) { if (!fd.showIf) return true; var ref = fd.svc ? fd.svc + '.' + fd.showIf.field : fd.showIf.field; return value(d, pf, ref) === fd.showIf.equals; }
+  /* fd.onlyFor: sectors the field applies to (e.g. hotel beds only for tourism projects, Dec 2026) */
+  function sectorOk(fd, d) { if (!fd.onlyFor) return true; var st = O.store && O.store.peek && O.store.peek(), b = st && (st.businesses || []).find(function (x) { return x.id === d.businessId; }); return !b || fd.onlyFor.indexOf(b.sector) > -1; }
+  function visible(fd, d, pf) { if (!sectorOk(fd, d)) return false; if (!fd.showIf) return true; var ref = fd.svc ? fd.svc + '.' + fd.showIf.field : fd.showIf.field; return value(d, pf, ref) === fd.showIf.equals; }
 
   function check(fd, v) {
     var r = fd.validation || {}, s = String(v == null ? '' : v).trim();
@@ -112,5 +114,5 @@
     });
     return out;
   }
-  O.caf = { build: build, steps: steps, prefill: prefill, known: known, value: value, visible: visible, check: check, validate: validate, split: split };
+  O.caf = { build: build, steps: steps, prefill: prefill, known: known, sectorOk: sectorOk, value: value, visible: visible, check: check, validate: validate, split: split };
 })(window.OSSC);

@@ -27,7 +27,7 @@
      Speeds: 0.5× (default, for a live presentation) · 0.75× · 1× · 2× · 4×. 1× is the
      earlier timing; PACE keeps the earlier 0.85 adjustment. Only the player
      uses these: the application's own speed is unchanged. */
-  var SPEEDS = [0.5, 0.75, 1, 2, 4], DEFAULT_SPEED = 0.5, SPEED_KEY = KEY + '-speed2';
+  var SPEEDS = [0.5, 0.75, 1, 2, 4], DEFAULT_SPEED = 0.75, SPEED_KEY = KEY + '-speed3';
   var PACE = 0.85;
   var TIMING = {
     typeChar: 38, typeCharFast: 14,   /* typing, per letter */
@@ -40,7 +40,8 @@
     between: 500,                     /* between two steps */
     readPerWord: 260, minHold: 2600, maxHold: 7000 /* holding time on each step, from its caption */
   };
-  function dur(ms) { return Math.round(ms / (((st && st.speed) || DEFAULT_SPEED) * PACE)); }
+  /* fast-forward (Next): every wait shrinks to at most 0.15 s, enough for the screens and the store to keep up */
+  function dur(ms) { if (st && st.turbo) return Math.min(ms, 150); return Math.round(ms / (((st && st.speed) || DEFAULT_SPEED) * PACE)); }
   /* AI text (chat streaming, agent steps, AI form filling) follows the playback speed while a journey plays */
   function aiPace() { if (O.ai) O.ai.pace = st ? 1 / (st.speed || DEFAULT_SPEED) : 1; }
   var skipHold = false, hist = [];
@@ -143,8 +144,29 @@
     bar.classList.remove('aside');
     var r = el.getBoundingClientRect(), d = bar.getBoundingClientRect();
     if (!overlaps(r, d)) return;
-    var before = r.top; window.scrollBy({ top: r.bottom - d.top + 24, behavior: 'smooth' }); await nap(dur(TIMING.scrollSettle + 200)); r = el.getBoundingClientRect();
+    var before = r.top; await scrollBy(r.bottom - d.top + 24); r = el.getBoundingClientRect();
     if (r.top === before || overlaps(r, bar.getBoundingClientRect())) bar.classList.add('aside');
+  }
+  /* paced scrolling of the page by dy pixels */
+  async function scrollBy(dy) {
+    var sp = document.scrollingElement || document.documentElement, from = sp.scrollTop, to = Math.max(0, Math.min(sp.scrollHeight - sp.clientHeight, from + dy));
+    if (Math.abs(to - from) < 3) return;
+    var total = dur(TIMING.scroll), done = 0;
+    while (done < total && st) { if (st.paused) { await held(); continue; } if (st.jump != null) return; var t0 = Date.now(); await sleep(16); done += Date.now() - t0; var k = Math.min(1, done / total), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; sp.scrollTop = from + (to - from) * e; }
+    sp.scrollTop = to;
+  }
+  /* nothing on the page may hide under the Demo pill: scroll it clear, or move the pill aside (Dec 2026) */
+  function underPill() {
+    if (!bar || !bar.isConnected) return false;
+    var d = (bar.querySelector('.pl-pill') || bar).getBoundingClientRect(), pts = [[d.left + 12, d.top + 8], [d.right - 12, d.top + 8], [(d.left + d.right) / 2, (d.top + d.bottom) / 2], [d.left + 12, d.bottom - 8], [d.right - 12, d.bottom - 8]];
+    return pts.some(function (p) { return document.elementsFromPoint(p[0], p[1]).some(function (el) { return !bar.contains(el) && !el.classList.contains('player-cursor') && el.closest('.view') && !el.children.length && (el.textContent || '').trim(); }); });
+  }
+  async function clearView(o) {
+    if (!underPill()) return;
+    if (o && o.paused) { bar.classList.add('aside'); return; } /* paused: the screen stays exactly as it is; the pill moves */
+    var sp = document.scrollingElement || document.documentElement, d = (bar.querySelector('.pl-pill') || bar).getBoundingClientRect();
+    if (sp.scrollTop + sp.clientHeight < sp.scrollHeight - 8) { await scrollBy(innerHeight - d.top + 24); if (!underPill()) return; }
+    bar.classList.add('aside');
   }
   function ripple() {
     var c = ensureCursor(), r = document.createElement('span'); r.className = 'player-ripple';
@@ -176,6 +198,7 @@
       el.focus(); el.value = '';
       var per = Math.max(8, dur(o.fast ? TIMING.typeCharFast : TIMING.typeChar));
       if (el.type === 'date') { el.value = text; el.dispatchEvent(new Event('input', { bubbles: true })); } /* a date can only be set whole */
+      else if (st && st.turbo) { el.value = text; el.dispatchEvent(new Event('input', { bubbles: true })); await sleep(450); /* forms save typed text after 0.4 s */ }
       else for (var i = 0; i < text.length; i++) { await gate(); el.value += text[i]; el.dispatchEvent(new Event('input', { bubbles: true })); await sleep(per); }
       el.dispatchEvent(new Event('change', { bubbles: true }));
       if (o.enter) { var f = el.closest('form'); if (f) f.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); }
@@ -290,10 +313,12 @@
   };
 
   /* ---------- Run state ---------- */
-  function save() { ss(KEY, st ? { id: st.id, i: st.i, speed: st.speed, next: !!st.next, chain: !!st.chain } : null); }
+  function save() { ss(KEY, st ? { id: st.id, i: st.i, speed: st.speed, next: !!st.next, chain: !!st.chain, turbo: !!st.turbo, aiInstant: !!st.aiInstant } : null); }
   /* Previous: the data and screen just before each step (in memory, on this page) */
   function snapshot(i) { hist = hist.filter(function (h) { return h.i < i; }); hist.push({ i: i, hash: location.hash, data: JSON.stringify(O.store.get()) }); if (hist.length > 12) hist.shift(); }
+  function endTurbo() { if (!st || !st.turbo) return; st.turbo = false; if (O.ai) O.ai.instant = !!st.aiInstant; aiPace(); }
   async function doJump() {
+    endTurbo();
     var k = st.jump; st.jump = null; skipHold = false;
     var h = hist.find(function (x) { return x.i === k; }); if (!h) return;
     hist = hist.filter(function (x) { return x.i < k; });
@@ -303,7 +328,7 @@
     if (O.demobar) O.demobar.close();
     document.querySelectorAll('.modal-backdrop').forEach(function (m) { m.remove(); });
     if (location.hash !== h.hash) location.hash = h.hash; else if (O.router) O.router.refresh();
-    caption(); await sleep(dur(TIMING.nav));
+    caption(); await sleep(dur(TIMING.nav)); freezeCursor(); if (st.paused) clearView({ paused: true });
   }
   /* the holding time after a step: long enough to read and explain its caption */
   function holdMs(say) { var w = String(say || '').split(/\s+/).filter(Boolean).length; return Math.min(TIMING.maxHold, Math.max(TIMING.minHold, w * TIMING.readPerWord)); }
@@ -355,7 +380,16 @@
   /* pausing stops the cursor where it is */
   function freezeCursor() { if (!cursor || !cursor.isConnected) return; var t = getComputedStyle(cursor).transform; var m = /matrix\(([^)]+)\)/.exec(t); if (!m) return; var v = m[1].split(',').map(parseFloat); cursor.style.transitionDuration = '0ms'; cursor.style.transform = 'translate(' + Math.round(v[4]) + 'px,' + Math.round(v[5]) + 'px)'; }
 
-  async function run() {
+  /* only one journey runs at a time: a new one starts after the old loop (and its step in progress) has ended */
+  var looping = false, loopDone = Promise.resolve();
+  function afterOld(fn) {
+    if (!looping) return fn();
+    st = null; if (O.ai) O.ai.instant = false;
+    document.querySelectorAll('.modal-backdrop').forEach(function (m) { m.remove(); });
+    loopDone.then(fn, fn);
+  }
+  function run() { looping = true; loopDone = runLoop().catch(function () {}).then(function () { looping = false; }); return loopDone; }
+  async function runLoop() {
     var j = JOURNEYS[st.id];
     aiPace();
     while (st && st.i < j.steps.length) {
@@ -368,6 +402,7 @@
       catch (e) {
         if (!st || e.stopped) return;
         if (e.jump) continue;
+        if (st.turbo) { endTurbo(); st.paused = true; }
         var choice = await problem(e.message || String(e));
         if (choice === 'retry') continue;
         if (choice === 'stop') return finish('stopped');
@@ -375,9 +410,11 @@
       if (!st) return;
       if (st.jump != null) continue;
       st.i++; save();
-      if (st.pauseAfter) { st.pauseAfter = false; st.paused = true; freezeCursor(); }
+      if (st.turbo) { endTurbo(); st.paused = true; freezeCursor(); caption(''); clearView({ paused: true }); continue; }
       caption();
-      if (st.i < j.steps.length) { await nap(dur(holdMs(say)), { skippable: true }); await nap(dur(TIMING.between)); }
+      await clearView();
+      if (st.i < j.steps.length) { st.inHold = true; await nap(dur(holdMs(say)), { skippable: true }); await nap(dur(TIMING.between), { skippable: true }); st.inHold = false; }
+      if (st && st.pauseNext) { st.pauseNext = false; st.paused = true; freezeCursor(); caption(''); clearView({ paused: true }); }
     }
     if (st) finish('done');
   }
@@ -417,7 +454,8 @@
     o = o || {};
     var j = JOURNEYS[id]; if (!j) return;
     var shared = O.datafile && O.datafile.info().status === 'connected';
-    var go = function () {
+    var go = function () { afterOld(go2); };
+    var go2 = function () {
       if (!ss(SNAP)) ss(SNAP, O.store.get());
       if (O.demobar) O.demobar.close();
       /* a chained chapter continues from the data the previous chapter left; it only moves the demo clock on */
@@ -443,13 +481,25 @@
   document.addEventListener('click', function (e) {
     if (!st) return;
     if (e.target.closest('.player-dock [data-open-demobar]') && expanded()) { ss(KEY + '-open', null); caption(); return; }
-    if (e.target.closest('[data-pl-pause]')) { st.paused = !st.paused; if (st.paused) freezeCursor(); caption(''); if (!st.paused && pauseResolve) pauseResolve(); }
-    else if (e.target.closest('[data-pl-nextstep]')) { skipHold = true; if (st.paused) { st.paused = false; st.pauseAfter = true; if (pauseResolve) pauseResolve(); } caption(''); }
+    if (e.target.closest('[data-pl-pause]')) { if (st.turbo) return; st.paused = !st.paused; if (st.paused) { freezeCursor(); clearView({ paused: true }); } caption(''); if (!st.paused && pauseResolve) pauseResolve(); }
+    /* Next: the running step finishes at once (its cursor, typing, AI and simulations complete instantly), then the
+       journey waits PAUSED at the start of the next step; Play runs that step. In the holding time after a step,
+       Next simply moves on and waits paused. */
+    else if (e.target.closest('[data-pl-nextstep]')) {
+      if (st.turbo) return;
+      if (st.inHold) { skipHold = true; st.pauseNext = true; caption('Next step — paused'); return; }
+      st.aiInstant = !!(O.ai && O.ai.instant); st.turbo = true; st.paused = false; if (O.ai) O.ai.instant = true;
+      if (cursor) cursor.style.transitionDuration = '0ms';
+      if (pauseResolve) pauseResolve(); caption('Moving to the next step…');
+    }
+    /* Previous: everything in progress stops at once, the data and screen before the previous step come back, and the
+       journey waits PAUSED there; Play runs that step again */
     else if (e.target.closest('[data-pl-prev]')) {
-      var want = st.i - 1, has = function (k) { return hist.some(function (h) { return h.i === k; }); };
+      if (st.turbo) return;
+      var want = st.inHold ? st.i - 1 : st.i - 1, has = function (k) { return hist.some(function (h) { return h.i === k; }); };
       if (!has(want)) want = st.i;
       if (!has(want)) { O.ui.toast('Previous is not available here', 'The journey has just moved to this page; Previous works from the next step on.', 'warn'); return; }
-      st.jump = want; if (pauseResolve) pauseResolve(); caption('Going back to step ' + (want + 1) + '…');
+      st.jump = want; st.paused = true; skipHold = true; freezeCursor(); if (pauseResolve) pauseResolve(); caption('Back to step ' + (want + 1) + ' — paused');
     }
     else if (e.target.closest('[data-pl-toggle]')) { ss(KEY + '-open', expanded() ? null : true); caption(); }
     else if (e.target.closest('[data-pl-speed]')) { st.speed = SPEEDS[(SPEEDS.indexOf(st.speed) + 1) % SPEEDS.length] || DEFAULT_SPEED; ss(SPEED_KEY, st.speed); save(); aiPace(); caption(); }
@@ -462,17 +512,21 @@
     list: function () { return ORDER.map(function (id) { return JOURNEYS[id]; }); },
     play: start,
     running: function () { return !!st; },
+    isPaused: function () { return !!(st && st.paused && !st.turbo); },
+    aborting: function () { return !st || st.jump != null; },
     state: function () { return st ? { id: st.id, i: st.i, speed: st.speed, paused: !!st.paused } : null; },
     SPEEDS: SPEEDS, DEFAULT_SPEED: DEFAULT_SPEED, TIMING: TIMING,
     P: P,
     /* test hook: run a journey without the confirmation and at a given speed */
-    _run: function (id, speed, chain) { ss(SNAP, ss(SNAP) || O.store.get()); ss(KEY + '-open', null); O.store.reset(); prepare(JOURNEYS[id]); st = { id: id, i: 0, speed: speed || 4, paused: false, chain: !!chain }; save(); location.hash = '#/home'; return sleep(500).then(run); }
+    _run: function (id, speed, chain) { return new Promise(function (res) { afterOld(function () { res(_run(id, speed, chain)); }); }); }
   };
+  function _run(id, speed, chain) { return (function () { ss(SNAP, ss(SNAP) || O.store.get()); ss(KEY + '-open', null); O.store.reset(); prepare(JOURNEYS[id]); st = { id: id, i: 0, speed: speed || 4, paused: false, chain: !!chain }; save(); location.hash = '#/home'; return sleep(500).then(run); })(); }
 
   /* Continue a journey after moving to another page */
   function resume() {
     var r = ss(KEY); if (!r || !JOURNEYS[r.id]) return;
-    st = { id: r.id, i: r.i, speed: r.speed || DEFAULT_SPEED, paused: false, chain: !!r.chain };
+    st = { id: r.id, i: r.i, speed: r.speed || DEFAULT_SPEED, paused: !!r.turbo, chain: !!r.chain };
+    if (r.turbo && O.ai) O.ai.instant = !!r.aiInstant;
     setTimeout(run, 900);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(resume, 50); }); else setTimeout(resume, 50);

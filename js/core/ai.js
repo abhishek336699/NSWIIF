@@ -21,6 +21,33 @@
      O.ai.pace: 1 in the application; the journey player raises it (2 at 0.5×) so AI text is shown at reading speed. */
   var BASE_SPEED = 0.75;
   function pace() { return ((O.ai && O.ai.pace) || 1) / BASE_SPEED; }
+  /* While a demo journey is paused, AI text, agent steps and AI form filling stop where they are (Dec 2026) */
+  function paused() { return !!(O.player && O.player.isPaused && O.player.isPaused()); }
+  /* a wait that does not count paused time */
+  function wait(ms) {
+    if (O.ai && O.ai.instant) return Promise.resolve();
+    return new Promise(function (resolve) { var left = ms; (function t() { if (left <= 0) return resolve(); if (paused()) return setTimeout(t, 100); var s = Math.min(left, 100), t0 = Date.now(); setTimeout(function () { left -= Date.now() - t0; t(); }, s); })(); });
+  }
+  /* smooth, paced scrolling of an element into view (follows the demo speed and pauses with it) */
+  function scrollParent(el) { for (var p = el.parentElement; p && p !== document.body; p = p.parentElement) { var cs = getComputedStyle(p); if (/(auto|scroll)/.test(cs.overflowY) && p.scrollHeight > p.clientHeight + 4) return p; } return document.scrollingElement || document.documentElement; }
+  function scrollTo(el, block) {
+    if (!el || !el.isConnected) return Promise.resolve();
+    var sp = scrollParent(el), doc = sp === (document.scrollingElement || document.documentElement);
+    var r = el.getBoundingClientRect(), top = doc ? 0 : sp.getBoundingClientRect().top, h = doc ? innerHeight : sp.clientHeight;
+    var off = block === 'start' ? 80 : block === 'nearest' ? (r.top - top < 80 ? 80 : r.bottom - top > h - 90 ? h - 90 - r.height : r.top - top) : Math.max(60, (h - Math.min(r.height, h - 120)) / 2);
+    var from = sp.scrollTop, to = Math.max(0, Math.min(sp.scrollHeight - sp.clientHeight, from + (r.top - top) - off));
+    if (Math.abs(to - from) < 3) return Promise.resolve();
+    if (O.ai && O.ai.instant) { sp.scrollTop = to; return Promise.resolve(); }
+    var total = Math.min(1400, 320 + Math.abs(to - from) * 0.6) * ((O.ai && O.ai.pace) || 1), done = 0;
+    return new Promise(function (resolve) {
+      (function step() {
+        if (!el.isConnected) return resolve();
+        if (paused()) return setTimeout(step, 100);
+        var t0 = Date.now();
+        requestAnimationFrame(function () { done += Math.max(8, Date.now() - t0); var k = Math.min(1, done / total), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; sp.scrollTop = from + (to - from) * e; if (k < 1) step(); else resolve(); });
+      })();
+    });
+  }
 
   /* Stream text word by word into el (formatted when done) */
   function stream(el, text, opts) {
@@ -31,7 +58,9 @@
     return new Promise(function (resolve) {
       (function tick() {
         if (!el.isConnected) { resolve(); return; }
-        i = Math.min(words.length, i + (opts.chunk || 2));
+        if (paused()) { setTimeout(tick, 100); return; }
+        if (O.ai.instant) i = words.length; /* the demo's Next finishes the text at once */
+        else i = Math.min(words.length, i + (opts.chunk || 2));
         el.innerHTML = md(words.slice(0, i).join('')) + (i < words.length ? '<span class="ai-caret"></span>' : '');
         if (opts.onTick) opts.onTick();
         if (i < words.length) setTimeout(tick, speed); else { el.classList.remove('ai-streaming'); resolve(); }
@@ -67,7 +96,7 @@
         o = o || {}; busy = true; ctl.chips([]);
         var m = add('bot', avatar() + '<div class="ai-bubble"><div class="ai-typing"><span></span><span></span><span></span></div></div>');
         var bubble = O.$('.ai-bubble', m);
-        return sleep(o.instant || O.ai.instant ? 0 : Math.round((o.think || 450) * pace())).then(function () {
+        return wait(o.instant || O.ai.instant ? 0 : Math.round((o.think || 450) * pace())).then(function () {
           if (o.instant) { bubble.innerHTML = '<div class="ai-text">' + md(text) + '</div>'; return; }
           bubble.innerHTML = '<div class="ai-text"></div>';
           return stream(O.$('.ai-text', bubble), text, { onTick: scroll });
@@ -118,6 +147,7 @@
     var lis = O.$$('li', el), i = 0;
     return new Promise(function (resolve) {
       (function next() {
+        if (paused() && el.isConnected) { setTimeout(next, 100); return; }
         if (i > 0) { lis[i - 1].className = 'done'; O.$('.ai-st-ic', lis[i - 1]).innerHTML = icon('circle-check', 'ic-sm'); }
         if (i >= lis.length || !el.isConnected) { resolve(); return; }
         lis[i].className = 'active'; O.$('.ai-st-ic', lis[i]).innerHTML = '<span class="spinner" style="width:14px;height:14px;border-width:2px"></span>';
@@ -127,5 +157,5 @@
     });
   }
 
-  O.ai = { instant: false, pace: 1, BASE_SPEED: BASE_SPEED, timeScale: pace, NAME: NAME, stream: stream, chat: chat, agentSteps: agentSteps, md: md, sleep: sleep, avatar: avatar };
+  O.ai = { instant: false, pace: 1, BASE_SPEED: BASE_SPEED, timeScale: pace, paused: paused, wait: wait, scrollTo: scrollTo, NAME: NAME, stream: stream, chat: chat, agentSteps: agentSteps, md: md, sleep: sleep, avatar: avatar };
 })(window.OSSC);

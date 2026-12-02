@@ -50,6 +50,10 @@
     var sys = SYSTEMS[opts.system] || SYSTEMS.agency;
     var steps = (opts.steps && opts.steps.length ? opts.steps : ['Connecting…', 'Fetching details…']).slice(0, 4);
     var per = Math.floor((MAX_MS - 500) / steps.length); // keep total ≤ 3 s, incl. the result beat
+    /* inside a demo journey the simulation follows the playback speed, pauses with it, and ends at once on Previous */
+    var demo = O.player && O.player.running && O.player.running(), scale = O.ai && O.ai.instant ? 0 : demo ? ((O.ai && O.ai.pace) || 1) : 1;
+    var paused = function () { return demo && O.player.isPaused && O.player.isPaused(); }, aborted = function () { return demo && O.player.aborting && O.player.aborting(); };
+    per = Math.round(per * scale);
 
     var back = document.createElement('div');
     back.className = 'modal-backdrop';
@@ -72,6 +76,8 @@
     return new Promise(function (resolve) {
       var i = 0;
       function tick() {
+        if (aborted()) { back.remove(); resolve(false); return; }
+        if (paused()) { setTimeout(tick, 100); return; }
         if (i > 0) {
           var prev = lis[i - 1];
           prev.className = 'done';
@@ -84,7 +90,7 @@
           setTimeout(tick, per);
         } else {
           O.$('.sim-result', back).classList.remove('hidden');
-          setTimeout(function () { back.remove(); resolve(true); }, 450);
+          (function end(left) { if (aborted()) { back.remove(); resolve(false); return; } if (paused()) return setTimeout(function () { end(left); }, 100); if (left <= 0) { back.remove(); resolve(true); return; } setTimeout(function () { end(left - 100); }, 100); })(Math.round(450 * scale));
         }
       }
       tick();

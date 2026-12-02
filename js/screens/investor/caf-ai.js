@@ -69,8 +69,9 @@
   }
   function order(model, d) {
     var out = [];
-    ['investor', 'entity', 'project', 'financial'].forEach(function (k) { model.sections[k].fields.forEach(function (fd) { out.push({ sec: k, fd: fd }); }); });
-    d.services.forEach(function (svc) { model.sections.service.fields.filter(function (fd) { return fd.svc === svc; }).forEach(function (fd) { out.push({ sec: 'service', fd: fd }); }); });
+    var ok = function (fd) { return !O.caf.sectorOk || O.caf.sectorOk(fd, d); }; /* e.g. hotel beds only on a tourism project's form */
+    ['investor', 'entity', 'project', 'financial'].forEach(function (k) { model.sections[k].fields.filter(ok).forEach(function (fd) { out.push({ sec: k, fd: fd }); }); });
+    d.services.forEach(function (svc) { model.sections.service.fields.filter(function (fd) { return fd.svc === svc && ok(fd); }).forEach(function (fd) { out.push({ sec: 'service', fd: fd }); }); });
     return out;
   }
 
@@ -190,7 +191,8 @@
     var token = {}; running = token;
     var s = O.store.get(), d = draftOf(s, id), model = O.caf.build(d.services), pf = O.caf.prefill(s, d), list = order(model, d);
     var newTotal = list.filter(function (x) { return !((d.ai || {}).reused || {})[x.fd.key]; }).length, done = list.filter(function (x) { return (d.ai || {}).filled && d.ai.filled[x.fd.key]; }).length;
-    var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, O.ai.instant ? 0 : Math.round(ms * (O.ai.timeScale ? O.ai.timeScale() : 1))); }); };
+    /* paced by the AI speed (and the demo speed while a journey plays); stops while the demo is paused */
+    var sleep = function (ms) { return O.ai.wait ? O.ai.wait(Math.round(ms * (O.ai.timeScale ? O.ai.timeScale() : 1))) : new Promise(function (r) { setTimeout(r, O.ai.instant ? 0 : ms); }); };
     (async function () {
       for (var i = 0; i < list.length; i++) {
         if (running !== token || !root.isConnected) return;
@@ -203,7 +205,7 @@
         var sec = row.closest('.ai-sec');
         if (sec && !sec.classList.contains('filling')) { O.$$('.ai-sec.filling', root).forEach(function (x) { x.classList.remove('filling'); x.classList.add('sec-done'); }); sec.classList.add('filling'); }
         var tag = O.$('.ai-tag', row); if (tag) tag.innerHTML = '<span class="spinner" style="width:12px;height:12px;border-width:2px"></span> Extracting…';
-        row.scrollIntoView({ block: 'center', behavior: O.ai.instant ? 'auto' : 'smooth' });
+        if (O.ai.scrollTo) await O.ai.scrollTo(row, 'center'); else row.scrollIntoView({ block: 'center' });
         await sleep(380);
         var v = extract(x.fd, pf, x.sec, { s: O.store.get(), bizId: d.businessId }), single = O.$('[data-single]', row), input = O.$('input:not([type=checkbox]):not([type=radio]), textarea, select', row), multi = O.$('[data-multi]', row);
         if (v != null) {
@@ -223,7 +225,7 @@
       O.$$('.ai-sec.filling', root).forEach(function (x) { x.classList.remove('filling'); x.classList.add('sec-done'); });
       save(id, function (dr) { dr.ai.stage = 'review'; });
       O.router.refresh();
-      setTimeout(function () { var r = O.$('[data-ai-review]'); if (r) r.scrollIntoView({ block: 'center' }); }, 60);
+      setTimeout(function () { var r = O.$('[data-ai-review]'); if (r) { if (O.ai.scrollTo) O.ai.scrollTo(r, 'center'); else r.scrollIntoView({ block: 'center' }); } }, 60);
     })();
   }
 

@@ -67,3 +67,10 @@
 .ai-input.locked input { background: var(--surface-2, #f3f5f8); cursor: not-allowed; }
 .ai-input.locked .ai-send { opacity: .4; pointer-events: none; }
 .ai-chat.compact .ai-choice-list { grid-template-columns: 1fr; }
+
+/* more than five options: three per row (Dec 2026) */
+.ai-choice-list.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ai-choice-list.c3 .ai-opt { min-width: 0; }
+.ai-chat.compact .ai-choice-list.c3 { grid-template-columns: 1fr; }
+@media (max-width: 720px) { .ai-choice-list.c3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 420px) { .ai-choice-list.c3 { grid-template-columns: 1fr; } }

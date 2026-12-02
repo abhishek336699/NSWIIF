@@ -155,7 +155,7 @@
     var c = st.choice, multi = c.type === 'multi', sel = picks || [];
     return '<form class="ai-choice' + (multi ? ' multi' : '') + '" data-choice="' + st.key + '">' +
       '<div class="ai-choice-hint">' + icon(multi ? 'list-checks' : 'circle-dot', 'ic-sm') + (multi ? 'Select <b>all that apply</b> (at least one), then Continue.' : 'Select <b>one</b> option, then Continue.') + '</div>' +
-      '<div class="ai-choice-list">' + c.options(a).map(function (o) {
+      '<div class="ai-choice-list' + (c.options(a).length > 5 ? ' c3' : '') + '">' + c.options(a).map(function (o) {
         return '<label class="ai-opt"><input type="' + (multi ? 'checkbox' : 'radio') + '" name="ch-' + st.key + '" value="' + esc(o.v) + '"' + (sel.indexOf(o.v) > -1 ? ' checked' : '') + '><span><b>' + esc(o.label) + '</b>' + (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</span></label>';
       }).join('') + '</div>' +
       '<div class="ai-choice-foot"><button type="submit" class="btn btn-primary btn-sm" data-choice-go' + (sel.length ? '' : ' disabled') + '>' + icon('arrow-right', 'ic-sm') + 'Continue</button><span class="text-xs text-muted" data-choice-count>' + (multi && sel.length ? sel.length + ' selected' : '') + '</span></div></form>';
