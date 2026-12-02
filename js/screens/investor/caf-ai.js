@@ -53,9 +53,12 @@
 
   /* ---------- Simulated extraction ---------- */
   var SAMPLE = { text: 'As stated in the document', textarea: null, number: '25', money: '250000000', date: '2027-03-01', email: 'info@company.example', tel: '+977 98510 00000' };
-  function extract(fd, pf, sec) {
+  function extract(fd, pf, sec, ctx) {
     if (fd.type === 'textarea' && sec === 'service') return null; /* free-text explanations are not in the documents */
     if (/landArea|startDate/.test(fd.key)) return null;
+    /* a project with a document set (dossier): the values come from its own documents */
+    var dv = ctx && O.dossier ? O.dossier.value(ctx.s, ctx.bizId, fd.key) : null;
+    if (dv != null && dv !== '') { var opts = fd.type === 'yesno' ? ['Yes', 'No'] : fd.options; if (!opts || !opts.length || opts.indexOf(dv) > -1) return dv; }
     var p = pf[fd.key]; if (p && p[0] != null && String(p[0]).trim() !== '') return String(p[0]);
     if (fd.type === 'select') return (fd.options || [])[0] || null;
     if (fd.type === 'multiselect') return (fd.options || [])[0] || null;
@@ -82,7 +85,7 @@
     var stepper = '<div class="card card-pad mb-4">' + ui.hstepper(stages.map(function (l, i) { return { label: l, state: i < si ? 'done' : i === si ? 'current' : '' }; })) + '</div>';
     if (stage === 'docs' || stage === 'processing') {
       var docs = E().docsFor(s, d.businessId), allReq = model.docs.every(function (x) { return x.required === false || d.docs['type:' + x.type]; });
-      return head + stepper + '<div class="card"><div class="card-head"><div><h3>' + icon('files') + ' 1. Supporting documents</h3><span class="text-sm text-muted">The list comes from the form configuration of the selected services. Each document is asked for once.</span></div>' + (stage === 'docs' ? '<button class="btn btn-secondary btn-sm" data-ai-sample>' + icon('wand-sparkles', 'ic-sm') + 'Use the sample documents</button>' : '') + '</div><div class="card-body col gap-2">' +
+      return head + stepper + '<div class="card"><div class="card-head"><div><h3>' + icon('files') + ' 1. Supporting documents</h3><span class="text-sm text-muted">The list comes from the form configuration of the selected services. Each document is asked for once.</span></div>' + (stage === 'docs' ? '<button class="btn btn-secondary btn-sm" data-ai-sample>' + icon('wand-sparkles', 'ic-sm') + (O.dossier && O.dossier.of(O.dossier.biz(s, d.businessId)) ? 'Upload the project documents' : 'Use the sample documents') + '</button>' : '') + '</div><div class="card-body col gap-2">' +
         model.docs.map(function (x) {
           var got = d.docs['type:' + x.type], gd = got && E().doc(s, got), okTypes = (O.data.CAF_DOC_LOCKER[x.type] || []).concat([x.type]), cand = docs.filter(function (z) { return okTypes.indexOf(z.type) > -1; });
           return '<div class="doc-req' + (got ? ' ok' : '') + '"><span class="dr-ic">' + icon(got ? 'circle-check' : 'file-up') + '</span><div class="grow"><b>' + esc(x.label) + '</b> ' + (x.required === false ? '<span class="tag">Optional</span>' : '<span class="tag">Mandatory</span>') +
@@ -119,7 +122,7 @@
     var ai = d.ai || {}, stage = ai.stage || 'docs', model = O.caf.build(d.services);
     function upload(types) {
       return O.simulate({ system: 'agency', title: 'Secure upload', subtitle: 'Saving to your Entity Locker', steps: ['Uploading and scanning for viruses…', 'Saved'], result: types.length + ' document(s) uploaded' }).then(function () {
-        save(id, function (dr, st) { types.forEach(function (t) { var docId = O.uid('d'); st.documents.unshift({ id: docId, businessId: dr.businessId, type: t, title: O.data.CAF_DOCS[t] || t, issuer: 'Uploaded (sample document)', number: t.toUpperCase().replace(/-/g, '').slice(0, 4) + '-' + Math.floor(Math.random() * 9000 + 1000), issued: st.meta.today, status: 'uploaded' }); dr.docs['type:' + t] = docId; }); });
+        save(id, function (dr, st) { types.forEach(function (t) { var docId = O.uid('d'), dd = O.dossier ? O.dossier.doc(st, dr.businessId, t) : null; st.documents.unshift({ id: docId, businessId: dr.businessId, type: t, title: dd ? dd.title : O.data.CAF_DOCS[t] || t, issuer: dd ? dd.issuer : 'Uploaded (sample document)', number: t.toUpperCase().replace(/-/g, '').slice(0, 4) + '-' + Math.floor(Math.random() * 9000 + 1000), issued: st.meta.today, status: 'uploaded' }); dr.docs['type:' + t] = docId; }); });
         O.router.refresh();
       });
     }
@@ -153,7 +156,7 @@
   function fill(id, root) {
     var token = {}; running = token;
     var s = O.store.get(), d = draftOf(s, id), model = O.caf.build(d.services), pf = O.caf.prefill(s, d), list = order(model, d);
-    var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, O.ai.instant ? 0 : ms); }); };
+    var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, O.ai.instant ? 0 : Math.round(ms * (O.ai.pace || 1))); }); };
     (async function () {
       for (var i = 0; i < list.length; i++) {
         if (running !== token || !root.isConnected) return;
@@ -164,9 +167,10 @@
         var tag = O.$('.ai-tag', row); if (tag) tag.innerHTML = '<span class="spinner" style="width:12px;height:12px;border-width:2px"></span> Extracting…';
         row.scrollIntoView({ block: 'center', behavior: O.ai.instant ? 'auto' : 'smooth' });
         await sleep(380);
-        var v = extract(x.fd, pf, x.sec), input = O.$('input:not([type=checkbox]), textarea, select', row), multi = O.$('[data-multi]', row);
+        var v = extract(x.fd, pf, x.sec, { s: O.store.get(), bizId: d.businessId }), single = O.$('[data-single]', row), input = O.$('input:not([type=checkbox]):not([type=radio]), textarea, select', row), multi = O.$('[data-multi]', row);
         if (v != null) {
-          if (multi) { var cb = Array.prototype.slice.call(multi.querySelectorAll('input')).find(function (q) { return q.value === v; }); if (cb) cb.checked = true; }
+          if (single) { var rb = Array.prototype.slice.call(single.querySelectorAll('input')).find(function (q) { return q.value === v; }); if (rb) rb.checked = true; }
+          else if (multi) { var cb = Array.prototype.slice.call(multi.querySelectorAll('input')).find(function (q) { return q.value === v; }); if (cb) cb.checked = true; }
           else if (input && input.tagName === 'SELECT') input.value = v;
           else if (input && input.type === 'date') input.value = v;
           else if (input) { input.value = ''; var step = Math.max(1, Math.ceil(v.length / 24)); for (var j = 0; j < v.length; j += step) { if (running !== token) return; input.value = v.slice(0, j + step); await sleep(18); } }

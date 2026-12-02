@@ -17,12 +17,14 @@
     return esc(text || '').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n• /g, '<br>• ').replace(/\n/g, '<br>');
   }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  /* O.ai.pace: 1 in the application; the journey player raises it (2 at 0.5×) so AI text is shown at reading speed */
+  function pace() { return (O.ai && O.ai.pace) || 1; }
 
   /* Stream text word by word into el (formatted when done) */
   function stream(el, text, opts) {
     opts = opts || {};
     if (O.ai && O.ai.instant) { el.innerHTML = md(text); return Promise.resolve(); } /* test hook */
-    var words = String(text || '').split(/(\s+)/), i = 0, speed = opts.speed || 16;
+    var words = String(text || '').split(/(\s+)/), i = 0, speed = Math.round((opts.speed || 16) * pace());
     el.classList.add('ai-streaming');
     return new Promise(function (resolve) {
       (function tick() {
@@ -63,7 +65,7 @@
         o = o || {}; busy = true; ctl.chips([]);
         var m = add('bot', avatar() + '<div class="ai-bubble"><div class="ai-typing"><span></span><span></span><span></span></div></div>');
         var bubble = O.$('.ai-bubble', m);
-        return sleep(o.instant || O.ai.instant ? 0 : (o.think || 450)).then(function () {
+        return sleep(o.instant || O.ai.instant ? 0 : Math.round((o.think || 450) * pace())).then(function () {
           if (o.instant) { bubble.innerHTML = '<div class="ai-text">' + md(text) + '</div>'; return; }
           bubble.innerHTML = '<div class="ai-text"></div>';
           return stream(O.$('.ai-text', bubble), text, { onTick: scroll });
@@ -117,11 +119,11 @@
         if (i > 0) { lis[i - 1].className = 'done'; O.$('.ai-st-ic', lis[i - 1]).innerHTML = icon('circle-check', 'ic-sm'); }
         if (i >= lis.length || !el.isConnected) { resolve(); return; }
         lis[i].className = 'active'; O.$('.ai-st-ic', lis[i]).innerHTML = '<span class="spinner" style="width:14px;height:14px;border-width:2px"></span>';
-        var ms = O.ai.instant ? 0 : ((steps[i] && steps[i].ms) || opts.ms || 520); i++;
+        var ms = O.ai.instant ? 0 : Math.round(((steps[i] && steps[i].ms) || opts.ms || 520) * pace()); i++;
         setTimeout(next, ms);
       })();
     });
   }
 
-  O.ai = { instant: false, NAME: NAME, stream: stream, chat: chat, agentSteps: agentSteps, md: md, sleep: sleep, avatar: avatar };
+  O.ai = { instant: false, pace: 1, NAME: NAME, stream: stream, chat: chat, agentSteps: agentSteps, md: md, sleep: sleep, avatar: avatar };
 })(window.OSSC);

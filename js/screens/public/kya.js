@@ -31,7 +31,7 @@
       case 'sector': return a.sector ? sectorLabel(a.sector) : null;
       case 'activity': return a.activity || null;
       case 'size': return a.investment ? O.fmt.nprShort(a.investment) + (a.capacity ? ' · ' + O.fmt.num(a.capacity) + ' ' + (a.capacityUnit || unitFor(a.sector)) : '') : null;
-      case 'location': return a.province ? [a.municipality, a.district, a.province].filter(Boolean).join(', ') : null;
+      case 'location': return a.province ? (a.river ? a.river + ' · ' : '') + [a.municipality, a.district, a.province].filter(Boolean).join(', ') : null;
       case 'env': case 'trade': case 'fx': case 'hydro': return (a[key] || []).length ? a[key].map(function (v) { return ((q.options || []).find(function (x) { return x.v === v; }) || {}).label; }).join(', ') : null;
       case 'staff': return a.staff != null ? O.fmt.num(a.staff) + ' staff' + (a.foreignStaff ? ', ' + a.foreignStaff + ' foreign' : ', no foreign staff') : null;
     }
@@ -108,6 +108,10 @@
       chips: function (a) { return O.data.PROVINCES[a.province] || []; },
       parse: function (t, a) { var l = t.toLowerCase(); return (O.data.PROVINCES[a.province] || []).find(function (d) { return l.indexOf(d.toLowerCase()) > -1; }) || null; },
       apply: function (a, v) { a.district = v; if (v === 'Kaski' && !a.municipality) a.municipality = 'Pokhara Metropolitan City'; }, done: function (a) { return !!a.district; } },
+    /* to-be (Dec 2026): the AI site wizard — river, MW and location → forest, park, land and grid checks, answered for the investor */
+    { key: 'site', q: 'location', when: function (a) { return !!(O.data.kyaHydro && O.data.kyaHydro(a) && a.district && O.data.siteCheck); },
+      ask: function (a) { return '**AI site wizard.** Which **river** will the ' + O.fmt.num(a.capacity || 0) + ' MW plant use? With the location in ' + a.district + ', I will check the forest, protected-area, land, grid and DoED licence layers for you — and answer those questions myself.'; },
+      done: function (a) { return !!a.site; } },
     { key: 'land', q: 'land', ask: function () { return Q('land').title; },
       chips: function () { return Q('land').options.map(function (o) { return { value: o.v, label: o.label }; }); },
       parse: function (t) { var o = pickOption(Q('land').options, t); if (o) return o.v; var l = t.toLowerCase(); return /govern/.test(l) ? 'lease_govt' : /lease|rent/.test(l) ? 'lease_private' : /own|buy/.test(l) ? 'own' : /acqui/.test(l) ? 'acquire' : null; },
@@ -136,10 +140,18 @@
     env: { type: 'multi', options: qOpts('env') },
     hydro: { type: 'multi', options: qOpts('hydro') },
     trade: { type: 'multi', options: qOpts('trade') },
-    fx: { type: 'multi', options: qOpts('fx') }
+    fx: { type: 'multi', options: qOpts('fx') },
+    site: { type: 'site', options: function () { return []; } }
   };
   STEPS.forEach(function (st) { if (CHOICE[st.key]) st.choice = CHOICE[st.key]; });
+  function siteHtml(a) {
+    return '<form class="ai-choice ai-site" data-choice="site"><div class="ai-choice-hint">' + icon('map', 'ic-sm') + 'AI site wizard — map checks are simulated in this demo</div>' +
+      '<div class="ai-site-grid"><label class="field mb-0"><span class="text-xs text-muted">River</span><input class="input" data-site-river placeholder="e.g. Lali Khola" autocomplete="off"></label>' +
+      '<div><span class="text-xs text-muted">Capacity</span><div><b>' + O.fmt.num(a.capacity || 0) + ' MW</b></div></div><div><span class="text-xs text-muted">Location</span><div><b>' + esc([a.district, a.province].filter(Boolean).join(', ')) + '</b></div></div></div>' +
+      '<div class="ai-choice-foot"><button type="submit" class="btn btn-primary btn-sm" data-choice-go data-site-go>' + icon('scan-search', 'ic-sm') + 'Run the site checks</button></div></form>';
+  }
   function choiceHtml(st, a, picks) {
+    if (st.key === 'site') return siteHtml(a);
     var c = st.choice, multi = c.type === 'multi', sel = picks || [];
     return '<form class="ai-choice' + (multi ? ' multi' : '') + '" data-choice="' + st.key + '">' +
       '<div class="ai-choice-hint">' + icon(multi ? 'list-checks' : 'circle-dot', 'ic-sm') + (multi ? 'Select <b>all that apply</b> (at least one), then Continue.' : 'Select <b>one</b> option, then Continue.') + '</div>' +
@@ -189,6 +201,25 @@
       if (vals[0] === '__other') { saveDraft(function (x) { x.typeOther = true; }); return bot('Please type what exactly the project will do.'); }
       saveDraft(function (x) { st.apply(x.answers, vals[0], vals[0]); });
       return proceed();
+    }
+    /* AI site wizard: simulated map checks; the forest, park, land and grid answers are filled in */
+    function runSite(river) {
+      var a = draft().answers, r = O.data.siteCheck(a, river);
+      log('user', 'River: ' + river); ctl.user('River: ' + river);
+      return O.simulate({ system: 'gis', title: 'AI site wizard', subtitle: river + ' · ' + O.fmt.num(a.capacity || 0) + ' MW · ' + a.district, steps: ['Placing the intake, headrace and powerhouse on the map…', 'Overlaying forest, community forest and protected-area layers…', 'Checking the cadastre, grid capacity and DoED licence data…'], result: 'Site checks done' }).then(function () {
+        saveDraft(function (x) {
+          var w = x.answers; w.site = r; w.river = river;
+          if (!(w.env || []).length) w.env = ['forest', 'river'].concat(r.parkHa ? ['protected'] : []);
+          if (!w.land && r.privateHa) w.land = 'acquire';
+          x.picks = x.picks || {}; x.picks.hydro = ['ppa'].concat(r.cfugs ? ['cfug'] : []);
+        });
+        return bot('**Site checks — ' + river + ', ' + O.fmt.num(r.mw) + ' MW**\n• **Forest:** ' + r.forestHa + ' ha of forest land on the headworks, roads and camps, of which ' + r.cfHa + ' ha community forest (' + r.cfugs + ' user groups) → forest land use, tree felling and CFUG consent' +
+          '\n• **Protected area:** ' + (r.parkHa ? r.parkHa + ' ha in the ' + r.park + ' → DNPWC consent' : 'none') +
+          '\n• **Land:** ' + r.privateHa + ' ha of private land, about ' + r.households + ' households → land acquisition and compensation' +
+          '\n• **Grid:** ' + r.grid + ' → grid connection and PPA' +
+          '\n• **DoED licence data:** ' + r.licence +
+          '\nI have filled in the land and environment answers for you. A few questions about the business are left.');
+      }).then(proceed);
     }
     function finish() {
       var a = draft().answers, r = E().kya(a); setMode('done', null);
@@ -295,7 +326,7 @@
     });
     /* Choice forms: "None" is exclusive, Continue needs a selection, partial picks are saved */
     host.addEventListener('change', function (e) {
-      var f = e.target.closest('.ai-choice'); if (!f) return;
+      var f = e.target.closest('.ai-choice'); if (!f || f.classList.contains('ai-site')) return;
       var boxes = O.$$('input', f);
       if (f.classList.contains('multi') && e.target.checked) boxes.forEach(function (b) { if (b !== e.target && (e.target.value === 'none' || b.value === 'none')) b.checked = false; });
       var vals = boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.value; });
@@ -307,6 +338,7 @@
       e.preventDefault();
       var d = draft(), k = f.getAttribute('data-choice'), st = stepDef(k);
       if (f.classList.contains('done') || d.mode !== 'guided' || d.step !== k || ctl.isBusy()) return;
+      if (k === 'site') { var river = (O.$('[data-site-river]', f).value || '').trim(); if (!river) { O.$('[data-site-river]', f).focus(); return; } f.classList.add('done'); O.$$('input, button', f).forEach(function (b) { b.disabled = true; }); runSite(river); return; }
       var vals = O.$$('input', f).filter(function (b) { return b.checked; }).map(function (b) { return b.value; });
       if (!vals.length) return;
       f.classList.add('done'); O.$$('input, button', f).forEach(function (b) { b.disabled = true; });
