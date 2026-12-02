@@ -86,13 +86,13 @@
       var list = all.filter(function (a) { return (!q.status || a.status === q.status) && (!q.agency || a.agency === q.agency) && (!q.biz || a.businessId === q.biz); });
       var sel = function (k, label, opts) { return '<select class="select" data-f="' + k + '" style="max-width:220px"><option value="">' + label + ': all</option>' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (q[k] === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>'; };
       var uniq = function (arr) { return arr.filter(function (v, i) { return arr.indexOf(v) === i; }); };
-      var stageLabel = function (svc) { var st = (O.service(svc) || {}).stage; var r = E().ROADMAP.find(function (x) { return x.key === E().roadmapStage(st); }); return r ? r.label : ''; };
+      var stageLabel = function (svc, plan) { var st = (O.service(svc) || {}).stage, a = plan && plan.answers, k = E().roadOf(svc, st, a); var r = E().roadmapFor(a).find(function (x) { return x.key === k; }); return r ? r.label : ''; };
       var tabs = '<div class="tabs mb-4"><button data-href="#/M9-02?tab=applied" class="' + (tab === 'applied' ? 'active' : '') + '">' + icon('send', 'ic-sm') + ' Applied <span class="badge-count">' + all.length + '</span></button><button data-href="#/M9-02?tab=pending" class="' + (tab === 'pending' ? 'active' : '') + '">' + icon('clock', 'ic-sm') + ' Pending <span class="badge-count">' + pend.length + '</span></button></div>';
       var body = tab === 'pending'
         ? '<p class="text-sm text-2">Approvals identified by Know Your Approvals that you have not applied for yet. Start one or several — they will move to <b>Applied</b>.</p><div class="card">' + ui.table([
             { key: 'svc', label: 'Approval', render: function (r) { return '<b>' + esc(O.service(r.item.svc).name) + '</b><div class="text-xs text-muted">' + esc(r.item.why) + '</div>'; } },
             { key: 'ag', label: 'Agency', render: function (r) { return esc(O.agency(O.service(r.item.svc).agency).short); } },
-            { key: 'stg', label: 'Stage', render: function (r) { return esc(stageLabel(r.item.svc)); } },
+            { key: 'stg', label: 'Stage', render: function (r) { return esc(stageLabel(r.item.svc, r.plan)); } },
             { key: 'pl', label: 'Plan / project', render: function (r) { return '<a href="#/M9-04?plan=' + r.plan.id + '">' + r.plan.id + '</a><div class="text-xs text-muted">' + esc(bizName(s, r.plan.businessId)) + '</div>'; } },
             { key: 'st', label: 'Status', render: function (r) { return r.state === 'locked' ? ui.chip('After prior approvals', 'idle', 'lock') : ui.chip('Ready to apply', 'info', 'circle-play'); } },
             { key: 'go', label: '', sort: false, render: function (r) { return '<a class="btn btn-primary btn-sm" href="#/M7-01?plan=' + r.plan.id + '&services=' + r.item.svc + '">' + icon('square-pen', 'ic-sm') + 'Apply</a>'; } }], pend, { emptyTitle: 'Nothing pending', empty: 'Every approval in your plans has been applied for.' }) + '</div>'
@@ -103,7 +103,7 @@
             { key: 'id', label: 'Reference no.', render: function (a) { return O.ui.rippleFor(a.id) + '<b>' + a.id + '</b>'; } },
             { key: 'svc', label: 'Approval', render: function (a) { return esc(svcName(a)) + (u.businesses.length > 1 ? '<div class="text-xs text-muted">' + esc(bizName(s, a.businessId)) + '</div>' : ''); } },
             { key: 'ag', label: 'Agency', render: function (a) { return esc(O.agency(a.agency).short); } },
-            { key: 'stg', label: 'Stage', render: function (a) { return esc(stageLabel(a.serviceId)); } },
+            { key: 'stg', label: 'Stage', render: function (a) { return esc(stageLabel(a.serviceId, (s.plans || []).filter(function (p) { return p.businessId === a.businessId; }).pop())); } },
             { key: 'sub', label: 'Submitted', render: function (a) { return O.fmt.date(a.submittedAt); } },
             { key: 'st', label: 'Status', render: function (a) { return ui.statusChip(a.status); } },
             { key: 'cl', label: 'Time clock', sort: false, render: function (a) { return ui.timeClock(a.clock, { compact: true }); } },
@@ -166,7 +166,7 @@
           '<div class="row gap-2 mt-2">' + ui.chip(st.done + ' approved', 'ok') + ui.chip(st.active + ' applied', 'info') + ui.chip(st.pending + ' pending', 'idle') + '</div></a>';
       }).join('');
       var stIcon = { done: ['badge-check', 'ok', 'Approved'], active: ['loader', 'info', 'Applied'], ready: ['circle-play', 'idle', 'Ready to apply'], locked: ['lock', 'idle', 'After prior approvals'] };
-      var cols = E().ROADMAP.map(function (rm) {
+      var cols = E().roadmapFor(cur.answers).map(function (rm) {
         var items = cur.items.filter(function (i) { return i.road === rm.key; }); if (!items.length) return '';
         return '<div class="rm-col"><div class="rm-head"><b>' + rm.label + '</b><span>' + rm.sub + '</span><span class="rm-count">' + items.length + '</span></div>' + items.map(function (i) {
           var r = E().planItemStatus(s, cur, i), svc = O.service(i.svc), m = stIcon[r.state];
@@ -179,7 +179,7 @@
           '<div class="row gap-2"><a class="btn btn-secondary btn-sm" href="#/M2-04?plan=' + cur.id + '">' + icon('route', 'ic-sm') + 'Roadmap</a>' + (st.pending ? '<a class="btn btn-primary btn-sm" href="#/M7-01?plan=' + cur.id + '">' + icon('square-pen', 'ic-sm') + 'Apply for pending</a>' : '') +
           (locked ? '' : '<button class="btn btn-ghost btn-sm" data-restart="' + cur.id + '">' + icon('rotate-ccw', 'ic-sm') + 'Restart</button><button class="btn btn-ghost btn-sm" data-remove="' + cur.id + '">' + icon('trash-2', 'ic-sm') + 'Remove</button>') + '</div></div>' +
           (locked ? '<p class="text-xs text-muted mt-2 mb-0">' + icon('lock', 'ic-sm') + ' Applications have been started against this plan, so it cannot be removed or restarted. For a new project, use <b>Make a plan</b>.</p>' : '<p class="text-xs text-muted mt-2 mb-0">' + icon('info', 'ic-sm') + ' You can restart or remove this plan until you apply. Once you apply, the approvals stay linked to it.</p>') + '</div>' +
-        '<div class="roadmap">' + cols + '</div>' +
+        '<div class="roadmap' + (E().roadmapFor(cur.answers).length > 3 ? ' rm6' : '') + '">' + cols + '</div>' +
         (cur.conversation && cur.conversation.length ? '<details class="card card-pad"><summary><b>' + icon('message-square-text', 'ic-sm') + ' Know Your Approvals conversation</b> <span class="text-xs text-muted">(' + cur.conversation.length + ' messages)</span></summary><div class="conv">' + cur.conversation.map(function (m) { return '<div class="conv-m ' + m.from + '"><b>' + (m.from === 'user' ? 'You' : 'NSWIIF AI') + '</b> ' + O.ai.md(m.text) + '</div>'; }).join('') + '</div></details>' : '') + '</div></div>';
     },
     mount: function (ctx, root) {

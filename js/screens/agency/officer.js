@@ -112,7 +112,7 @@
           var href = t[0] === 'query' ? '#/M11-02?status=query' : t[0] === 'approved' ? '#/M11-02?status=approved' : '#/M11-02?bucket=' + t[0];
           return '<a class="card card-link kpi" href="' + href + '"><span class="k-label">' + icon(t[2], 'ic-sm') + t[1] + '</span><span class="k-value" style="color:var(--' + (t[3] === 'bad' ? 'bad' : t[3] === 'warn' ? 'warn' : t[3] === 'ok' ? 'ok' : 'blue-800') + ')">' + t[4] + '</span></a>';
         }).join('') + '</div>' + actionPanel(s, p, q) +
-        (noAi.length ? '<div class="due-banner mt-4">' + icon('sparkles') + '<div class="grow"><b>' + noAi.length + ' open case' + (noAi.length > 1 ? 's have' : ' has') + ' not been checked by NSWIIF AI yet.</b> Start AI Scrutiny from the case to get a structured check and suggested queries.</div><a class="btn btn-accent" href="#/M11-03/' + noAi[0].id + '">Open ' + noAi[0].id + '</a></div>' : '') +
+        (noAi.length ? '<div class="due-banner mt-4">' + icon('sparkles') + '<div class="grow"><b>' + noAi.length + ' open case' + (noAi.length > 1 ? 's have' : ' has') + ' not been checked by NSWIIF AI yet.</b> Start AI-Assisted Form Scrutiny from the case to get a structured check and suggested queries.</div><a class="btn btn-accent" href="#/M11-03/' + noAi[0].id + '">Open ' + noAi[0].id + '</a></div>' : '') +
         '<div class="grid mt-4" style="grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);align-items:start">' +
           '<div class="col gap-4"><div class="card"><div class="card-head"><h3>Open cases</h3><span class="text-sm text-muted">' + q.length + ' open · sorted by time left</span></div>' + ui.table([
             { key: 'id', label: 'Case', render: function (a) { return O.ui.rippleFor(a.id) + '<b>' + a.id + '</b>' + (a.priority === 'high' ? ' ' + icon('flag', 'ic-sm') : ''); } },
@@ -214,8 +214,9 @@
       if (tab === 'documents') {
         var view = docs.find(function (d) { return d.id === ctx.query.doc; }) || docs[0];
         var cmp = ctx.query.compare ? (ctx.query.compare.split(',').map(function (id) { return E().doc(s, id); }).filter(Boolean)) : null;
-        centre = '<div class="doc-split"><div class="doc-list">' + cdocs.map(function (x) {
+        centre = manualPanel(a, cdocs, closed) + '<div class="doc-split"><div class="doc-list">' + cdocs.map(function (x) {
           var d = x.doc;
+          if (!d && x.pending) return '<div class="doc-li missing pend">' + icon(x.pending.kind === 'link' ? 'link' : 'clock', 'ic-sm') + '<span>' + esc(x.label) + '<br><span class="text-xs text-muted">' + esc(x.pending.label) + '</span></span></div>';
           if (!d) return '<div class="doc-li missing">' + icon('file-question', 'ic-sm') + '<span>' + esc(x.label) + '<br>' + ui.chip('Not attached', 'bad') + '</span></div>';
           var exp = d.expiry && O.parseDate(d.expiry) < O.parseDate(s.meta.today);
           return '<a href="#/M11-03/' + a.id + '?tab=documents&doc=' + d.id + '" class="doc-li' + (view && d.id === view.id && !cmp ? ' active' : '') + '">' + icon(exp ? 'file-x' : 'file-text', 'ic-sm') + '<span>' + esc(x.extra ? d.title : x.label) + '<br><span class="text-xs text-muted">' + esc(d.number) + (x.extra ? ' · additional' : '') + '</span>' + (exp ? '<br>' + ui.chip('Expired', 'bad') : '') + '</span></a>';
@@ -255,7 +256,7 @@
       if (mgrView) acts = agencyProcessing(s, a, closed);
 
       return O.shell.wsHead(a.id + ' · ' + svc.name, esc(b.name) + ' · received ' + O.fmt.date(a.submittedAt), ui.statusChip(a.status), [{ label: 'Work queue', href: '#/M11-02' }, { label: a.id }]) +
-        (!coi && !closed && !mgrView ? '<div class="coi">' + icon('shield-check') + '<span class="grow">Before working on this case, confirm you have no conflict of interest with ' + esc(b.name) + ' or its promoters.</span><button class="btn btn-secondary btn-sm" data-coi>I declare no conflict of interest</button></div>' : '') +
+        /* Dec 2026: no consent or declaration per form — the officer processes and scrutinises directly */
         (c.state === 'red' && !closed ? ui.alert('bad', 'Time standard breached by ' + (c.used - c.standard) + ' working days', 'A reason is needed before any action. The case has been flagged to your supervisor.') : '') +
         '<div class="case">' +
           '<aside class="col gap-4"><div class="card card-pad"><h4>Application</h4>' + ui.timeClock(a.clock) + '<dl class="kv mt-4"><dt>Organisation</dt><dd>' + esc(O.agency(a.agency).name) + '</dd><dt>Service</dt><dd>' + esc(svc.name) + '</dd>' + (a.cafId ? '<dt>CAF</dt><dd>' + esc(a.cafId) + '</dd>' : '') + (a.planId ? '<dt>Plan</dt><dd>' + esc(a.planId) + '</dd>' : '') + '<dt>Time standard</dt><dd>' + svc.standard + ' days</dd><dt>Assigned</dt><dd>' + esc(who(s, a.assignedTo)) + '</dd><dt>Priority</dt><dd>' + (a.priority === 'high' ? ui.chip('High', 'bad', 'flag') : 'Normal') + '</dd><dt>Payment</dt><dd>' + ui.chip('Fee paid', 'ok', 'circle-check') + '</dd></dl></div>' +
@@ -286,7 +287,17 @@
           O.router.refresh();
         });
       });
-      O.on(root, 'click', '[data-coi]', function () { O.store.update(function (st) { var x = E().app(st, a.id); x.coi = (x.coi || []).concat([p.id]); }, { action: 'Conflict-of-interest declaration', target: a.id }); });
+      /* manual document scrutiny: each document and checklist item ticked by the officer, then recorded */
+      O.on(root, 'change', '[data-mdoc], [data-mchk]', function (e, el) {
+        var k = el.getAttribute('data-mdoc'), i = el.getAttribute('data-mchk');
+        O.store.update(function (st) { var x = E().app(st, a.id); x.manual = x.manual || { docs: {}, checks: {} }; if (k) x.manual.docs[k] = el.checked; else x.manual.checks[i] = el.checked; });
+      });
+      O.on(root, 'click', '[data-mrec]', function () {
+        var nd = 0, nc = 0, cd = E().caseDocs(O.store.get(), a), chk = (O.data.serviceMeta(a.serviceId).checklist || []);
+        O.store.update(function (st) { var x = E().app(st, a.id), m = x.manual = x.manual || { docs: {}, checks: {} }; nd = cd.filter(function (y) { return m.docs[y.type]; }).length; nc = chk.filter(function (c, j) { return m.checks[j]; }).length; m.at = O.store.now(); m.by = p.id;
+          x.timeline.push({ at: O.store.now(), status: x.status, by: p.id, note: 'Manual document scrutiny recorded: ' + nd + ' of ' + cd.length + ' documents and ' + nc + ' of ' + chk.length + ' checklist items checked' }); }, { action: 'Manual document scrutiny', target: a.id });
+        ui.toast('Manual scrutiny recorded', nd + ' documents and ' + nc + ' checklist items checked.', 'ok'); O.router.refresh();
+      });
       O.on(root, 'click', '[data-addnote]', function () { var t = O.$('[data-note]', root).value.trim(); if (t) O.store.update(function (st) { var x = E().app(st, a.id); x.notes = (x.notes || []).concat([{ by: p.id, at: O.store.now(), text: t }]); }); });
       function openQuery(text) {
         var m = ui.modal({ title: 'Raise one consolidated query', size: 'lg', body: ui.alert('info', 'Raise all points together, once', 'A second round of queries is discouraged. The clock pauses when you send.') +
@@ -338,6 +349,16 @@
   });
 
   /* Approve with e-signature (shared with the iPad decision screen) */
+  /* Manual document scrutiny (Dec 2026): the officer opens each document, ticks it and the service checklist */
+  function manualPanel(a, cdocs, closed) {
+    var m = a.manual || { docs: {}, checks: {} }, chk = O.data.serviceMeta(a.serviceId).checklist || [];
+    var nd = cdocs.filter(function (x) { return m.docs[x.type]; }).length, nc = chk.filter(function (c, j) { return m.checks[j]; }).length;
+    return '<div class="card card-pad man-scr mb-3"><div class="row row-between row-wrap gap-2"><h4 class="mb-0">' + icon('clipboard-check') + ' Manual document scrutiny</h4>' + (m.at ? ui.chip('Recorded ' + O.fmt.date(String(m.at).slice(0, 10)) + ' · ' + nd + '/' + cdocs.length + ' documents, ' + nc + '/' + chk.length + ' checks', 'ok', 'circle-check') : ui.chip(nd + '/' + cdocs.length + ' documents · ' + nc + '/' + chk.length + ' checks', 'idle')) + '</div>' +
+      '<p class="text-xs text-muted mb-2">Open each document below, compare it with the form data and tick it; then tick the checklist of this service.</p><div class="man-grid"><div><div class="text-xs text-muted mb-1"><b>Documents</b></div>' +
+      cdocs.map(function (x) { return '<label class="check text-sm"><input type="checkbox" data-mdoc="' + esc(x.type) + '"' + (m.docs[x.type] ? ' checked' : '') + (closed ? ' disabled' : '') + '><span>' + esc(x.extra ? x.doc.title : x.label) + (x.doc ? '' : x.pending ? ' <span class="text-xs text-muted">(' + (x.pending.kind === 'link' ? 'linked in the filing' : 'later stage') + ')</span>' : ' <span class="text-xs" style="color:var(--bad)">(not attached)</span>') + '</span></label>'; }).join('') + '</div>' +
+      '<div><div class="text-xs text-muted mb-1"><b>Checklist</b></div>' + chk.map(function (c, j) { return '<label class="check text-sm"><input type="checkbox" data-mchk="' + j + '"' + (m.checks[j] ? ' checked' : '') + (closed ? ' disabled' : '') + '><span>' + esc(c) + '</span></label>'; }).join('') + '</div></div>' +
+      (closed ? '' : '<button class="btn btn-primary btn-sm mt-3" data-mrec>' + icon('clipboard-check', 'ic-sm') + 'Record manual scrutiny</button>') + '</div>';
+  }
   function approveFlow(appId, p, after) {
     O.simulate({ system: 'esign', title: 'Digital signature', subtitle: p.name + ', ' + O.agency(p.agency).short, steps: ['Reading signing certificate…', 'Signing the decision and certificate…', 'Issuing certificate to the Entity Locker…'], result: 'Approved — certificate issued' }).then(function () {
       var doc;
@@ -386,10 +407,10 @@
 
   function aiPanel(s, a, closed) {
     var r = a.aiReport, org = O.agency(a.agency), svc = O.service(a.serviceId);
-    var h = '<div class="ai-panel card" data-ai-panel><div class="card-head"><h4>' + icon('sparkles') + ' NSWIIF AI scrutiny</h4><span class="tag tag-sim">' + icon('flask-conical', 'ic-sm') + 'Simulated AI</span></div><div class="card-body">';
+    var h = '<div class="ai-panel card" data-ai-panel><div class="card-head"><h4>' + icon('sparkles') + ' AI-Assisted Form Scrutiny</h4><span class="tag tag-sim">' + icon('flask-conical', 'ic-sm') + 'Simulated AI</span></div><div class="card-body">';
     if (!r) return h + '<p class="text-sm">Checks this application against the <b>' + esc(org.short) + '</b> checklist and the <b>' + esc(svc.name) + '</b> metadata: mandatory fields, documents, validity dates, consistency and the project report.</p>' +
       '<p class="text-xs text-muted">Nothing runs until you start it. The result is a recommendation — you decide.</p><div data-ai-run></div>' +
-      (closed ? '' : '<button class="btn btn-primary btn-block" data-ai-start>' + icon('sparkles') + 'Start AI Scrutiny</button>') + '</div></div>';
+      (closed ? '' : '<button class="btn btn-primary btn-block" data-ai-start>' + icon('sparkles') + 'Start AI-Assisted Form Scrutiny</button>') + '</div></div>';
     return h + '<div class="ai-sum ' + (r.findings ? 'bad' : 'ok') + '">' + icon(r.findings ? 'octagon-alert' : 'circle-check', 'ic-sm') + ' ' + (r.findings ? r.findings + ' finding' + (r.findings > 1 ? 's' : '') : 'No findings') + ' · ' + r.verify.length + ' to verify · ' + r.confirmed.length + ' confirmed</div>' +
       '<div class="ai-bubble-plain text-sm" data-ai-summary>' + O.ai.md(r.summary) + '</div>' +
       '<div class="text-xs text-muted mb-2">' + icon('info', 'ic-sm') + ' AI recommendation, not a decision · run ' + r.run + ' · ' + O.fmt.dateTime(r.at) + '</div>' +
@@ -444,7 +465,7 @@
         var a = E().app(s, id);
         if (!a) return ui.empty({ icon: 'search-x', title: 'Application not found', action: '<a class="btn btn-primary" href="#/M11-04">Process application</a>' });
         var r = a.aiReport, closed = !O.workflow.isOpen(a.status);
-        return O.shell.wsHead('AI scrutiny report · ' + a.id, esc(O.service(a.serviceId).name) + ' · ' + esc(biz(s, a.businessId).name), '<a class="btn btn-secondary" href="#/M11-03/' + a.id + '">' + icon('folder-open') + 'Open case</a>', [{ label: 'Process application', href: '#/M11-04' }, { label: a.id }]) +
+        return O.shell.wsHead('AI-Assisted Form Scrutiny report · ' + a.id, esc(O.service(a.serviceId).name) + ' · ' + esc(biz(s, a.businessId).name), '<a class="btn btn-secondary" href="#/M11-03/' + a.id + '">' + icon('folder-open') + 'Open case</a>', [{ label: 'Process application', href: '#/M11-04' }, { label: a.id }]) +
           ui.alert('info', 'AI recommendation — not a decision', 'NSWIIF AI is simulated in this demonstration (rule-based, offline). The officer reviews every finding and decides.') +
           (r ? '<div class="rep-grid mt-4"><div class="rep-main">' + reportSections(r, true) + '</div><aside class="col gap-4"><div class="ai-panel card"><div class="card-head"><h4>' + icon('sparkles') + ' Summary</h4></div><div class="card-body"><div class="ai-sum ' + (r.findings ? 'bad' : 'ok') + '">' + (r.findings ? r.findings + ' findings' : 'No findings') + '</div><p class="text-sm">' + O.ai.md(r.summary) + '</p><p class="text-xs text-muted">Run ' + r.run + ' · ' + O.fmt.dateTime(r.at) + ' · ' + esc(who(s, r.by)) + '</p>' + queryEditor(a, r) + (closed ? '' : '<button class="btn btn-secondary btn-block mt-2" data-ai-start>' + icon('refresh-cw') + 'Run again</button>') + '<div data-ai-run></div></div></div></aside></div>'
             : '<div class="card card-pad mt-4" style="max-width:640px">' + aiPanel(s, a, closed) + '</div>');

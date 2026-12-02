@@ -20,7 +20,7 @@
       ['u-cons', 'M9-01', 'Track each application; answer one query; certificates arrive in the locker'] ] },
     { id: 'B', title: 'Agency officer processes an application', steps: [
       ['u-desk', 'M11-01', 'Agency dashboard for the Department of Industry; open the Nilgiri Cement case'],
-      ['u-desk', 'M11-03', 'Start AI Scrutiny: NSWIIF AI finds an expired lease deed and a capital mismatch'],
+      ['u-desk', 'M11-03', 'Start AI-Assisted Form Scrutiny: NSWIIF AI finds an expired lease deed and a capital mismatch'],
       ['u-desk', 'M11-05', 'Edit the suggested queries and Raise Query; the clock pauses'],
       ['u-cons', 'M10-02', 'Investor replies with a new lease deed from the Entity Locker; clock restarts'],
       ['u-desk', 'M11-03', 'Run NSWIIF AI again on the reply (no findings); approve with e-signature'] ] },
@@ -88,26 +88,26 @@
       ['u-desk', 'TAB-DECIDE', 'iPad: the DoI approving authority approves and e-signs'],
       ['u-case', 'TAB-ISSUES', 'iPad: the senior official escalates an issue and opens a case'],
       ['u-case', 'M15-04', 'Back on the web: the escalation with its history'] ] },
-    /* Hydropower project, to-be (Dec 2026): the green channel — 5 gateways, 9 front-door interactions instead of 39 touch points */
-    { id: 'O', group: 'Hydropower to-be — Lali Khola, 216 MW', groupText: 'The to-be: one front door, one case, one shared clock. 5 gateways, 9 front-door interactions instead of 39 touch points. Agencies keep their decisions; paper offices go through the Case Manager. Every form is AI-assisted.', title: 'Gateway 1 · Start: AI site wizard, one e-filing, single approver', steps: [
-      ['u-cons', 'M2-01', 'Know Your Approvals with the AI site wizard: river, MW and location → forest, park, land and grid checks'],
-      ['u-cons', 'M7-AI', 'One AI-assisted e-filing: investment approval, company, PAN, industry, NRB notice, survey licence, ward letter'],
-      ['u-desk', 'M11-07', 'Invest Nepal consults DoED in the system (the unwritten concurrence, codified), then approves'],
-      ['u-cons', 'HY-02', 'Gateway 1 done inside its 30-day clock'] ] },
-    { id: 'P', group: 'Hydropower to-be — Lali Khola, 216 MW', title: 'Gateway 2 · Site: the green channel with a fixed clock', steps: [
-      ['u-cons', 'M7-AI', 'One filing with the EIA: forest, felling, park, land, local consents, customs'],
-      ['u-desk', 'M12-04', 'Day 21: one joint field check on the iPhone'],
-      ['u-cons', 'HY-02', 'One query pauses the clock; the investor answers once'],
-      ['u-case', 'M15-04', 'Day 60 without the Cabinet decision: automatic escalation to L2'] ] },
-    { id: 'Q', group: 'Hydropower to-be — Lali Khola, 216 MW', title: 'Gateway 3 · Connect: licence, grid and PPA together', steps: [
-      ['u-desk', 'TAB-DECIDE', 'DoED → ministry above 100 MW → licence signed on the iPad'],
-      ['u-cm', 'CM-07', 'NEA grid and PPA lanes with ERC concurrence, inside their limits'],
-      ['u-cm', 'CM-07', 'Financial closure, local-share IPO and the joint COD test'] ] },
-    { id: 'R', group: 'Hydropower to-be — Lali Khola, 216 MW', title: 'Operate: one yearly filing, repatriation in one case', steps: [
-      ['u-cons', 'M7-AI', 'One yearly filing to DoED, DoLOS, MoFE, ERC and SSF'],
-      ['u-desk', 'M11-03', 'Dividend: DoI recommendation and the bank in one case'] ] },
-    { id: 'S', group: 'Hydropower to-be — Lali Khola, 216 MW', title: 'Transfer: one filing, parallel review', steps: [
-      ['u-cm', 'CM-07', 'Share sale, valuation, ERC close-out and handover'],
+    /* Hydropower project, to-be (Dec 2026): 5 gateways, 9 front-door interactions; each chapter shows something new (48 steps in all) */
+    { id: 'O', group: 'Hydropower to-be — Lali Khola, 216 MW', groupText: 'One front door, one case, one shared clock: 9 front-door interactions instead of 39 touch points. Information and documents given in O are reused in every later stage.', title: 'Gateway 1 · Start: AI site wizard, the AI-assisted form, single approver (20 steps)', steps: [
+      ['u-cons', 'M2-01', 'Know Your Approvals with the AI site wizard; the six-stage roadmap'],
+      ['u-cons', 'M7-AI', 'The full AI-assisted form; documents kept in the Entity Locker'],
+      ['u-desk', 'M11-03', 'Invest Nepal: AI-Assisted Form Scrutiny, DoED consultation, approval'],
+      ['u-desk', 'M11-03', 'OCR: manual document scrutiny; NRB records the inward remittance'] ] },
+    { id: 'P', group: 'Hydropower to-be — Lali Khola, 216 MW', title: 'Gateway 2 · Site: paper offices through the Case Manager (10 steps)', steps: [
+      ['u-cons', 'M7-AI', 'Information retrieved, documents from the Entity Locker; only new documents uploaded'],
+      ['u-cm', 'CM-06', 'Case Manager: one paper file per office; diary numbers'],
+      ['u-cm', 'HY-02', 'The office\'s one query pauses the shared clock'],
+      ['u-cm', 'CM-07', 'Decisions scanned into the Entity Locker'] ] },
+    { id: 'Q', group: 'Hydropower to-be — Lali Khola, 216 MW', title: 'Gateway 3 · Connect: parallel licensing, iPad signature, ERC lookup (8 steps)', steps: [
+      ['u-desk', 'M11-03', 'Filed in one step; DoED → ministry above 100 MW'],
+      ['u-desk', 'TAB-DECIDE', 'iPad: the generation licence is e-signed'],
+      ['u-cm', 'CM-07', 'ERC concurrence on the ERC status page'] ] },
+    { id: 'R', group: 'Hydropower to-be — Lali Khola, 216 MW', title: 'Operate: one yearly filing, repatriation in one case (6 steps)', steps: [
+      ['u-cons', 'HY-02', 'One yearly filing fans out to five agencies'],
+      ['u-desk', 'M11-03', 'Dividend: DoI recommends; the bank remits through NRB'] ] },
+    { id: 'S', group: 'Hydropower to-be — Lali Khola, 216 MW', title: 'Transfer: one filing, parallel review, before → after (4 steps)', steps: [
+      ['u-cons', 'HY-02', 'One filing; DoED, ERC and DoI in parallel'],
       ['u-cons', 'HY-01', 'Before → after: 9 front-door interactions instead of 39 touch points'] ] }
   ];
   O.data.JOURNEYS = JOURNEYS;

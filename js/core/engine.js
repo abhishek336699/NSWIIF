@@ -125,12 +125,17 @@
     { key: 'postest', label: 'Post-establishment', sub: 'Approvals after construction or establishment', stages: ['operation', 'aftercare'] }
   ];
   E.roadmapStage = function (stage) { return (E.ROADMAP.find(function (r) { return r.stages.indexOf(stage) > -1; }) || E.ROADMAP[1]).key; };
+  /* Hydropower projects (Dec 2026): six stages of the energy clearances register instead of the three above —
+     Intent, Establishment, Ground, Commissioning, Operate, Exit (O.data.HYDRO_ROADMAP, js/data/hydro-tobe.js) */
+  E.isHydro = function (a) { return !!(a && O.data.kyaHydro && O.data.kyaHydro(a)); };
+  E.roadmapFor = function (a) { return E.isHydro(a) && O.data.HYDRO_ROADMAP ? O.data.HYDRO_ROADMAP : E.ROADMAP; };
+  E.roadOf = function (svc, stage, a) { return E.isHydro(a) && O.hydroStageOf ? O.hydroStageOf(svc, stage) : E.roadmapStage(stage); };
   /* Indicative duration: stages run in sequence, approvals within a stage in parallel */
-  E.roadmapDays = function (items) { return E.ROADMAP.reduce(function (n, rm) { return n + items.filter(function (i) { return E.roadmapStage(i.stage) === rm.key; }).reduce(function (m, i) { return Math.max(m, i.days); }, 0); }, 0); };
+  E.roadmapDays = function (items, a) { return E.roadmapFor(a).reduce(function (n, rm) { return n + items.filter(function (i) { return E.roadOf(i.svc, i.stage, a) === rm.key; }).reduce(function (m, i) { return Math.max(m, i.days); }, 0); }, 0); };
   E.planItems = function (plan) {
     var items = E.kya(plan.answers || {}).items;
     if (plan.approvals && plan.approvals.length) items = items.filter(function (i) { return plan.approvals.indexOf(i.svc) > -1; });
-    return items.map(function (i) { return { svc: i.svc, stage: i.stage, road: E.roadmapStage(i.stage), mandatory: i.mandatory, why: i.why, depends: i.depends, days: i.days }; });
+    return items.map(function (i) { return { svc: i.svc, stage: i.stage, road: E.roadOf(i.svc, i.stage, plan.answers), mandatory: i.mandatory, why: i.why, depends: i.depends, days: i.days }; });
   };
   E.withItems = function (plan) { return plan ? Object.assign({}, plan, { items: E.planItems(plan) }) : null; };
   E.plansFor = function (s, user) { return user ? (s.plans || []).filter(function (p) { return p.userId === user.id; }).map(E.withItems) : []; };

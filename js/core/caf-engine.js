@@ -67,6 +67,17 @@
       'financial.fdiUsd': [inv && fshare ? String(Math.round(inv * fshare / 100 / 133 / 1e5) / 10) : '', 'Know Your Approvals'], 'financial.foreignLoan': [(k.fx || []).indexOf('loan') > -1 ? 'Yes' : 'No', 'Know Your Approvals']
     };
   }
+  /* Information the business already gave (Dec 2026, journeys O–S): values of its earlier SUBMITTED filings, with
+     registry values now on file (company number, PAN …) taking precedence. Empty when there is no earlier filing. */
+  function known(s, d) {
+    var prev = (s.drafts || []).filter(function (x) { return x.businessId === d.businessId && x.status === 'submitted' && x.id !== d.id; });
+    if (!prev.length) return {};
+    var out = {};
+    prev.forEach(function (x) { Object.keys(x.data || {}).forEach(function (k) { var v = x.data[k]; if (v != null && String(v).trim() !== '') out[k] = { v: String(v), from: x.id }; }); });
+    var pf = prefill(s, d);
+    Object.keys(pf).forEach(function (k) { var p = pf[k]; if (!p || p[0] == null || String(p[0]).trim() === '' || p[1] === 'system') return; if (!out[k] || /company register|IRD/.test(p[1])) out[k] = { v: String(p[0]), from: p[1] }; });
+    return out;
+  }
   function value(d, pf, key) { return d.data[key] != null ? d.data[key] : (pf[key] ? (pf[key][0] == null ? '' : pf[key][0]) : ''); }
   function visible(fd, d, pf) { if (!fd.showIf) return true; var ref = fd.svc ? fd.svc + '.' + fd.showIf.field : fd.showIf.field; return value(d, pf, ref) === fd.showIf.equals; }
 
@@ -97,9 +108,9 @@
       m.common.forEach(function (cid) { var def = O.data.CAF_FIELDS[cid]; if (def) fields[def.label] = value(d, pf, cid); });
       m.fields.forEach(function (fd) { var full = Object.assign({ svc: id }, fd); if (visible(full, d, pf)) fields[fd.label] = value(d, pf, id + '.' + fd.fieldId); });
       var docMap = {}; m.docs.forEach(function (t) { if (d.docs['type:' + t]) docMap[t] = d.docs['type:' + t]; });
-      out[id] = { fields: fields, docs: m.docs.map(function (t) { return d.docs['type:' + t]; }).filter(Boolean), docTypes: m.docs.slice(), docMap: docMap };
+      out[id] = { fields: fields, docs: m.docs.map(function (t) { return d.docs['type:' + t]; }).filter(function (x) { return x && !/^(link|later):/.test(x); }), docTypes: m.docs.slice(), docMap: docMap };
     });
     return out;
   }
-  O.caf = { build: build, steps: steps, prefill: prefill, value: value, visible: visible, check: check, validate: validate, split: split };
+  O.caf = { build: build, steps: steps, prefill: prefill, known: known, value: value, visible: visible, check: check, validate: validate, split: split };
 })(window.OSSC);

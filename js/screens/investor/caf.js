@@ -48,14 +48,16 @@
       var row = function (svc, extra) {
         var x = O.service(svc), ex = existing(s, b.id, svc), deps = (O.data.KYA_DEPENDS[svc] || []).filter(function (dep) { var a = existing(s, b.id, dep); return !(a && a.status === 'approved'); });
         var on = !ex && pre.indexOf(svc) > -1;
-        return '<div class="svc-item' + (on ? ' open' : '') + '"><label class="svc-pick' + (ex ? ' taken' : '') + '"><input type="checkbox" data-pick="' + svc + '"' + (ex ? ' disabled' : on ? ' checked' : '') + '><span class="grow"><b>' + esc(x.name) + '</b> ' + (O.tierTag && x.tier ? O.tierTag(x.tier) : '') + (x.channel === 'offline' ? '<span class="tag">' + icon('truck', 'ic-sm') + 'Paper office · Case Manager</span>' : '') + '<span class="text-xs text-muted"> · ' + esc(O.agency(x.agency).name) + ' · ' + esc(x.slaText) + (x.fee ? ' · NPR ' + O.fmt.num(E().feeNpr(x)) : '') + '</span>' +
+        return '<div class="svc-item' + (on ? ' open' : '') + '"><label class="svc-pick' + (ex ? ' taken' : '') + '"><input type="checkbox" data-pick="' + svc + '"' + (ex ? ' disabled' : on ? ' checked' : '') + '><span class="grow"><b>' + esc(x.name) + '</b> ' + (O.tierTag && x.tier ? O.tierTag(x.tier) : '') + (x.channel === 'offline' && !b.greenChannel ? '<span class="tag">' + icon('truck', 'ic-sm') + 'Paper office · Case Manager</span>' : '') + '<span class="text-xs text-muted"> · ' + esc(O.agency(x.agency).name) + ' · ' + esc(x.slaText) + (x.fee ? ' · NPR ' + O.fmt.num(E().feeNpr(x)) : '') + '</span>' +
           (extra ? '<div class="text-xs text-muted">' + esc(extra) + '</div>' : '') + (!ex && deps.length ? '<div class="text-xs dep-note">' + icon('git-branch', 'ic-sm') + ' Usually after: ' + deps.map(function (dd) { return O.service(dd).name; }).join(', ') + '</div>' : '') + '</span>' + stateChip(ex) +
           (ex ? '<a class="text-xs" href="#/M9-03/' + ex.id + '">' + ex.id + '</a>' : '') + '</label>' +
           (ex ? '' : '<div class="svc-docs" data-docs="' + svc + '"><div class="svc-docs-in">' + svcDocs(s, b.id, svc) + '</div></div>') + '</div>';
       };
-      var rec = plan ? E().ROADMAP.map(function (rm) {
-        var items = plan.items.filter(function (i) { return i.road === rm.key; }); if (!items.length) return '';
-        return '<div class="pick-group"><h5>' + esc(rm.label) + ' <span class="text-xs text-muted">' + esc(rm.sub) + '</span></h5>' + items.map(function (i) { return row(i.svc, i.why); }).join('') + '</div>';
+      var rec = plan ? E().roadmapFor(plan.answers).map(function (rm, k) {
+        var items = plan.items.filter(function (i) { return i.road === rm.key; });
+        var info = rm.key === 'intent' && O.data.HYDRO_INTENT ? O.data.HYDRO_INTENT.map(function (x) { return '<div class="pick-info">' + icon('circle-check', 'ic-sm') + '<span><b>' + esc(x.name) + '</b> — ' + esc(x.how) + '</span></div>'; }).join('') : '';
+        if (!items.length && !info) return '';
+        return '<div class="pick-group stage-' + (k % 6) + '"><h5><span class="stage-n">' + (k + 1) + '</span>' + esc(rm.label) + ' <span class="text-xs text-muted">' + esc(rm.sub) + '</span>' + (info && !items.length ? ' <span class="tag">No application needed</span>' : '') + '</h5>' + info + items.map(function (i) { return row(i.svc, i.why); }).join('') + '</div>';
       }).join('') : '';
       var inPlan = plan ? plan.items.map(function (i) { return i.svc; }) : [];
       var others = O.data.services.filter(function (x) { return inPlan.indexOf(x.id) === -1; });
@@ -120,7 +122,7 @@
     }
     if (step === 'review') {
       var parts = O.caf.split(model, d, pf), nf = Object.keys(model.sections).reduce(function (n, k) { return n + model.sections[k].fields.length; }, 0);
-      var offSv = d.services.filter(function (x) { return O.service(x).channel === 'offline'; });
+      var offSv = (s.businesses.find(function (x) { return x.id === d.businessId; }) || {}).greenChannel ? [] : d.services.filter(function (x) { return O.service(x).channel === 'offline'; });
       body = (offSv.length ? ui.alert('info', 'Paper submission handled by your Case Manager', offSv.map(function (x) { var sv = O.service(x), l = (sv.legs || [])[0] || {}; return '<b>' + esc(sv.name) + '</b> → ' + esc(O.agency(l.office || sv.agency).name); }).join('<br>') + '<br>These offices still work on paper. You submit and pay here once; your Case Manager prints the form, delivers the signed copies, follows each office step and uploads the decision to your Entity Locker.', 'truck') : '') +
         (probs.length ? ui.alert('warn', probs.length + ' item(s) to complete before you can submit', '') + '<ul class="fix-list">' + probs.map(function (p) { return '<li><a href="#/M7-02/' + d.id + '?step=' + p.step + '&check=1">' + icon('circle-alert', 'ic-sm') + esc(p.text) + '</a></li>'; }).join('') + '</ul>' : ui.alert('ok', 'Everything is complete', 'Review the information below, then sign the declaration.')) +
         '<p class="text-sm text-2 mt-4">' + icon('link', 'ic-sm') + ' You answered <b>' + nf + '</b> questions instead of <b>' + model.totalRequested + '</b> — shared information was collected once.</p>' +

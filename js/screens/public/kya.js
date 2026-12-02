@@ -223,10 +223,10 @@
     }
     function finish() {
       var a = draft().answers, r = E().kya(a); setMode('done', null);
-      var by = {}; E().ROADMAP.forEach(function (rm) { by[rm.key] = r.items.filter(function (i) { return E().roadmapStage(i.stage) === rm.key; }).length; });
+      var RM = E().roadmapFor(a), byTxt = RM.map(function (rm) { var n = r.items.filter(function (i) { return E().roadOf(i.svc, i.stage, a) === rm.key; }).length; return '\n• ' + rm.label + ': ' + (rm.key === 'intent' && !n ? 'handled inside the NSWIIF' : n); }).join('');
       var ags = r.items.map(function (i) { return i.agency.id; }).filter(function (v, i, x) { return x.indexOf(v) === i; }).length;
-      var txt = 'Thank you. Based on your answers, your project needs **' + r.count + ' approvals** from **' + ags + ' agencies**:\n• Pre-registration: ' + by.prereg + '\n• Pre-establishment: ' + by.preest + '\n• Post-establishment: ' + by.postest +
-        '\nIndicative time: about **' + E().roadmapDays(r.items) + ' working days**; government fees about **' + O.fmt.nprShort(r.totalFee) + '**. ' + (r.route === 'OIBN' ? 'Your project will be handled by the **NSWIIF at Invest Nepal**.' : 'Your project will be handled by the **Department of Industry OSS**.') +
+      var txt = 'Thank you. Based on your answers, your project needs **' + r.count + ' approvals** from **' + ags + ' agencies**:' + byTxt +
+        '\nIndicative time: about **' + E().roadmapDays(r.items, a) + ' working days**; government fees about **' + O.fmt.nprShort(r.totalFee) + '**. ' + (r.route === 'OIBN' ? 'Your project will be handled by the **NSWIIF at Invest Nepal**.' : 'Your project will be handled by the **Department of Industry OSS**.') +
         (r.belowMinFdi ? '\n⚠ Foreign investment must be at least NPR 20 million per project.' : '');
       return bot(txt, { actions: [{ value: 'results', label: 'View my approval roadmap', icon: 'route', primary: true }, { value: 'save', label: 'Save my plan', icon: 'bookmark' }, { value: 'restart', label: 'Start again', icon: 'rotate-ccw' }] });
     }
@@ -439,28 +439,29 @@
       var r = E().kya(a), items = src.plan ? r.items.filter(function (i) { return src.plan.approvals.indexOf(i.svc) > -1; }) : r.items;
       /* every number below is computed from `items` (spec §4.1) */
       var ags = items.map(function (i) { return i.agency.id; }).filter(function (v, i, x) { return x.indexOf(v) === i; });
-      var days = E().roadmapDays(items);
+      var days = E().roadmapDays(items, a);
       var fees = items.reduce(function (n, i) { return n + i.fee; }, 0);
       var st = function (i) { return src.plan ? E().planItemStatus(s, src.plan, i) : { state: 'new' }; };
       var stateChip = function (x) { return x.state === 'done' ? ui.chip('Approved', 'ok', 'circle-check') : x.state === 'active' ? ui.chip('Applied', 'info', 'send') : ''; };
       var route = r.route === 'OIBN' ? ui.alert('ok', 'Handled by the NSWIIF at Invest Nepal', ((a.investment || 0) > 6e9 ? 'Investment of ' + O.fmt.nprShort(a.investment) + ' is above NPR 6 billion.' : 'Energy projects above 200 MW are handled by Invest Nepal.') + ' A case manager coordinates all agencies for you.', 'building-2')
         : ui.alert('info', 'Handled by the Department of Industry One Stop Service', 'Projects up to NPR 6 billion are facilitated by the DoI OSS through the same single window.', 'building');
       if (r.belowMinFdi) route += ui.alert('warn', 'Below the minimum foreign investment', 'Foreign investment must be at least NPR 20 million per project (Department of Industry).');
-      var cols = E().ROADMAP.map(function (rm) {
-        var list = items.filter(function (i) { return E().roadmapStage(i.stage) === rm.key; });
-        return '<div class="rm-col"><div class="rm-head"><b>' + rm.label + '</b><span>' + rm.sub + '</span><span class="rm-count">' + list.length + '</span></div>' +
-          (list.length ? list.map(function (i) { var x = st(i); return '<div class="rm-row"><div class="grow"><b>' + esc(i.service.name) + '</b><div class="text-xs text-muted">' + (O.tierTag && i.service.tier ? O.tierTag(i.service.tier) + ' ' : '') + esc(i.agency.name) + ' · ' + (i.service.noStd ? '<span class="t-red">no published time</span>' : i.days + ' working days') + (i.service.channel === 'offline' ? ' · <span class="chan-off">paper office — Case Manager</span>' : '') + (i.mandatory ? '' : ' · conditional') + '</div><div class="text-xs rm-why">' + esc(i.why) + '</div></div>' + stateChip(x) + '</div>'; }).join('') : '<p class="text-sm text-muted">No approvals at this stage.</p>') +
+      var RM = E().roadmapFor(a), hydro = E().isHydro(a);
+      var intentRows = function (rm) { return rm.key === 'intent' && O.data.HYDRO_INTENT ? O.data.HYDRO_INTENT.map(function (x) { return '<div class="rm-row rm-info"><div class="grow"><b>' + esc(x.name) + '</b><div class="text-xs text-muted">' + O.tierTag(x.tier) + ' ' + esc(x.how) + '</div></div>' + ui.chip('No application', 'idle') + '</div>'; }).join('') : ''; };
+      var cols = RM.map(function (rm) {
+        var list = items.filter(function (i) { return E().roadOf(i.svc, i.stage, a) === rm.key; }), info = intentRows(rm);
+        return '<div class="rm-col"><div class="rm-head"><b>' + rm.label + '</b><span>' + rm.sub + '</span><span class="rm-count">' + list.length + '</span></div>' + info +
+          (list.length ? list.map(function (i) { var x = st(i); return '<div class="rm-row"><div class="grow"><b>' + esc(i.service.name) + '</b><div class="text-xs text-muted">' + (O.tierTag && i.service.tier ? O.tierTag(i.service.tier) + ' ' : '') + esc(i.agency.name) + ' · ' + (i.service.noStd ? '<span class="t-red">no published time</span>' : i.days + ' working days') + (i.service.channel === 'offline' && !hydro ? ' · <span class="chan-off">paper office — Case Manager</span>' : '') + (i.mandatory ? '' : ' · conditional') + '</div><div class="text-xs rm-why">' + esc(i.why) + '</div></div>' + stateChip(x) + '</div>'; }).join('') : info ? '' : '<p class="text-sm text-muted">No approvals at this stage.</p>') +
           (list.length ? '<button class="btn btn-primary btn-block mt-2" data-apply="' + rm.key + '">' + icon('square-pen', 'ic-sm') + 'Apply</button>' : '') + '</div>';
       }).join('');
       return O.shell.pageHead('Your approval roadmap', esc([a.activity, [a.municipality, a.district, a.province].filter(Boolean).join(', '), src.plan ? 'Plan ' + src.plan.id : 'Not saved yet'].filter(Boolean).join(' · ')), [{ label: 'Home', href: '#/home' }, { label: 'Know Your Approvals', href: '#/M2-01' }, { label: 'Roadmap' }]) +
         '<div class="container col gap-5">' +
-          '<div class="kpi-row kya-kpis">' + ui.kpi({ icon: 'list-checks', label: 'Total approvals required', value: String(items.length), sub: 'in 3 stages' }) +
+          '<div class="kpi-row kya-kpis">' + ui.kpi({ icon: 'list-checks', label: 'Total approvals required', value: String(items.length), sub: 'in ' + E().roadmapFor(a).length + ' stages' }) +
             ui.kpi({ icon: 'hourglass', label: 'Indicative processing time', value: days + ' days', sub: 'working days, stages in sequence' }) +
             ui.kpi({ icon: 'receipt', label: 'Estimated government fees', value: O.fmt.nprShort(fees), sub: 'some fees illustrative' }) +
             ui.kpi({ icon: 'building-2', label: 'Agencies involved', value: String(ags.length), sub: 'one application form for all' }) + '</div>' +
           route +
-          (O.hydroRegister && O.data.kyaHydro && O.data.kyaHydro(a) ? O.hydroRegister.html({ inPlan: items.map(function (i) { return i.svc; }), bizId: src.plan ? src.plan.businessId : null }) : '') +
-          '<section><h3 class="mb-2">' + icon('route') + ' Required approvals</h3><div class="roadmap">' + cols + '</div></section>' +
+          '<section><h3 class="mb-2">' + icon('route') + ' Required approvals' + (hydro ? ' <span class="text-sm text-muted">— six stages of a hydropower project</span>' : '') + '</h3><div class="roadmap' + (RM.length > 3 ? ' rm6' : '') + '">' + cols + '</div></section>' +
           '<section class="card card-pad"><h3 class="mb-2">' + icon('send') + ' Start your applications</h3><p class="text-sm text-2">Choose <b>Apply</b> in a stage to pick one, several or all of its approvals. One Common Application Form covers everything you select; the rest stay in your plan for later.</p>' +
             '<div class="row row-wrap gap-2"><button class="btn btn-primary" data-apply="all">' + icon('square-pen') + 'Apply — choose approvals</button>' + (src.plan ? '' : '<button class="btn btn-secondary" data-save>' + icon('bookmark') + 'Save as my plan</button>') +
             '<button class="btn btn-secondary" data-print>' + icon('download') + 'Download PDF</button><a class="btn btn-ghost" href="#/M2-01">' + icon('message-square-text') + 'Back to the conversation</a><a class="btn btn-ghost" href="#/M2-06">' + icon('git-compare') + 'Compare scenarios</a></div></section>' +
@@ -470,13 +471,14 @@
     mount: function (ctx, root) {
       var src = source(ctx), a = src.answers; if (!a || !a.sector) return;
       var r = E().kya(a), items = src.plan ? r.items.filter(function (i) { return src.plan.approvals.indexOf(i.svc) > -1; }) : r.items;
-      var P = O.charts.PALETTE, colors = { prereg: P[0], preest: P[1], postest: P[2] }, rows = [], start = 0;
-      E().ROADMAP.forEach(function (rm) { var list = items.filter(function (i) { return E().roadmapStage(i.stage) === rm.key; }); list.forEach(function (i) { rows.push({ name: i.service.name + ' (' + i.agency.short + ')', start: start, end: start + i.days, stage: rm.label, key: rm.key }); }); start += list.reduce(function (m, i) { return Math.max(m, i.days); }, 0); });
+      var P = O.charts.PALETTE, RM = E().roadmapFor(a), colors = {}, rows = [], start = 0;
+      RM.forEach(function (rm, k) { colors[rm.key] = P[k % P.length]; });
+      RM.forEach(function (rm) { var list = items.filter(function (i) { return E().roadOf(i.svc, i.stage, a) === rm.key; }); list.forEach(function (i) { rows.push({ name: i.service.name + ' (' + i.agency.short + ')', start: start, end: start + i.days, stage: rm.label, key: rm.key }); }); start += list.reduce(function (m, i) { return Math.max(m, i.days); }, 0); });
       rows.reverse();
-      O.charts.make('#kya-gantt', { legend: { top: 0, data: E().ROADMAP.map(function (x) { return x.label; }) }, grid: { left: 290, right: 30, top: 30, bottom: 30 },
+      O.charts.make('#kya-gantt', { legend: { top: 0, data: RM.map(function (x) { return x.label; }) }, grid: { left: 290, right: 30, top: 30, bottom: 30 },
         tooltip: { formatter: function (p) { var d = rows[p.dataIndex]; return d ? d.name + '<br>' + d.stage + ': working day ' + d.start + ' → ' + d.end : ''; } },
         xAxis: { type: 'value', name: 'working days', nameLocation: 'end' }, yAxis: { type: 'category', data: rows.map(function (d) { return d.name; }), axisLabel: { width: 270, overflow: 'truncate' } },
-        series: [{ type: 'bar', stack: 'g', itemStyle: { color: 'transparent' }, data: rows.map(function (d) { return d.start; }), tooltip: { show: false } }].concat(E().ROADMAP.map(function (rm) {
+        series: [{ type: 'bar', stack: 'g', itemStyle: { color: 'transparent' }, data: rows.map(function (d) { return d.start; }), tooltip: { show: false } }].concat(RM.map(function (rm) {
           return { name: rm.label, type: 'bar', stack: 'g', barWidth: 14, itemStyle: { color: colors[rm.key], borderRadius: 4 }, data: rows.map(function (d) { return d.key === rm.key ? d.end - d.start : 0; }) }; })) });
       O.on(root, 'click', '[data-print]', function () { window.print(); });
       O.on(root, 'click', '[data-save]', function () { authThen(function (u) { var plan; O.store.update(function (s) { plan = E().savePlan(s, s.users.find(function (x) { return x.id === u.id; }), a, { conversation: draft().messages }); s.session.kyaDraft = Object.assign({}, draft(), { planId: plan.id }); }, { action: 'KYA plan saved' }); ui.toast('Plan saved', plan.id + ' is in your Investor Workspace.', 'ok'); O.go('/M2-04?plan=' + plan.id); }); });
@@ -495,7 +497,7 @@
   /* Multiple approval selection for a stage (spec §4.5) */
   function chooseApprovals(plan, stage) {
     var s = O.store.get(), items = E().plan(s, plan.id).items.filter(function (i) { return stage === 'all' || i.road === stage; });
-    var rm = E().ROADMAP.find(function (x) { return x.key === stage; });
+    var rm = E().roadmapFor(plan.answers).find(function (x) { return x.key === stage; });
     var biz = s.businesses.find(function (b) { return b.id === plan.businessId; });
     var rows = items.map(function (i) {
       var x = E().planItemStatus(s, plan, i), taken = x.state === 'done' || x.state === 'active', sv = O.service(i.svc), ag = O.agency(sv.agency), fee = E().feeNpr(sv);

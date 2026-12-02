@@ -24,10 +24,10 @@
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   /* ---------- Central timing (presenter pace) ----------
      Every delay of the player is a TIMING entry (ms at 1×) passed through dur().
-     Speeds: 0.5× (default, for a live presentation) · 1× · 2× · 4×. 1× is the
+     Speeds: 0.5× (default, for a live presentation) · 0.75× · 1× · 2× · 4×. 1× is the
      earlier timing; PACE keeps the earlier 0.85 adjustment. Only the player
      uses these: the application's own speed is unchanged. */
-  var SPEEDS = [0.5, 1, 2, 4], DEFAULT_SPEED = 0.5, SPEED_KEY = KEY + '-speed2';
+  var SPEEDS = [0.5, 0.75, 1, 2, 4], DEFAULT_SPEED = 0.5, SPEED_KEY = KEY + '-speed2';
   var PACE = 0.85;
   var TIMING = {
     typeChar: 38, typeCharFast: 14,   /* typing, per letter */

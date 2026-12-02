@@ -813,3 +813,34 @@ tr.row-flash td { animation: aiFlash 1.6s; }
 @media (max-width: 560px) { .ai-site-grid { grid-template-columns: 1fr; } }
 .gw-3 > .gw-fixed { grid-column: 1 / -1; }
 @media (max-width: 640px) { .gw-count { white-space: normal; flex-wrap: wrap; } .card-head:has(.gw-count) { flex-wrap: wrap; gap: 8px; } }
+
+/* Hydropower: six roadmap stages (Dec 2026) */
+.roadmap.rm6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 1000px) { .roadmap.rm6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .roadmap.rm6 { grid-template-columns: 1fr; } }
+.rm-col:nth-child(4) .rm-head { border-bottom-color: #6250d6; } .rm-col:nth-child(5) .rm-head { border-bottom-color: #e87ba4; } .rm-col:nth-child(6) .rm-head { border-bottom-color: #eda100; }
+.rm-row.rm-info { background: var(--surface-2); border-style: dashed; }
+.pick-info { display: flex; gap: 8px; align-items: flex-start; font-size: var(--fs-sm); color: var(--text-2); padding: 6px 10px; margin-bottom: 4px; background: var(--surface-2); border-radius: var(--r-md); }
+.pick-group h5 .stage-n { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--blue-800); color: #fff; font-size: 12px; margin-right: 8px; }
+.pick-group.stage-1 h5 .stage-n { background: #eb6834; } .pick-group.stage-2 h5 .stage-n { background: #1baf7a; } .pick-group.stage-3 h5 .stage-n { background: #6250d6; } .pick-group.stage-4 h5 .stage-n { background: #e87ba4; } .pick-group.stage-5 h5 .stage-n { background: #eda100; }
+.pick-group.stage-0 h5 .stage-n { background: #2f6cc4; }
+
+/* AI-assisted form: every section its own tinted block; the one NSWIIF AI is filling is highlighted (Dec 2026) */
+.ai-sec { margin: 14px -14px 0; padding: 4px 14px 10px; border-radius: var(--r-lg); border: 1px solid var(--border); border-left: 5px solid #2f6cc4; background: #f5f8fd; transition: background .3s, box-shadow .3s, border-color .3s; }
+.ai-sec.sec-1 { border-left-color: #eb6834; background: #fdf6f2; } .ai-sec.sec-2 { border-left-color: #1baf7a; background: #f2faf6; }
+.ai-sec.sec-3 { border-left-color: #6250d6; background: #f6f4fd; } .ai-sec.sec-4 { border-left-color: #e87ba4; background: #fdf5f8; } .ai-sec.sec-5 { border-left-color: #eda100; background: #fdf8ec; }
+.ai-sec h3 { display: flex; align-items: center; gap: 8px; border-bottom-color: rgba(0,0,0,.06); }
+.ai-sec .ai-sec-live, .ai-sec .ai-sec-ok { display: none; font-size: var(--fs-xs); font-weight: 600; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+.ai-sec.filling { background: #fff; border-color: #6250d6; border-left-color: #6250d6; box-shadow: 0 0 0 3px rgba(98, 80, 214, .18), var(--sh-2); }
+.ai-sec.filling .ai-sec-live { display: inline-flex; gap: 4px; align-items: center; background: #6250d6; color: #fff; animation: aiPulse 1.4s ease-in-out infinite; }
+.ai-sec.sec-done .ai-sec-ok { display: inline-flex; gap: 4px; align-items: center; background: var(--ok-bg); color: #145c2a; }
+.ai-sec .ai-row { margin: 0 -6px 2px; }
+@keyframes aiPulse { 0%, 100% { opacity: 1; } 50% { opacity: .65; } }
+@media (max-width: 640px) { .ai-sec { margin-left: -8px; margin-right: -8px; } .ai-sec h3 { flex-wrap: wrap; } }
+
+.man-scr .man-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 6px 18px; }
+.man-scr .check { margin-bottom: 4px; }
+.doc-li.pend { opacity: .85; }
+
+.ai-row.reused { background: #eef7f0; border-left-color: var(--ok); }
+.ai-row.reused .ai-tag { color: #145c2a; font-weight: 600; }

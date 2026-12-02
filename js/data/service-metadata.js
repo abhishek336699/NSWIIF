@@ -85,7 +85,7 @@
 
     S('DOI-FDI', INV.concat(ENT, FDI, PRJ), [f('fdiInvestor', 'Foreign investor', 'text', 1), f('fdiMode', 'Mode of investment', 'select', 1, { options: ['Cash through banking channel', 'In kind (machinery)', 'Reinvestment'] }),
       f('machineryList', 'Machinery to be brought in kind', 'textarea', 1, { showIf: { field: 'fdiMode', equals: 'In kind (machinery)' } })],
-      ['ibn-approval', 'project-report', 'jv-agreement', 'swift', 'fcc', 'passport'], ['FDI at least NPR 20 million', 'Sector open to foreign investment', 'Investor financial capacity shown (FCC)', 'Shareholding adds up to 100%']),
+      ['ibn-approval', 'project-report', 'jv-agreement', 'fcc', 'passport'], ['FDI at least NPR 20 million', 'Sector open to foreign investment', 'Investor financial capacity shown (FCC)', 'Shareholding adds up to 100%']),
     S('DOI-IND', INV.concat(ENT, PRJ, ['project.products', 'project.capacity', 'project.landType', 'project.landArea', 'project.jobsNepali', 'project.jobsForeign', 'financial.investment']),
       [f('machineryValue', 'Value of machinery (NPR)', 'money', 1, { validation: { min: 0 } }), f('powerKw', 'Electricity load (kW)', 'number', 1, { validation: { min: 0 } })],
       ['ibn-approval', 'incorporation', 'project-report', 'pan', 'fdi-approval', 'env-clearance', 'lease-deed'], ['Company registration valid', 'Land document valid on the date of application', 'Capital in the MoA matches the project report', 'Environmental clearance attached where required']),

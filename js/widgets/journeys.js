@@ -98,15 +98,15 @@
     ] });
 
   O.player.define({ id: 'B', title: 'Agency officer processes an application', start: 'web',
-    summary: 'The Department of Industry officer opens the Nilgiri Cement case, starts AI scrutiny (expired lease deed, capital mismatch), raises one query; the investor replies from the Entity Locker; NSWIIF AI finds nothing more and the officer approves with an e-signature.',
+    summary: 'The Department of Industry officer opens the Nilgiri Cement case, starts AI-Assisted Form Scrutiny (expired lease deed, capital mismatch), raises one query; the investor replies from the Entity Locker; NSWIIF AI finds nothing more and the officer approves with an e-signature.',
     outcome: 'case NSWIIF-2026-004812 was queried, answered and approved; the certificate is in the investor\'s Entity Locker.',
     steps: [
       { say: 'The agency officer opens the Department of Industry dashboard', run: async function (P) { await P.as('u-desk', { org: 'DOI' }); await P.go('#/M11-01', 'Agency dashboard'); await P.sleep(1200); } },
       { say: 'Opens the work queue and the Nilgiri Cement case', run: async function (P) { await P.go('#/M11-02', 'Application work queue'); await P.click({ text: 'NSWIIF-2026-004812', sel: '.view tbody tr' }, { after: 900 }); await coi(P); } },
-      { say: 'Starts AI Scrutiny — NSWIIF AI checks the form, documents and checklist', run: async function (P) { await P.click('[data-ai-start]', { after: 1500 }); await P.wait('[data-ai-raise]', 30000); await P.sleep(1500); } },
+      { say: 'Starts AI-Assisted Form Scrutiny — NSWIIF AI checks the form, documents and checklist', run: async function (P) { await P.click('[data-ai-start]', { after: 1500 }); await P.wait('[data-ai-raise]', 30000); await P.sleep(1500); } },
       { say: 'Reviews the suggested queries and raises one consolidated query; the clock pauses', run: async function (P) { await P.click('[data-ai-raise]', { after: 700 }); await P.click('.modal [data-send]', { after: 1200 }); } },
       { say: 'The investor sees "Action required" and replies with the renewed lease deed', run: async function (P) { await P.as('u-cons', { biz: 'b-nsc' }); await P.go('#/M10-02/NSWIIF-2026-004812'); await P.click('[data-fill]'); await P.click('[data-send]', { after: 1500 }); } },
-      { say: 'The officer runs NSWIIF AI again on the reply: no findings', run: async function (P) { await P.as('u-desk', { org: 'DOI' }); await P.go('#/M11-03/NSWIIF-2026-004812'); await coi(P); await P.click('[data-ai-start]', { after: 1500 }); await P.idle(30000); await P.sleep(1200); } },
+      { say: 'The officer runs AI-Assisted Form Scrutiny again on the reply: no findings', run: async function (P) { await P.as('u-desk', { org: 'DOI' }); await P.go('#/M11-03/NSWIIF-2026-004812'); await coi(P); await P.click('[data-ai-start]', { after: 1500 }); await P.idle(30000); await P.sleep(1200); } },
       { say: 'Approves with a digital signature; the certificate goes to the Entity Locker', run: async function (P) { await P.click('[data-act="approve"]', { after: 1500 }); await P.idle(); await P.sleep(1500); } }
     ] });
 

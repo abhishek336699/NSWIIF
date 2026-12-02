@@ -148,6 +148,52 @@
     dereg: ['Time limits in law: forest, grid, PPA', 'Pending files keep the rules at filing', 'One approver above NPR 6 bn, set in law', 'Codify or drop the DoED concurrence'] };
   O.gatewayOf = function (svcId) { return O.data.HYDRO_GATEWAYS.find(function (g) { return g.services.indexOf(svcId) > -1; }) || null; };
 
+  /* ---------- Approval roadmap and Apply for Services for a hydropower project: the register's six stages ----------
+     (Dec 2026, user's request: Intent · Establish · Ground · Commission · Operate · Exit, mapped as in the
+     clearances register, slide p.19). Services outside the register go by their own stage. */
+  O.data.HYDRO_ROADMAP = [
+    { key: 'intent', label: 'Intent', sub: 'Licence data, route check, DoED concurrence' },
+    { key: 'establish', label: 'Establish', sub: 'Investment approval, company, ward, bank, survey licence' },
+    { key: 'ground', label: 'Ground', sub: 'Environment, forest, park, land, local consents, customs' },
+    { key: 'commission', label: 'Commission', sub: 'Generation licence, grid, PPA, financial closure, IPO' },
+    { key: 'operate', label: 'Operate', sub: 'Commercial operation, royalty, yearly compliance, repatriation' },
+    { key: 'exit', label: 'Exit', sub: 'Share sale, transfer or handover' }
+  ];
+  var BY_STAGE = { setup: 'establish', preconstruction: 'ground', construction: 'commission', operation: 'operate', aftercare: 'operate' };
+  /* approvals a hydro project may need that are not rows of the register, placed as on the as-is journey slide (p.18):
+     work permits and visas under Operate, tax clearance under Exit; the foreign loan consent with financial closure */
+  var EXTRA_STAGE = { 'NRB-LOAN': 'commission', 'DOLOS-WP': 'operate', 'DOLOS-WPR': 'operate', 'IMM-BIZ': 'operate', 'IMM-PROJ': 'operate', 'IMM-RES': 'operate', 'NRB-ROY': 'operate', 'IRD-VAT': 'establish', 'IRD-TCC': 'exit', 'OCR-SHARE': 'exit' };
+  O.hydroStageOf = function (svc, stage) {
+    if (EXTRA_STAGE[svc]) return EXTRA_STAGE[svc];
+    var row = O.data.HYDRO_CLEARANCES.find(function (r) { return r.stage !== 'intent' && r.services.indexOf(svc) > -1; });
+    return row ? row.stage : BY_STAGE[stage || (O.service(svc) || {}).stage] || 'establish';
+  };
+  /* Intent: touch points the NSWIIF now handles itself — no application by the investor */
+  O.data.HYDRO_INTENT = [
+    { name: 'Licence data and route check', how: 'Done by the AI site wizard in Know Your Approvals', tier: 'N' },
+    { name: 'Grid capacity check', how: 'Done by the AI site wizard (NEA grid data)', tier: 'N' },
+    { name: 'DoED concurrence', how: 'Asked by Invest Nepal inside the NSWIIF, 5 working days (was unwritten)', tier: 'N' }
+  ];
+
+  /* ---------- Documents in a green-channel filing ----------
+     A document another approval of the SAME filing issues is linked when issued (not uploaded);
+     a document from a LATER gateway (EIA approval, land deed, licence) is not asked for yet. */
+  O.data.DOC_SOURCE = { 'ibn-approval': 'INVN-FDI', 'fdi-approval': 'INVN-FDI', 'incorporation': 'OCR-REG', 'pan': 'IRD-PAN', 'fdi-record': 'NRB-FDI',
+    'env-clearance': 'MOFE-EIA', 'eia-approval': 'MOFE-EIA', 'lease-deed': 'LAND-ACQ', 'land-docs': 'LAND-ACQ', 'gen-licence': 'DOED-GEN', 'doi-recommendation': 'DOI-REPAT' };
+  if (O.data.CAF_DOC_LOCKER) Object.keys(O.data.DOC_SOURCE).forEach(function (t) { var c = 'cert-' + O.data.DOC_SOURCE[t], l = O.data.CAF_DOC_LOCKER[t] = O.data.CAF_DOC_LOCKER[t] || []; if (l.indexOf(c) === -1) l.push(c); });
+  /* → { kind: 'link'|'later', svc, label } or null */
+  O.docPlan = function (s, d, type) {
+    var b = (s.businesses || []).find(function (x) { return x.id === d.businessId; }); if (!b || !b.greenChannel) return null;
+    var src = O.data.DOC_SOURCE[type]; if (!src) return null;
+    var made = (s.documents || []).some(function (x) { return x.businessId === b.id && x.type === 'cert-' + src; }); if (made) return null;
+    var sv = O.service(src), ag = sv ? O.agency(sv.agency).short : src;
+    if (d.services.indexOf(src) > -1) return { kind: 'link', svc: src, label: 'Issued in this filing by ' + ag + ' — linked automatically' };
+    var order = O.data.HYDRO_GATEWAYS.map(function (g) { return g.key; }), gSrc = O.gatewayOf(src), gNow = O.gatewayOf(d.services[0]);
+    if (gSrc && gNow && order.indexOf(gSrc.key) > order.indexOf(gNow.key)) return { kind: 'later', svc: src, label: 'Not needed yet — comes with ' + gSrc.kicker + ' ' + gSrc.label + ' (' + sv.name + ')' };
+    return null;
+  };
+  O.docMarker = function (v) { var m = /^(link|later):(.+)$/.exec(String(v || '')); return m ? { kind: m[1], svc: m[2] } : null; };
+
   /* ---------- Form definitions for the new services ---------- */
   if (O.data.SERVICE_META && O.data.CAF_DOCS) {
     Object.assign(O.data.CAF_DOCS, { 'royalty-statement': 'Royalty statement (capacity and energy)', 'progress-report': 'Yearly progress report', 'audited-accounts': 'Audited financial statements' });
@@ -251,14 +297,14 @@
     /* the documents the investor uploads: title and who issued or prepared them */
     docs: {
       'project-profile': ['Lali Khola HEP — Project profile (216 MW)', 'Lali Khola Hydropower Ltd.'],
-      'project-report': ['Lali Khola HEP — Detailed Project Report, Rev. 2', 'Lali Khola Hydropower Ltd.'],
+      'project-report': ['Lali Khola HEP — Detailed Project Report, Rev. 2', 'Lali Khola Hydropower Ltd.', { capital: 12600000000, capitalPage: 14 }],
       'concept-note': ['Lali Khola HEP — Concept note and layout', 'Lali Khola Hydropower Ltd.'],
-      'financing-plan': ['Financing plan: NPR 12.6 bn equity, NPR 29.4 bn debt', 'Lali Khola Hydropower Ltd.'],
+      'financing-plan': ['Financing plan: NPR 12.6 bn equity, NPR 29.4 bn debt', 'Lali Khola Hydropower Ltd.', { capital: 12600000000 }],
       'business-plan': ['Business plan and 6-year work schedule to COD', 'Lali Khola Hydropower Ltd.'],
       'bank-reference': ['Bank reference letter for Meridian Hydro Holdings', 'DBS Bank Ltd., Singapore'],
       'fcc': ['Financial credibility certificate of Meridian Hydro Holdings Pte. Ltd.', 'DBS Bank Ltd., Singapore'],
       'id-docs': ['Identity documents of the promoters and authorised signatory', 'Lali Khola Hydropower Ltd.'],
-      'moa': ['Memorandum of Association of Lali Khola Hydropower Ltd.', 'Lali Khola Hydropower Ltd.'], 'aoa': ['Articles of Association of Lali Khola Hydropower Ltd.', 'Lali Khola Hydropower Ltd.'],
+      'moa': ['Memorandum of Association of Lali Khola Hydropower Ltd.', 'Lali Khola Hydropower Ltd.', { capital: 12600000000 }], 'aoa': ['Articles of Association of Lali Khola Hydropower Ltd.', 'Lali Khola Hydropower Ltd.'],
       'site-map': ['Site map: headworks at Num, powerhouse at ward 4 (1:25,000)', 'Lali Khola Hydropower Ltd.'],
       'desk-study': ['Desk study of the Lali Khola reach', 'Lali Khola Hydropower Ltd.'], 'topo-maps': ['Topographic maps of the Lali Khola catchment', 'Survey Department sheets'],
       'hydrology': ['Initial hydrology data, Lali Khola (2011–2025 flows)', 'Lali Khola Hydropower Ltd.'],
@@ -285,7 +331,7 @@
       'monitoring-report': ['Environmental monitoring report FY {fy}', 'Himal Environment and Engineering Consult Pvt. Ltd.'], 'labour-audit': ['Labour audit report FY {fy}', 'Registered labour auditor'],
       'financials': ['Audited financial statements FY {fy}', 'Statutory auditor'], 'audited-accounts': ['Audited financial statements FY {fy}', 'Statutory auditor'],
       'board-resolution': ['Board resolution on the dividend', 'Lali Khola Hydropower Ltd.'], 'tax-clearance': ['Tax clearance certificate', 'Inland Revenue Department'], 'tax-paid': ['Proof of tax paid FY {fy}', 'Inland Revenue Department'],
-      'valuation': ['Valuation report of the plant', 'Independent valuer'], 'sale-deed': ['Handover deed', 'Lali Khola Hydropower Ltd.'], 'share-agreement': ['Share sale agreement: Meridian to Koshi Urja', 'Lali Khola Hydropower Ltd.'],
+      'valuation': ['Valuation report of the plant', 'Independent valuer'], 'sale-deed': ['Handover deed', 'Lali Khola Hydropower Ltd.'], 'share-agreement': function (s, b) { var op = (s.documents || []).some(function (d) { return d.businessId === b.id && d.type === 'cert-NEA-COD'; }); return op ? ['Share sale agreement: Meridian to Koshi Urja', 'Lali Khola Hydropower Ltd.'] : ['Share subscription agreement: Meridian 60%, Koshi Urja 40%', 'Lali Khola Hydropower Ltd.']; },
       'share-transfer-deed': ['Share transfer deed (75.6 million shares)', 'Lali Khola Hydropower Ltd.'],
       'ibn-approval': ['Private investment proposal acknowledgement IN-PIP-2083-0142', 'Invest Nepal'], 'incorporation': ['Company name approval and incorporation papers', 'Office of the Company Registrar'],
       'pan': ['PAN application acknowledgement', 'Inland Revenue Department'], 'swift': ['SWIFT MT103: first equity tranche, USD 38 million', 'DBS Bank Ltd., Singapore'],
@@ -304,7 +350,7 @@
       var b = O.dossier.biz(s, bizId), d = O.dossier.of(b); if (!d) return null;
       var v = d.form[key]; return v == null ? null : String(typeof v === 'function' ? v(s, b) : v);
     },
-    doc: function (s, bizId, type) { var d = O.dossier.of(O.dossier.biz(s, bizId)); var x = d && d.docs[type]; return x ? { title: x[0].replace('{fy}', fy(s, -1)), issuer: x[1] } : null; },
+    doc: function (s, bizId, type) { var bb = O.dossier.biz(s, bizId), d = O.dossier.of(bb); var x = d && d.docs[type]; if (typeof x === 'function') x = x(s, bb); return x ? { title: x[0].replace('{fy}', fy(s, -1)), issuer: x[1], fields: x[2] || null } : null; },
     facts: function (b) { var d = O.dossier.of(b); return d ? d.facts : null; }
   };
 })(window.OSSC);

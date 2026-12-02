@@ -26,7 +26,14 @@
     var used = {}, out = [];
     (app.docTypes && app.docTypes.length ? app.docTypes : m.docs).forEach(function (t) {
       var label = O.data.CAF_DOCS[t] || t;
-      var d = app.docMap && app.docMap[t] ? E.doc(s, app.docMap[t]) : real.find(function (x) { return !used[x.id] && typeOk(x, t); });
+      /* green channel: linked to an approval of the same filing, or not needed until a later gateway */
+      var mk = app.docMap && O.docMarker ? O.docMarker(app.docMap[t]) : null, pend = null;
+      var d = mk ? null : app.docMap && app.docMap[t] ? E.doc(s, app.docMap[t]) : real.find(function (x) { return !used[x.id] && typeOk(x, t); });
+      if (mk) {
+        d = (s.documents || []).find(function (x) { return x.businessId === app.businessId && x.type === 'cert-' + mk.svc; }) || null;
+        var msv = O.service(mk.svc) || { name: mk.svc, agency: mk.svc }, mg = O.gatewayOf ? O.gatewayOf(mk.svc) : null;
+        if (!d) pend = { kind: mk.kind, svc: mk.svc, label: mk.kind === 'link' ? 'Issued in the same filing by ' + O.agency(msv.agency).short + ' (' + msv.name + ') — linked when issued' : 'Not needed at this stage — comes with ' + (mg ? mg.kicker + ' ' + mg.label : 'a later stage') + ' (' + msv.name + ')' };
+      }
       if (!d && !app.cafId && (app.missingDocs || []).indexOf(t) === -1) {
         /* seeded case: the file was attached at submission (no locker record) */
         var h = hash(app.id + t);
@@ -34,7 +41,7 @@
           expiry: (app.expiredDocs || []).indexOf(t) > -1 ? O.clock.addWorkingDays(app.submittedAt || s.meta.today, -15) : null, kind: 'upload' };
       }
       if (d) used[d.id] = true;
-      out.push({ type: t, label: label, doc: d || null });
+      out.push({ type: t, label: label, doc: d || null, pending: pend });
     });
     var extra = real.filter(function (x) { return !used[x.id]; }).map(function (x) { return { type: x.type, label: x.title, doc: x, extra: true }; });
     return out.concat(extra);
@@ -65,14 +72,24 @@
   function evalItem(item, ctx) {
     var t = item.toLowerCase(), a = ctx.app, b = ctx.b;
     if ((a.checkFail || []).some(function (x) { return x.item === item; })) { var cf = a.checkFail.find(function (x) { return x.item === item; }); return { r: 'fail', why: cf.why, query: cf.query }; }
-    if (/fdi at least npr ([\d.]+) million/.test(t)) {
-      var min = +t.match(/fdi at least npr ([\d.]+) million/)[1] * 1e6, fdi = (b.investment || 0) * (b.foreignShare || 0) / 100;
+    /* NRB: the inward remittance (SWIFT message from the bank) against the approved foreign investment */
+    var swift = ctx.docs.find(function (x) { return x.type === 'swift' && x.doc; });
+    if (/banking channel/.test(t) && swift) return { r: 'ok', why: 'SWIFT message attached (' + swift.doc.title + ').' };
+    if (/inflow amount matches/.test(t) && swift && O.dossier && O.dossier.facts(b)) return { r: 'ok', why: 'First tranche (' + swift.doc.title.replace(/^.*?:\s*/, '') + ') is within the approved foreign investment of NPR ' + ((b.investment || 0) * (b.foreignShare || 0) / 100 / 1e9).toFixed(1) + ' bn.' };
+    if (/above npr 6 bn or 200 mw/.test(t)) {
+      var mw = parseFloat((b.profile || {}).capacity) || 0;
+      return (b.investment || 0) > 6e9 || mw > 200 ? { r: 'ok', why: O.fmt.nprShort(b.investment) + (mw ? ', ' + mw + ' MW' : '') + ': above the threshold, so Invest Nepal approves (PPP and Investment Act 2075).' } : { r: 'fail', why: 'Below NPR 6 bn and 200 MW: the Department of Industry approves.', query: 'The project is below NPR 6 billion and 200 MW; please apply to the Department of Industry instead.' };
+    }
+    if (/(fdi|foreign investment) at least npr ([\d.]+) million/.test(t)) {
+      var min = +t.match(/(?:fdi|foreign investment) at least npr ([\d.]+) million/)[1] * 1e6, fdi = (b.investment || 0) * (b.foreignShare || 0) / 100;
       return fdi >= min ? { r: 'ok', why: 'Foreign investment ' + O.fmt.nprShort(fdi) + ' (' + b.foreignShare + '% of ' + O.fmt.nprShort(b.investment) + ').' } : { r: 'fail', why: 'Foreign investment ' + O.fmt.nprShort(fdi) + ' is below NPR ' + (min / 1e6) + ' million.', query: 'The foreign investment stated is below the minimum of NPR ' + (min / 1e6) + ' million. Please confirm the amount.' };
     }
     if (/80% telecom cap/.test(t)) return (b.foreignShare || 0) <= 80 ? { r: 'ok', why: 'Foreign ownership ' + (b.foreignShare || 0) + '%.' } : { r: 'fail', why: 'Foreign ownership ' + b.foreignShare + '% exceeds 80%.', query: 'Foreign ownership of ' + b.foreignShare + '% exceeds the 80% telecom cap. Please submit a revised shareholding structure.' };
     if (/valid/.test(t)) {
       var exp = ctx.docs.filter(function (x) { return x.doc && expired(ctx.s, x.doc); });
       var hit = exp.filter(function (x) { return /land|lease/.test(t) ? /lease|land/.test(x.type) : /passport|contract/.test(t) ? /passport|contract/.test(x.type) : true; });
+      var later = ctx.docs.find(function (x) { return x.pending && x.pending.kind === 'later' && (/land|lease/.test(t) ? /lease|land/.test(x.type) : false); });
+      if (later) return { r: 'ok', why: 'No land document yet: ' + later.pending.label.charAt(0).toLowerCase() + later.pending.label.slice(1) + '.' };
       if (/company registration/.test(t)) return b.companyNo ? { r: 'ok', why: 'Company ' + b.companyNo + ' active in the OCR register (CAMIS).' } : { r: 'verify', why: 'Company number not yet issued.' };
       return hit.length ? { r: 'fail', linked: true, why: hit.map(function (x) { return x.doc.title + ' expired on ' + O.fmt.date(x.doc.expiry); }).join('; ') + '.', query: hit.map(function (x) { return 'The ' + x.doc.title.toLowerCase() + ' (No. ' + x.doc.number + ') expired on ' + O.fmt.date(x.doc.expiry) + '. Please upload a valid copy.'; }).join(' ') } : { r: 'ok', why: 'Validity dates of the attached documents checked.' };
     }
@@ -80,11 +97,14 @@
       var cap = ctx.inconsistencies.find(function (x) { return x.kind === 'capital'; });
       if (cap) return { r: 'fail', why: cap.why, linked: true };
       var withCap = ctx.docs.filter(function (x) { return x.doc && x.doc.fields && x.doc.fields.capital; });
-      return withCap.length > 1 ? { r: 'ok', why: 'Capital is the same in ' + withCap.length + ' documents.' } : { r: 'verify', why: 'Capital figures could not be read from two documents; check the MoA and the report.' };
+      if (withCap.length > 1) return { r: 'ok', why: 'Capital is the same in ' + withCap.length + ' documents.' };
+      var F = O.dossier ? O.dossier.facts(b) : null;
+      if (withCap.length === 1 && F && withCap[0].doc.fields.capital === F.equity) return { r: 'ok', why: 'Capital NPR ' + (F.equity / 1e9).toFixed(1) + ' bn in the ' + withCap[0].doc.title + ' matches the issued capital in the MoA filed with OCR in the same e-filing.' };
+      return { r: 'verify', why: 'Capital figures could not be read from two documents; check the MoA and the report.' };
     }
     if (/attached|stated|included/.test(t)) {
       var d = ctx.docs.find(function (x) { var w = x.label.toLowerCase().split(/[^a-z]+/).filter(function (k) { return k.length > 3; })[0]; return w && t.indexOf(w) > -1; });
-      if (d) return d.doc ? { r: 'ok', why: d.label + ' attached (' + d.doc.number + ').' } : { r: 'fail', why: d.label + ' is not attached.', linked: true };
+      if (d) return d.doc ? { r: 'ok', why: d.label + ' attached (' + d.doc.number + ').' } : d.pending ? { r: 'ok', why: d.pending.label + '.' } : { r: 'fail', why: d.label + ' is not attached.', linked: true };
     }
     return { r: 'verify', why: 'Needs the officer\'s judgement against the source documents.' };
   }
@@ -93,7 +113,7 @@
   E.aiScrutiny = function (s, app) {
     var m = meta(app), b = biz(s, app.businessId), svc = O.service(app.serviceId), org = O.agency(app.agency);
     var docs = E.caseDocs(s, app), fields = E.caseFields(s, app), base = E.scrutiny(s, app);
-    var req = docs.filter(function (x) { return !x.extra; }), missingDocs = req.filter(function (x) { return !x.doc; });
+    var req = docs.filter(function (x) { return !x.extra; }), missingDocs = req.filter(function (x) { return !x.doc && !x.pending; });
     var missingFields = fields.filter(function (f) { return !f.ok; });
     var inconsistencies = [];
     base.flags.forEach(function (f) { if (f.kind === 'mismatch') inconsistencies.push({ kind: 'capital', title: f.title, why: f.why, query: f.query }); });

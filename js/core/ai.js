@@ -17,8 +17,10 @@
     return esc(text || '').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n• /g, '<br>• ').replace(/\n/g, '<br>');
   }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-  /* O.ai.pace: 1 in the application; the journey player raises it (2 at 0.5×) so AI text is shown at reading speed */
-  function pace() { return (O.ai && O.ai.pace) || 1; }
+  /* AI text runs at 0.75× of the original speed everywhere (Dec 2026: Know Your Approvals, chat, AI form filling).
+     O.ai.pace: 1 in the application; the journey player raises it (2 at 0.5×) so AI text is shown at reading speed. */
+  var BASE_SPEED = 0.75;
+  function pace() { return ((O.ai && O.ai.pace) || 1) / BASE_SPEED; }
 
   /* Stream text word by word into el (formatted when done) */
   function stream(el, text, opts) {
@@ -125,5 +127,5 @@
     });
   }
 
-  O.ai = { instant: false, pace: 1, NAME: NAME, stream: stream, chat: chat, agentSteps: agentSteps, md: md, sleep: sleep, avatar: avatar };
+  O.ai = { instant: false, pace: 1, BASE_SPEED: BASE_SPEED, timeScale: pace, NAME: NAME, stream: stream, chat: chat, agentSteps: agentSteps, md: md, sleep: sleep, avatar: avatar };
 })(window.OSSC);

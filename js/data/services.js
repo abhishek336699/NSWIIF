@@ -37,7 +37,7 @@
     /* ---- Department of Industry (SoP p.58–60) ---- */
     S('DOI-FDI', 'DOI', 'Foreign investment approval (FITTA)', '15', 'FITTA approval letter', 'setup', {
       investor: ['foreign', 'jv'], legal: 'Foreign Investment and Technology Transfer Act 2019',
-      docs: ['IBN project approval', 'FDI application', 'SWIFT transfer documents', 'NRB confirmation', 'Shareholder details'] }),
+      docs: ['IBN project approval (projects above NPR 6 bn)', 'FDI application', 'Project report and joint venture agreement', 'Financial Credibility Certificate of the foreign investor', 'Shareholder details and passport / registration of the foreign investor'] }),
     S('DOI-IND', 'DOI', 'Industry registration / project approval', '10', 'Industry Registration Certificate', 'setup', {
       legal: 'Industrial Enterprises Act 2020',
       docs: ['IBN approval', 'Company registration certificate', 'Project proposal', 'PAN/VAT certificate', 'FDI approval (if applicable)', 'Environmental clearance (if applicable)', 'Land ownership or lease deed'] }),
@@ -113,7 +113,9 @@
     'OCR-REG': ['Memorandum of Association (MoA)', 'Articles of Association (AoA)', 'Identification documents of promoters', 'IBN project approval letter'],
     'OCR-AMEND': ['Amendment request', 'Special resolution of the general meeting', 'Amended MoA/AoA'],
     'OCR-SHARE': ['Share transfer deed', 'Board resolution', 'DoI prior approval (if transferred to a foreign national)', 'NRB coordination letter (foreign investment)'],
-    'DOI-FDI': ['IBN project approval', 'FDI application', 'SWIFT transfer documents', 'NRB confirmation', 'Shareholder details', 'Project report and joint venture agreement (doind.gov.np)', 'Financial Credibility Certificate of the foreign investor (doind.gov.np)'],
+    /* SoP 5.3 also lists "SWIFT transfer documents" and "NRB confirmation" here; the inflow comes after the FITTA approval
+       and is recorded by NRB (NRB-FDI), so they are listed there instead (Dec 2026) */
+    'DOI-FDI': ['IBN project approval (projects above NPR 6 bn)', 'FDI application', 'Shareholder details and passport / registration of the foreign investor', 'Project report and joint venture agreement (doind.gov.np)', 'Financial Credibility Certificate of the foreign investor (doind.gov.np)'],
     'DOI-IND': ['IBN approval', 'Company registration', 'Project proposal', 'PAN/VAT registration', 'FDI approval (if applicable)', 'Environmental clearance (if applicable)'],
     'DOI-TTA': ['Technology transfer agreement', 'Tax clearance (if applicable)', 'IBN recommendation', 'FITTA approval (if applicable)'],
     'DOI-INC': ['IBN approval', 'Project progress reports', 'Tax compliance certificates', 'Investment details'],
