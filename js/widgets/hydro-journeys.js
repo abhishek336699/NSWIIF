@@ -20,6 +20,16 @@
   function S() { return O.store.get(); }
   function LK(s) { return ((s || S()).businesses || []).find(function (b) { return b.name === HP.unit; }) || {}; }
   function caseOf(s) { return E.caseOf(s || S(), LK(s).id) || {}; }
+  /* the investor of the project: the person who registered in journey O */
+  function invUser(s) { s = s || S(); var b = LK(s); return (b.id && E.ownerOf && E.ownerOf(s, b.id)) || s.users.find(function (u) { return u.mobile === O.npMobile.format(HP.investor.mobile); }) || null; }
+  async function asInv(P) {
+    var u = invUser();
+    if (!u || u.demo) return P.as((u && u.id) || 'u-cons', { biz: LK().id });
+    if ((O.persona() || {}).id === u.id && S().session.loggedIn) { O.store.update(function (s) { s.session.businessId = LK(s).id; }); return; }
+    if (O.demobar) O.demobar.close();
+    O.store.update(function (s) { var x = s.users.find(function (y) { return y.id === u.id; }); E.login(s, x); s.session.businessId = LK(s).id; }, { action: 'Signed in as the investor' });
+    O.ui.toast('Signed in as ' + u.name, 'Investor — ' + HP.unit, 'info'); await P.sleep(500);
+  }
   function appOf(svc, s) { s = s || S(); var b = LK(s); return s.applications.filter(function (a) { return a.businessId === b.id && a.serviceId === svc && a.status !== 'draft'; }).pop() || {}; }
   function fileOf(svc, kind, s) { s = s || S(); var b = LK(s); return (s.offline || []).filter(function (f) { return f.businessId === b.id && f.serviceId === svc && f.kind === (kind || 'clearance'); }).pop() || {}; }
   function gwOf(key, s) { s = s || S(); return E.gateway ? E.gateway.of(s, LK(s).id, key) : null; }
@@ -92,13 +102,17 @@
     base(s);
     if (!n) return;
     at(s, 1);
-    var u = s.users.find(function (x) { return x.id === 'u-cons'; });
+    /* the investor registered and verified in journey O */
+    var u = E.registerInvestor(s, { name: HP.investor.name, mobile: O.npMobile.format(HP.investor.mobile), email: HP.investor.email }).user;
+    u.nationality = HP.investor.nationality; u.idNumber = HP.investor.idNumber; u.kyc = 'verified';
     s.session.pendingUnit = HP.unit;
     var ans = O.clone(O.data.KYA_SAMPLE_HYDRO); ans.river = 'Lali Khola'; ans.site = O.data.siteCheck(ans, 'Lali Khola');
     var plan = E.savePlan(s, u, ans, { source: 'guided' }), biz = LK(s);
     profile(s, biz);
     var c = E.caseOf(s, biz.id); if (c) { c.caseManagerId = 'u-cm'; c.assignedAt = O.store.now(); }
-    at(s, 1, 1); var est = quickApply(s, biz, plan, GW('start'));
+    /* Company Registration first, then the rest of Gateway 1 */
+    at(s, 1, 1); var co = quickApply(s, biz, plan, ['OCR-REG']); at(s, 1, 3); settle(s, co);
+    at(s, 1, 4); var est = quickApply(s, biz, plan, GW('start').filter(function (x) { return x !== 'OCR-REG'; }));
     at(s, 1, 22); settle(s, est);
     if (n >= 2) {
       at(s, 2); var gr = quickApply(s, biz, plan, GW('site')), g2 = gwOf('site', s);
@@ -148,7 +162,7 @@
   }
   /* the investor ticks the gateway's approvals on M7-01 (one filing) */
   async function pickServices(P, svcs) {
-    await P.as('u-cons', { biz: LK().id }); await P.go('#/M7-01', 'Apply for a service');
+    await asInv(P); await P.go('#/M7-01', 'Apply for a service');
     for (var i = 0; i < svcs.length; i++) await P.click('[data-pick="' + svcs[i] + '"]', { after: 350 });
     await P.sleep(900);
   }
@@ -196,7 +210,7 @@
       /* the Case Manager works on the active case: picks Lali Khola's case once */
       if ((O.persona() || {}).id !== 'u-cm') await P.as('u-cm');
       if (S().session.activeCase !== caseOf().id) { await P.go('#/cm/cases', 'My cases'); await P.click('[data-cm-select="' + caseOf().id + '"]', { after: 900 }); }
-    } else if (who === 'case') await P.as('u-case'); else await P.as('u-cons', { biz: LK().id });
+    } else if (who === 'case') await P.as('u-case'); else await asInv(P);
     await P.go('#/gateways?biz=' + LK().id); await P.sleep(900);
     var c = document.querySelector('.gw-cur'); if (c) await P.scrollTo(c, 'start'); await P.sleep(1200);
   }
@@ -210,27 +224,46 @@
   }
   function lastCaf() { var s = S(), b = LK(s); return ((s.drafts || []).filter(function (d) { return d.businessId === b.id && d.status === 'submitted'; }).pop() || {}); }
 
-  /* ================= O · Gateway 1 Start (SLA 30 days) — 20 steps ================= */
+  /* ================= O · Gateway 1 Start (SLA 30 days) ================= */
   O.player.define({ id: 'O', title: 'Hydropower 1/5 · Start (to-be)', start: 'web', next: 'P', group: 'hydro', prepare: function (s) { base(s); },
-    summary: CH + '1 of 5. Know Your Approvals with the AI site wizard and the six-stage roadmap; the full AI-assisted form (the only full form demonstration); Invest Nepal as the single approver after AI-Assisted Form Scrutiny and an in-system DoED consultation; OCR scrutinises the documents manually; the other agencies act in parallel; NRB records the inward remittance. Everything given here is kept for the later stages: the information and the documents in the Entity Locker.',
-    outcome: 'Gateway 1 is done within its 30-day clock; the information and documents are kept for the next stages.',
+    summary: CH + '1 of 5. A visitor plans with Know Your Approvals and the AI site wizard and sees the six-stage roadmap. Saving the plan registers the investor (name, mobile number, OTP) and verifies the identity (e-KYC with the Nagarik App) before anything is applied for. Company Registration is the first application and OCR the first agency; then the rest of Gateway 1 is filed once and the agencies follow in order — IRD (PAN/VAT), Invest Nepal (AI-Assisted Form Scrutiny, DoED consultation, approval), NRB (inward remittance), DoI (industry). Everything given here is kept for the later stages.',
+    outcome: 'Gateway 1 is done within its 30-day clock; the registered, verified investor\'s information and documents are kept for the next stages.',
     steps: [
-      { say: 'One front door: the investor opens Know Your Approvals and chooses the guided questions', run: async function (P) { await P.as('u-cons'); await P.go('#/M2-01'); await P.click('[data-ai-act="guided"]', { timeout: 20000, after: 900 }); } },
+      { say: 'One front door: a visitor opens Know Your Approvals and chooses the guided questions', run: async function (P) { await P.as('guest'); await P.go('#/M2-01'); await P.click('[data-ai-act="guided"]', { timeout: 20000, after: 900 }); } },
       { say: 'A joint venture in energy: hydropower (run-of-river)', run: async function (P) { await pick(P, 'investorType', ['jv']); await pick(P, 'sector', ['energy']); await pick(P, 'activity', ['Hydropower (run-of-river)']); } },
       { say: 'NPR 42 billion, 216 MW in Sankhuwasabha, Koshi — above 200 MW, so Invest Nepal is the single approver', run: async function (P) { await say(P, '42 billion'); await say(P, '216'); await pick(P, 'province', ['Koshi']); await pick(P, 'district', ['Sankhuwasabha']); } },
       { say: 'AI site wizard: the river, MW and location give the forest, park, land and grid checks', run: async function (P) { await P.type('[data-site-river]', 'Lali Khola'); await P.click('[data-site-go]', { after: 900 }); await P.idle(25000); await P.sleep(1500); } },
       { say: 'Project choices: sells to NEA, community forest, 10% local shares, quarry; 420 staff (12 foreign); imports; foreign loan and dividends', run: async function (P) { await pick(P, 'hydro', ['ppa', 'cfug', 'ipo', 'quarry']); await say(P, '420'); await say(P, '12'); await pick(P, 'trade', ['import']); await pick(P, 'fx', ['loan', 'repat']); } },
       { say: 'The roadmap: six stages — Intent, Establish, Ground, Commission, Operate, Exit', run: async function (P) { await P.click('[data-ai-act="results"]', { timeout: 20000, after: 1200 }); await P.wait('.roadmap'); await P.scrollTo('.roadmap', 'start'); await P.sleep(2500); } },
-      { say: 'Saves the plan for Lali Khola Hydropower Ltd. — front-door interaction 1 of 9', run: async function (P) {
-        O.store.update(function (s) { s.session.pendingUnit = HP.unit; });
-        await P.click('[data-save]', { after: 1200 }); await P.idle();
-        O.store.update(function (s) { var b = LK(s); if (b.id) profile(s, b); }); } },
+      { say: 'Save Plan starts the registration: the investor gives the name, the company and the mobile number', run: async function (P) {
+        await P.scrollTo('[data-save]'); await P.click('[data-save]', { after: 900 });
+        await P.type('.modal [data-an]', HP.investor.name); await P.type('.modal [data-au]', HP.unit); await P.type('.modal [data-am]', HP.investor.mobile);
+        await P.click('.modal [data-anext]', { after: 1200 }); } },
+      { say: 'A one-time password verifies the mobile number; the investor profile is created and the plan saved', run: async function (P) {
+        await P.type('.modal [data-ao]', '482913'); await P.click('.modal [data-anext]', { after: 1200 }); await P.idle(15000); await P.sleep(800);
+        O.store.update(function (s) { var u = s.users.find(function (x) { return x.mobile === O.npMobile.format(HP.investor.mobile); }); if (u) { u.nationality = HP.investor.nationality; u.email = u.email || HP.investor.email; u.idNumber = HP.investor.idNumber; } var b = LK(s); if (b.id) profile(s, b); }, { action: 'Investor details' }); } },
+      { say: 'KYC before anything else: the identity is verified through the Nagarik App (e-KYC)', run: async function (P) { await P.go('#/M4-02'); await P.click('[data-nagarik]', { after: 900 }); await P.idle(20000); await P.sleep(800); } },
+      { say: 'Verified — the investor lands in the profile, ready to apply', run: async function (P) { await P.go('#/M9-01'); await P.sleep(2000); } },
       { say: 'The NSWIIF Manager assigns Case Manager Sushila Rana to the one case', run: async function (P) { await P.as('u-case'); await P.go('#/case/' + caseOf().id); await P.choose('[data-cm-pick]', 'u-cm'); await P.click('[data-cm-assign]', { after: 1200 }); } },
-      { say: 'Gateway 1, one e-filing: investment approval, company, PAN, industry, NRB notice, survey licence, ward letter', run: async function (P) { await pickServices(P, GW('start')); } },
-      { say: 'AI-assisted mode: the project documents are uploaded once — DPR, financing plan, MoA — and kept in the Entity Locker', run: async function (P) { await startAi(P); } },
+      { say: 'The first application: Company Registration', run: async function (P) { await pickServices(P, ['OCR-REG']); } },
+      { say: 'AI-assisted mode: the company documents are uploaded once — MoA, AoA, identity documents — and kept in the Entity Locker', run: async function (P) { await startAi(P); } },
       { say: 'NSWIIF AI reads the documents and fills the form, section by section', run: async function (P) { await P.aiFill(); } },
-      { say: 'The investor completes the fields the AI marked Missing, reviews and validates', run: async function (P) { await P.aiReview(); } },
-      { say: 'Signs once and pays once — interaction 2 of 9; the 30-day gateway clock starts', run: async function (P) { await signPay(P); await tracker(P); } },
+      { say: 'The investor completes what the AI marked Missing, reviews and validates', run: async function (P) { await P.aiReview(); } },
+      { say: 'Signs and pays — interaction 1 of 9; the 30-day gateway clock starts', run: async function (P) { await signPay(P); await tracker(P); } },
+      { say: 'OCR, the first agency: the officer scrutinises the documents manually and registers the company', run: async function (P) {
+        advance(P, 2); var a = appOf('OCR-REG');
+        await P.as('u-desk', { org: 'OCR' }); await P.go('#/M11-03/' + a.id + '?tab=documents'); await P.sleep(900);
+        var cd = E.caseDocs(S(), E.app(S(), a.id));
+        for (var i = 0; i < cd.length; i++) {
+          if (cd[i].doc && !cd[i].doc.virtual) { var l = P.find('a.doc-li[href*="doc=' + cd[i].doc.id + '"]'); if (l) await P.click(l, { after: 1000 }); }
+          await P.click('[data-mdoc="' + cd[i].type + '"]', { after: 450 });
+        }
+        var n = (O.data.serviceMeta('OCR-REG').checklist || []).length;
+        for (var j = 0; j < n; j++) await P.click('[data-mchk="' + j + '"]', { after: 400 });
+        await P.click('[data-mrec]', { after: 1200 });
+        await P.click('[data-act="approve"]:not(:disabled)', { after: 1500 }); await P.idle(); await P.sleep(800); } },
+      { say: 'With the company registered, the rest of Gateway 1 is filed once — information retrieved, documents from the Entity Locker (interaction 2)', run: async function (P) { fileNow(GW('start').filter(function (x) { return x !== 'OCR-REG'; }), 'Rest of Gateway 1 filed'); await tracker(P); } },
+      { say: 'IRD registers PAN/VAT for the new company', run: async function (P) { advance(P, 1); await approve(P, 'IRD', 'IRD-PAN'); } },
       { say: 'Invest Nepal desk runs AI-Assisted Form Scrutiny: fields, documents and its checklist', run: async function (P) {
         var a = appOf('INVN-FDI'); advance(P, 1, 'NSWIIF intake done');
         await P.as('u-desk', { org: 'INVN' }); await P.go('#/M11-03/' + a.id);
@@ -250,24 +283,11 @@
         await P.as('u-desk', { org: 'INVN' }); await P.go('#/M11-07?tab=sent&open=' + consultOf().id);
         await note(P, '[data-cnote]', 'DoED concurrence received; approving the investment.', '[data-cclose]');
         await P.go('#/M11-03/' + appOf('INVN-FDI').id); await P.click('[data-act="approve"]:not(:disabled)', { after: 1500 }); await P.idle(); } },
-      { say: 'In parallel, the OCR officer scrutinises the documents manually: opens and ticks each one, ticks the checklist and records it', run: async function (P) {
-        advance(P, 3); var a = appOf('OCR-REG');
-        await P.as('u-desk', { org: 'OCR' }); await P.go('#/M11-03/' + a.id + '?tab=documents'); await P.sleep(900);
-        var cd = E.caseDocs(S(), E.app(S(), a.id));
-        for (var i = 0; i < cd.length; i++) {
-          if (cd[i].doc && !cd[i].doc.virtual) { var l = P.find('a.doc-li[href*="doc=' + cd[i].doc.id + '"]'); if (l) await P.click(l, { after: 1000 }); }
-          await P.click('[data-mdoc="' + cd[i].type + '"]', { after: 450 });
-        }
-        var n = (O.data.serviceMeta('OCR-REG').checklist || []).length;
-        for (var j = 0; j < n; j++) await P.click('[data-mchk="' + j + '"]', { after: 400 });
-        await P.click('[data-mrec]', { after: 1200 }); await P.scrollTo('.man-scr', 'start'); await P.sleep(1200); } },
-      { say: 'OCR registers the company; IRD, DoI and DoED decide in parallel; the ward letter comes through the Case Manager', run: async function (P) {
-        await approve(P, 'OCR', 'OCR-REG');
-        advance(P, 4); closeLanes(['IRD-PAN', 'DOI-IND', 'WARD-REC', 'DOED-SURVEY'], 'Parallel decisions recorded'); await tracker(P); } },
-      { say: 'The equity arrives through the bank: NRB records the inward remittance in its own profile', run: async function (P) {
+      { say: 'The equity arrives through the bank: NRB records the foreign investment in its own profile', run: async function (P) {
         var a = appOf('NRB-FDI'); await P.as('u-desk', { org: 'NRB' }); await P.go('#/M11-03/' + a.id);
         await O.simulate({ system: 'bank', title: 'Inward remittance', subtitle: 'USD 38 million equity from ' + (HP.partnerName || HP.partner), steps: ['SWIFT MT103 received by Koshi Commercial Bank…', 'Prior notice to Nepal Rastra Bank…'], result: 'NRB notified' });
         await P.click('[data-act="approve"]:not(:disabled)', { after: 1500 }); await P.idle(); await P.sleep(800); } },
+      { say: 'DoI registers the industry; the survey licence and the ward letter follow in parallel', run: async function (P) { advance(P, 3); await approve(P, 'DOI', 'DOI-IND'); closeLanes(['WARD-REC', 'DOED-SURVEY'], 'Survey licence and ward letter recorded'); } },
       { say: 'Gateway 1 done inside its 30-day clock: 2 front-door interactions instead of 12 touch points', run: async function (P) { await tracker(P); } }
     ] });
 
@@ -289,7 +309,7 @@
         toDay('site', 21, 'Public hearing');
         await offSteps(P, 'MOFE-EIA', 3);
         mark('site', 'field', 'Day 21: joint field check recorded (EIA, forest, land, park)'); toDay('site', 30, 'MoFE query');
-        await tracker(P, 'cm'); await P.click('[data-gw-q]', { after: 800 }); await P.choose('.modal [data-gq-from]', 'MOFE');
+        await tracker(P, 'cm'); await P.click('[data-gw-q]', { after: 800 }); await P.choose('.modal [data-gq-from]', 'MOFE-PAPER');
         await P.type('.modal [data-gq-text]', QUERY, { fast: true }); await P.click('.modal [data-gq-ok]', { after: 1200 }); await P.sleep(1200); } },
       { say: 'The investor\'s answer arrives (interaction 4) and the clock runs again; on day 45 MoFE decides — the approval is scanned into the Entity Locker', run: async function (P) {
         advance(P, 6, 'The investor answers once');
@@ -335,7 +355,7 @@
         var a = appOf('NRB-REPAT'); await P.as('u-desk', { org: 'NRB' }); await P.go('#/M11-03/' + a.id);
         await O.simulate({ system: 'bank', title: 'Outward remittance', subtitle: 'Dividend to ' + (HP.partnerName || HP.partner), steps: ['Checking the DoI recommendation and tax clearance…', 'Reporting to Nepal Rastra Bank…'], result: 'Remitted' });
         await P.click('[data-act="approve"]:not(:disabled)', { after: 1500 }); await P.idle(); await P.sleep(800); } },
-      { say: 'The compliance calendar shows next year\'s filing', run: async function (P) { await P.as('u-cons', { biz: LK().id }); await P.go('#/M14-01'); await P.sleep(1500); } },
+      { say: 'The compliance calendar shows next year\'s filing', run: async function (P) { await asInv(P); await P.go('#/M14-01'); await P.sleep(1500); } },
       { say: 'Operate: 2 front-door interactions instead of 7 touch points', run: async function (P) { await tracker(P); } }
     ] });
 
@@ -346,7 +366,7 @@
     steps: [
       { say: 'The licence is near its end: one filing for the share sale, transfer and handover (interaction 9)', run: async function (P) { fileNow(['DOED-TRANSFER', 'DOI-SHARESALE'], 'Transfer filed'); await tracker(P); } },
       { say: 'DoED, ERC and DoI review in parallel; the handover deed goes into the Entity Locker', run: async function (P) { advance(P, 20); closeLanes(['DOI-SHARESALE', 'DOED-TRANSFER'], 'Transfer and handover recorded'); await tracker(P); } },
-      { say: 'Before → after: 9 front-door interactions instead of 39 touch points', run: async function (P) { await P.as('u-cons', { biz: LK().id }); await P.go('#/hydro?biz=' + LK().id); await P.sleep(2500); var p = document.querySelector('.gw-panel'); if (p) await P.scrollTo(p, 'start'); await P.sleep(1500); } },
+      { say: 'Before → after: 9 front-door interactions instead of 39 touch points', run: async function (P) { await asInv(P); await P.go('#/hydro?biz=' + LK().id); await P.sleep(2500); var p = document.querySelector('.gw-panel'); if (p) await P.scrollTo(p, 'start'); await P.sleep(1500); } },
       { say: 'The NSWIIF Manager sees the whole case on one page', run: async function (P) { await P.as('u-case'); await P.go('#/case/' + caseOf().id); await P.sleep(2000); } }
     ] });
 })(window.OSSC);

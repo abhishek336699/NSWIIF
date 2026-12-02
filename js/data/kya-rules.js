@@ -33,7 +33,7 @@
       options: [
         { v: 'foreign', label: 'Foreign investor', sub: '100% foreign-owned company', icon: 'globe' },
         { v: 'jv', label: 'Joint venture', sub: 'Foreign and Nepali partners together', icon: 'handshake' },
-        { v: 'domestic', label: 'Nepali investor', sub: 'Owned by Nepali citizens or companies', icon: 'flag' }],
+        { v: 'domestic', label: 'Local investor', sub: 'Owned by Nepali citizens or companies', icon: 'flag' }],
       explain: 'Foreign money in a project brings extra approvals: foreign investment approval under FITTA 2019 (Department of Industry), recording of the investment at Nepal Rastra Bank, and visas for foreign directors. A joint venture follows the foreign route for its foreign share.',
       faqs: [['Is there a minimum foreign investment?', 'Yes. The Department of Industry publishes a minimum amount per foreign investor; check the service page for the current figure.'],
         ['Can a foreign company own 100%?', 'In most sectors, yes. A short "negative list" of sectors is closed or restricted to foreign investment.'],

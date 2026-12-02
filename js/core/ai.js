@@ -151,6 +151,7 @@
         if (i > 0) { lis[i - 1].className = 'done'; O.$('.ai-st-ic', lis[i - 1]).innerHTML = icon('circle-check', 'ic-sm'); }
         if (i >= lis.length || !el.isConnected) { resolve(); return; }
         lis[i].className = 'active'; O.$('.ai-st-ic', lis[i]).innerHTML = '<span class="spinner" style="width:14px;height:14px;border-width:2px"></span>';
+        if (opts.follow) scrollTo(lis[i], 'nearest');
         var ms = O.ai.instant ? 0 : Math.round(((steps[i] && steps[i].ms) || opts.ms || 520) * pace()); i++;
         setTimeout(next, ms);
       })();

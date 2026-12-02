@@ -157,7 +157,7 @@
       if (!s) return '<div class="container">' + ui.empty({ icon: 'search-x', title: 'Service not found' }) + '</div>';
       var ag = O.agency(s.agency), tier = O.data.TIERS[ag.tier];
       var docs = s.docs.length ? s.docs : ['Application through the Common Application Form', 'Company documents from your Entity Locker'];
-      var who = s.investor.length === 3 ? 'Foreign, joint-venture and Nepali investors' : 'Foreign investors and joint ventures';
+      var who = s.investor.length === 3 ? 'Foreign, joint-venture and local investors' : 'Foreign investors and joint ventures';
       return O.shell.pageHead(s.name, esc(s.output) + ' — issued by ' + esc(ag.name) + '.', [{ label: 'Home', href: '#/home' }, { label: 'Service catalogue', href: '#/M1-03' }, { label: s.name }]) +
         '<div class="container grid" style="grid-template-columns:minmax(0,2fr) minmax(280px,1fr);align-items:start">' +
         '<div class="col gap-5">' +

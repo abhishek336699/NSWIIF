@@ -38,11 +38,6 @@
       g = { id: 'GW-' + String(list(s).length + 1).padStart(3, '0'), businessId: b.id, caseId: c ? c.id : null, key: key, openedAt: today(s), sla: d.sla, slaServices: d.slaServices || d.services,
         appIds: [], filings: 0, interactions: [], pauses: [], marks: {}, query: null, history: [], rules: 'Rules in force on ' + O.fmt.date(today(s)) + ' apply to this gateway (pending files keep the rules at filing)' };
       list(s).push(g);
-      if (key === 'start') {
-        var plan = (s.plans || []).filter(function (p) { return p.businessId === b.id; }).pop();
-        g.interactions.push({ n: 1, at: plan ? dateOf(plan.createdAt || plan.at) || today(s) : today(s), label: d.interactions[0], kind: 'plan' });
-        g.filings = 1;
-      }
       G.note(s, g, d.kicker + ' ' + d.label + ' opened — ' + d.slaText);
       return g;
     },

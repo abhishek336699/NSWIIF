@@ -167,7 +167,9 @@
     if (stage === 'processing') {
       var host = O.$('[data-ai-steps]', root), got = model.docs.filter(function (x) { return d.docs['type:' + x.type] && !(ai.fromLocker || {})[x.type] && !(O.docMarker && O.docMarker(d.docs['type:' + x.type])); });
       var steps = got.map(function (x) { return { label: 'Reading ' + x.label + ' (OCR)…', ms: 650 }; }).concat([{ label: 'Extracting names, numbers, dates and amounts…', ms: 700 }, { label: 'Matching the extracted data to the application form…', ms: 700 }]);
-      O.ai.agentSteps(host, steps).then(function () { if (!host.isConnected) return; save(id, function (dr) { dr.ai.stage = 'filling'; }); O.router.refresh(); });
+      /* the processing messages appear at the bottom: bring them into view and follow the latest one */
+      var card = host.closest('.card'); if (card && O.ai.scrollTo) O.ai.scrollTo(card, 'nearest');
+      O.ai.agentSteps(host, steps, { follow: true }).then(function () { if (!host.isConnected) return; save(id, function (dr) { dr.ai.stage = 'filling'; }); O.router.refresh(); });
       return;
     }
     /* edits by the investor (or the Case Manager on their behalf) */

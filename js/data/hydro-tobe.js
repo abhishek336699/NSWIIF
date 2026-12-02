@@ -18,6 +18,8 @@
   if (!O.data || !O.data.HYDRO_PROJECT) return;
   var HP = O.data.HYDRO_PROJECT;
   HP.short = 'Lali Khola HEP';
+  /* the investor who registers in journey O (fictional): authorised representative of the company */
+  HP.investor = { name: 'Arjun Rai', mobile: '9851021600', email: 'arjun.rai@lalikholahydro.com.np', nationality: 'Nepali', idNumber: 'NIN-517-204-889' };
   HP.partnerName = String(HP.partner).replace(/\s*\(Singapore\)$/, '');
 
   /* ---------- Services: the to-be rules ---------- */
@@ -123,7 +125,7 @@
     { key: 'start', n: 1, kicker: 'Gateway 1', label: 'Start', tiers: ['N'], asis: 12, tobe: 2, sla: 30, slaText: 'SLA 30 days', chapter: 'O',
       bullets: ['One approver fixed in law (DoI or Invest Nepal)', 'One e-filing; NRB notified; no paper copies'],
       services: ['INVN-FDI', 'OCR-REG', 'IRD-PAN', 'DOI-IND', 'NRB-FDI', 'DOED-SURVEY', 'WARD-REC'],
-      interactions: ['AI site wizard and approval plan', 'One e-filing: investment approval, company, PAN, industry, NRB notice, survey licence, ward letter'] },
+      interactions: ['Company registration — the first application', 'One e-filing for the rest: investment approval, PAN/VAT, NRB notice, industry, survey licence, ward letter'] },
     { key: 'site', n: 2, kicker: 'Gateway 2', label: 'Site', tiers: ['N', 'P', 'L'], asis: 8, tobe: 2, sla: 60, slaText: 'SLA 60 days after EIA', chapter: 'P', green: true,
       bullets: ['Green channel: EIA, forest, park, land', 'One joint field check'],
       services: ['MOFE-EIA', 'MOFE-FOREST', 'DFO-FELL', 'DNPWC-BZ', 'LAND-ACQ', 'LOCAL-CONSENT', 'DOED-CUSREC', 'DOC-EXEMPT'],
@@ -318,7 +320,7 @@
       'cadastral-maps': ['Cadastral maps of the 48.6 ha to acquire', 'Survey Office, Sankhuwasabha'], 'owner-list': ['List of 164 landowner households', 'Lali Khola Hydropower Ltd.'],
       'local-recommendation': ['Recommendation of Makalu Rural Municipality', 'Makalu Rural Municipality'], 'local-mou': ['Local benefit-sharing MoU', 'Makalu Rural Municipality'],
       'cfug-consent': ['General assembly consent of the 3 community forest user groups', 'CFUGs of the project area'],
-      'equipment-list': ['Equipment list: turbines, generators, GIS switchgear, penstock steel', 'Lali Khola Hydropower Ltd.'], 'invoice': ['Pro-forma invoice for the electro-mechanical package (USD 186 m)', 'Supplier'],
+      'equipment-list': ['Equipment list: turbines, generators, GIS switchgear, penstock steel', 'Lali Khola Hydropower Ltd.'], 'invoice': ['Pro Forma Invoice for the electro-mechanical package (USD 186 m)', 'Supplier'],
       'packing-list': ['Packing list, first consignment (turbine runners)', 'Supplier'],
       'grid-impact': ['Grid impact study: connection at Tumlingtar 400 kV', 'Lali Khola Hydropower Ltd.'], 'sld': ['Single-line diagram, 400 kV switchyard', 'Lali Khola Hydropower Ltd.'],
       'evacuation-study': ['Power evacuation study (18 km, 400 kV)', 'Lali Khola Hydropower Ltd.'], 'financial-model': ['Financial model (tariff NPR 6.24/kWh blended)', 'Lali Khola Hydropower Ltd.'],

@@ -214,7 +214,7 @@
         await nap(dur(TIMING.choose)); await idle(); return el;
       }
       await moveTo(el); ripple(); await gate();
-      var opt = Array.prototype.slice.call(el.options).find(function (o) { return o.value === value || o.textContent.trim() === value; });
+      var all = Array.prototype.slice.call(el.options), opt = all.find(function (o) { return o.value === value || o.textContent.trim() === value; }) || all.find(function (o) { return value && o.value && o.value.indexOf(value) === 0; });
       el.value = opt ? opt.value : value; el.dispatchEvent(new Event('change', { bubbles: true }));
       await nap(dur(TIMING.choose)); await idle(); return el;
     },
@@ -316,7 +316,7 @@
   function save() { ss(KEY, st ? { id: st.id, i: st.i, speed: st.speed, next: !!st.next, chain: !!st.chain, turbo: !!st.turbo, aiInstant: !!st.aiInstant } : null); }
   /* Previous: the data and screen just before each step (in memory, on this page) */
   function snapshot(i) { hist = hist.filter(function (h) { return h.i < i; }); hist.push({ i: i, hash: location.hash, data: JSON.stringify(O.store.get()) }); if (hist.length > 12) hist.shift(); }
-  function endTurbo() { if (!st || !st.turbo) return; st.turbo = false; if (O.ai) O.ai.instant = !!st.aiInstant; aiPace(); }
+  function endTurbo() { if (!st || !st.turbo) return; st.turbo = false; if (O.ai) O.ai.instant = !!st.aiInstant; aiPace(); if (cursor) cursor.style.visibility = ''; }
   async function doJump() {
     endTurbo();
     var k = st.jump; st.jump = null; skipHold = false;
@@ -388,7 +388,7 @@
     document.querySelectorAll('.modal-backdrop').forEach(function (m) { m.remove(); });
     loopDone.then(fn, fn);
   }
-  function run() { looping = true; loopDone = runLoop().catch(function () {}).then(function () { looping = false; }); return loopDone; }
+  function run() { if (looping) return loopDone; /* never two loops at once */ looping = true; loopDone = runLoop().catch(function () {}).then(function () { looping = false; }); return loopDone; }
   async function runLoop() {
     var j = JOURNEYS[st.id];
     aiPace();
@@ -428,9 +428,9 @@
     });
   }
   function finish(how) {
-    var j = JOURNEYS[st.id], id = st.id, chain = st.chain;
+    var j = JOURNEYS[st.id], id = st.id, chain = st.chain, wasPaused = !!st.paused;
     st = null; save(); ss(KEY + '-xy', null);
-    if (how === 'done' && chain && j.next && JOURNEYS[j.next]) { removeUi(); O.ui.toast('Chapter ' + id + ' finished', 'Next: ' + JOURNEYS[j.next].title, 'ok'); setTimeout(function () { start(j.next, { replay: true, chain: true, keep: true }); }, 900); return; }
+    if (how === 'done' && chain && j.next && JOURNEYS[j.next]) { removeUi(); O.ui.toast('Chapter ' + id + ' finished', 'Next: ' + JOURNEYS[j.next].title, 'ok'); setTimeout(function () { start(j.next, { replay: true, chain: true, keep: true, paused: wasPaused }); }, 900); return; }
     removeUi();
     var snap = ss(SNAP);
     var m = O.ui.modal({ title: how === 'done' ? 'Journey ' + id + ' finished' : 'Journey ' + id + ' stopped', body:
@@ -461,7 +461,7 @@
       /* a chained chapter continues from the data the previous chapter left; it only moves the demo clock on */
       if (o.keep) { if (j.jump) O.store.update(function (s) { j.jump(s); }, { action: 'Journey ' + j.id + ' time jump' }); }
       else { O.store.reset(); prepare(j); }
-      st = { id: id, i: 0, speed: (ss(SPEED_KEY) || DEFAULT_SPEED), paused: false, chain: !!o.chain };
+      st = { id: id, i: 0, speed: (ss(SPEED_KEY) || DEFAULT_SPEED), paused: !!o.paused, chain: !!o.chain };
       ss(KEY + '-open', null);
       save();
       var url = j.start === 'mobile' ? 'mobile.html#/app' : j.start === 'tablet' ? 'tablet.html#/app' : 'index.html#/home';
@@ -489,7 +489,7 @@
       if (st.turbo) return;
       if (st.inHold) { skipHold = true; st.pauseNext = true; caption('Next step — paused'); return; }
       st.aiInstant = !!(O.ai && O.ai.instant); st.turbo = true; st.paused = false; if (O.ai) O.ai.instant = true;
-      if (cursor) cursor.style.transitionDuration = '0ms';
+      if (cursor) { cursor.style.transitionDuration = '0ms'; cursor.style.visibility = 'hidden'; }
       if (pauseResolve) pauseResolve(); caption('Moving to the next step…');
     }
     /* Previous: everything in progress stops at once, the data and screen before the previous step come back, and the
@@ -524,6 +524,7 @@
 
   /* Continue a journey after moving to another page */
   function resume() {
+    if (st || looping) return; /* a journey was already started on this page */
     var r = ss(KEY); if (!r || !JOURNEYS[r.id]) return;
     st = { id: r.id, i: r.i, speed: r.speed || DEFAULT_SPEED, paused: !!r.turbo, chain: !!r.chain };
     if (r.turbo && O.ai) O.ai.instant = !!r.aiInstant;

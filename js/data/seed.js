@@ -6,7 +6,7 @@
 (function (O) {
   'use strict';
 
-  O.SEED_VERSION = 'b4-4';
+  O.SEED_VERSION = 'b4-5';
   var TODAY = '2026-11-30'; // Monday — demo start date
 
   /* Working days back from TODAY (weekends skipped), for seeding dates */
@@ -231,7 +231,7 @@
         { id: 'PLAN-AVR-1', projectId: 'PRJ-AVR', businessId: 'b-avr', userId: 'u-cons', title: 'Hotel or resort — Pokhara Metropolitan City', createdAt: wdAgo(22) + 'T16:40', source: 'guided',
           answers: O.clone(O.data.KYA_SAMPLE), approvals: O.data.KYA_RULES.filter(function (r) { return r.when(O.data.KYA_SAMPLE); }).map(function (r) { return r.svc; }) /* rules applied directly: the engine reads the store, which is being seeded */, conversation: [
             { from: 'bot', text: 'Namaste! I am NSWIIF AI. I will work out which approvals your project needs. Shall I ask you a few questions, or would you like to describe the project in your own words?' },
-            { from: 'user', text: 'Ask me questions' }, { from: 'bot', text: 'Who is investing — a Nepali investor, a foreign investor, or a joint venture?' }, { from: 'user', text: 'Joint venture' },
+            { from: 'user', text: 'Ask me questions' }, { from: 'bot', text: 'Who is investing — a local investor, a foreign investor, or a joint venture?' }, { from: 'user', text: 'Joint venture' },
             { from: 'bot', text: 'Which sector is the project in?' }, { from: 'user', text: 'Tourism — a hotel or resort' }, { from: 'bot', text: 'How many beds will the hotel have?' }, { from: 'user', text: '120 beds' },
             { from: 'bot', text: 'Where will it be located?' }, { from: 'user', text: 'Pokhara Metropolitan City, Kaski, Gandaki' }, { from: 'bot', text: 'Will you own the land, lease it, or acquire it?' }, { from: 'user', text: 'Lease private land' },
             { from: 'bot', text: 'Thank you. Your project needs **12 approvals** from **11 organisations**, in three stages. I have saved this plan to your Investor Workspace.' }
